@@ -12,6 +12,10 @@ document.addEventListener('submit', (e) => {
   }
   if (f.method === 'post') setTimeout(() => f.querySelectorAll('button').forEach((b) => { b.disabled = true; }));
 });
+// The browser's own calendar greys out days that have gone by.
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const floor = (el) => { if (!el.value || el.value >= today()) el.min = today(); };
+document.querySelectorAll('[data-min]').forEach(floor);
 addEventListener('pageshow', () => document.querySelectorAll('button:disabled').forEach((b) => { b.disabled = false; }));
 document.addEventListener('input', (e) => e.target.setCustomValidity?.(''));
 document.addEventListener('click', async (e) => {
@@ -24,6 +28,7 @@ document.addEventListener('click', async (e) => {
   } else if (b.dataset.add) {
     const last = rows.lastElementChild, row = document.getElementById('row').content.firstElementChild.cloneNode(true), d = last?.querySelector('[name=date]').value;
     if (d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + +b.dataset.add); row.querySelector('[name=date]').value = x.toISOString().slice(0, 10); row.querySelector('[name=time]').value = last.querySelector('[name=time]').value; }
+    floor(row.querySelector('[name=date]'));
     rows.append(row); row.querySelector('[name=date]').focus();
   } else if ('remove' in b.dataset && rows.children.length > 1) b.closest('li').remove();
 });

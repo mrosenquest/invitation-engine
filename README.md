@@ -2,12 +2,15 @@
 
 **Open source no-drama event invites.**
 
-An event invite site you run yourself. Guests need nothing but an email address: no app, no account, no phone number, no ads.
+Parties for introverts: an event invite site you run yourself, for people who'd like to know where the snacks are before they agree to anything. Guests need nothing but an email address: no app, no account, no phone number, no ads.
 
 - **One date or several.** Give an invite one date and people reply. Give it a few and they mark which ones work, then you pick.
 - **Loose is fine.** Leave the time blank until you know it. Set the fewest people that make it worthwhile and see which dates clear the bar.
 - **Say what it's like.** Add a one-line vibe, plus the space, food and drink, animals, bathrooms and access, and what to bring. Leave any blank and it won't show.
 - **Transit first.** Spell out the train, the bus, the bike, the parking, the door and the way home. Add a street address and guests get one-tap transit directions. All of it can stay hidden until they reply.
+- **A floor plan of every party.** Drawn from what you fill in. Seats fill as people reply.
+- **House rules.** One-tap permission slips, like "Leave whenever you like. No goodbye lap."
+- **Repeats.** Weekly, every other week, or monthly on the same weekday. One link always opens the next one, and guests can ask to hear about each.
 - **Guests stay in control.** Everyone gets a private link to change their answer or delete it.
 - **Engines talk to each other.** If a friend runs one too, reply to their invites from yours.
 
@@ -63,4 +66,6 @@ A reply is JSON: `{"name", "note", "plusOnes", "status", "votes"}`. Use `status`
 
 `npm install`, copy `.dev.vars.example` to `.dev.vars` and set a password, then `npm run dev`. `npm test` runs two engines side by side and checks every flow, including replies between them (Node 22.13 or later). There are no runtime dependencies.
 
-MIT licensed. The typeface is Bricolage Grotesque, under the SIL Open Font License.
+How it should look and sound is in [docs/HOUSE-STYLE.md](docs/HOUSE-STYLE.md).
+
+MIT licensed. The typefaces are Corben and Bricolage Grotesque, under the SIL Open Font License.

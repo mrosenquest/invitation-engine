@@ -1,6 +1,7 @@
 // The optional "good to know" details on an invite: key, label, example, and whether it hides along with the address.
 export const DETAILS = [
   ['space', 'The space', 'Backyard with a fire going, some chairs, some standing. Dress warm.'],
+  ['flow', 'How it goes', 'People drift in from 7. Food around 7:30. Games after that. Winding down by 10.'],
   ['food', 'Food and drink', "Chili and beer. Something without meat, something without booze."],
   ['animals', 'Animals', 'A dog who will want to meet you, and two cats who won\'t.'],
   ['access', 'Bathrooms and access', 'One bathroom on the main floor. Four steps up from the street, no elevator.'],
@@ -13,7 +14,30 @@ export const DETAILS = [
   ['door', 'Finding the door', 'Side gate on the right, then follow the noise.', true],
   ['home', 'Getting home', 'What still runs late, and roughly how often.', true],
 ];
-export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map'].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 500)]));
+// Permission slips. Hosts tick them, guests read them and breathe out.
+export const RULES = [
+  ['leave', 'Leave whenever you like. No goodbye lap.'],
+  ['late', "There's no such thing as late."],
+  ['quiet', "There's a quiet spot, and using it isn't rude."],
+  ['listen', 'Sitting and listening counts as taking part.'],
+  ['circle', 'No icebreakers. No going around the circle.'],
+  ['bail', 'Backing out on the day is fine. No excuse needed.'],
+];
+export const rulesOf = (d) => { const on = new Set(String(d?.rules || '').split(',')); return RULES.filter(([k]) => on.has(k)); };
+export const REPEATS = [['', "Doesn't repeat"], ['week', 'Every week'], ['two', 'Every other week'], ['month', 'Every month, same weekday']];
+const add = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const nth = (date) => Math.ceil(+date.slice(8) / 7);
+export function nextDate(date, rep) {
+  if (rep === 'week') return add(date, 7);
+  if (rep === 'two') return add(date, 14);
+  // Same weekday of the month: "second Tuesday". A fifth Tuesday means the last one.
+  const want = nth(date); let d = add(date, 28);
+  if (d.slice(0, 7) === date.slice(0, 7)) d = add(d, 7);
+  if (want >= 5) { while (add(d, 7).slice(0, 7) === d.slice(0, 7)) d = add(d, 7); } else while (nth(d) < want) d = add(d, 7);
+  return d;
+}
+export const repeatText = (rep, date) => rep === 'week' ? 'Every week' : rep === 'two' ? 'Every other week' : rep === 'month' ? `${['First', 'Second', 'Third', 'Fourth', 'Last'][nth(date) - 1]} ${part(date, { weekday: 'long' })} of the month` : '';
+export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules'].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 500)]));
 
 // Opens the guest's own maps app with transit already picked. Nothing is sent anywhere until they tap it.
 export const mapLinks = (addr) => { const a = encodeURIComponent(addr); return [
@@ -60,8 +84,9 @@ export const DATE = /^\d{4}-\d\d-\d\d$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const validDate = (d) => { if (!DATE.test(d)) return false; const x = new Date(d + 'T00:00:00Z'); return !isNaN(x) && x.toISOString().slice(0, 10) === d; };
 const part = (date, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(date + 'T00:00:00Z'));
 export const bits = (date) => ({ dow: part(date, { weekday: 'short' }), day: part(date, { day: 'numeric' }), mon: part(date, { month: 'short' }) });
-export const clock = (t) => { if (!t) return ''; const [H, M] = t.split(':').map(Number); return `${H % 12 || 12}${M ? ':' + String(M).padStart(2, '0') : ''} ${H < 12 ? 'am' : 'pm'}`; };
+export const clock = (t) => { if (!t) return ''; if (t === '12:00') return 'noon'; if (t === '00:00') return 'midnight'; const [H, M] = t.split(':').map(Number); return `${H % 12 || 12}${M ? ':' + String(M).padStart(2, '0') : ''} ${H < 12 ? 'am' : 'pm'}`; };
 export const when = (o) => `${part(o.date, { weekday: 'long', month: 'long', day: 'numeric' })}${o.time ? ', ' + clock(o.time) : ''}`;
+export const until = (o, hrs) => { if (!o.time || hrs >= 12) return ''; const [H, M] = o.time.split(':').map(Number), m = (H * 60 + M + Math.round(hrs * 60)) % 1440; return clock(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); };
 export const startOf = (o, tz) => toUtc(o.date, o.time, tz);
 export const endOf = (o, tz, hrs) => o.time ? startOf(o, tz) + hrs * 36e5 : toUtc(o.date, '23:59', tz);
 

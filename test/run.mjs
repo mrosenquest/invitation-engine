@@ -35,10 +35,13 @@ try {
   }
   ok('posts from other sites refused', (await A.req('/host/new', { title: 'x' }, { headers: { origin: 'https://evil.example' } })).status === 403);
   const form = new URLSearchParams({ title: 'Playtest <b>night</b>', description: 'Two new games', location: '123 Secret St', hide_location: '1', show_names: '1', plus_ones: '1', min_people: '3', vibe: 'Low-key <i>and</i> loud', d_animals: 'Two cats', d_door: 'Side gate code 4417', d_train: 'Red Line then walk', d_map: '1 Main St & Co', hours: '3', theme: 'lake' });
+  form.append('rule_leave', '1'); form.append('rule_bogus', '1');
   for (const [d, t] of [[5, '19:00'], [6, ''], [12, '19:00']]) { form.append('oid', ''); form.append('date', day(d)); form.append('time', t); }
   r = await A.req('/host/new', form); const slug = r.to.match(/e\/(\w{10})/)[1]; ok('poll created', !!slug);
   const opts = A.q('SELECT id FROM options ORDER BY date').map((x) => x.id), anon = {};
-  r = await A.req(`/e/${slug}`, null, { jar: anon }); ok('html is escaped', !r.text.includes('<b>night') && r.text.includes('Playtest'));
+  r = await A.req(`/e/${slug}`, null, { jar: anon }); ok('floor plan draws only what is there', r.text.includes('an animal asleep') && !r.text.includes('snacks along'));
+  ok('house rules show', r.text.includes('No goodbye lap'));
+  ok('html is escaped', !r.text.includes('<b>night') && r.text.includes('Playtest'));
   ok('address hidden before replying', !r.text.includes('123 Secret') && !r.text.includes('Side gate'));
   ok('vibe and details show, blanks do not', r.text.includes('Low-key &#60;i&#62;') && r.text.includes('Two cats') && !r.text.includes('Food and drink'));
   r = await A.req(`/e/${slug}`, { name: 'Sam', email: 'Sam@Example.com', [`v_${opts[0]}`]: 'yes', [`v_${opts[2]}`]: 'maybe', plus: '1' }, { jar: anon }); ok('guest votes', /^\/r\/\w{28}/.test(r.to));
@@ -79,7 +82,24 @@ try {
   ok('cancel', (await A.req(`/host/e/${s2}/cancel`, { text: 'Sorry' })).to.includes('cancelled'));
   ok('guest deletes everything', (await A.req(jo + '/delete', {}, { jar: {} })).status === 200 && A.q("SELECT * FROM guests WHERE name = 'Jo'").length === 0);
   ok('details survive an edit', JSON.parse(A.q('SELECT details FROM events WHERE slug = ?', slug)[0].details).animals === 'Two cats');
+  ok('past dates refused', (await A.req('/host/new', { title: 'Old', hours: '2', oid: '', date: day(-3), time: '' })).status === 400);
+  // repeating
+  r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
+  r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('No hard feelings'));
+  const e3 = A.q('SELECT id FROM events WHERE slug = ?', s3)[0].id;
+  r = await B.req(`/host/invites/add?url=${encodeURIComponent(`${A.base}/e/${s3}`)}`, { name: 'Adam', status: 'yes' });
+  d = A.db(); d.exec(`UPDATE options SET date = '${day(-2)}' WHERE event_id = ${e3}`); d.close(); await A.cron(); await wait(); await A.cron(); await wait();
+  const nx = A.q('SELECT e.*, o.date FROM events e JOIN options o ON o.id = e.chosen WHERE e.series = ? AND e.slug <> ?', s3, s3); ok('next one made once, a week on', nx.length === 1 && nx[0].date === day(5) && JSON.parse(nx[0].details).food === 'Soup');
+  ok('old link opens the next one', (await A.req(`/e/${s3}`, null, { jar: {} })).to === `/e/${nx[0].slug}`);
+  ok('guests start fresh each time', A.q('SELECT * FROM guests WHERE event_id = ?', nx[0].id).length === 0);
+  const bd = B.db(); bd.exec('UPDATE invites SET checked = 0'); bd.close(); await B.cron(); await wait(); ok("Adam's engine learns of the next one", B.q('SELECT data FROM invites').some((x) => JSON.parse(x.data).next.endsWith(nx[0].slug)));
+  const st3 = A.q('SELECT token FROM followers')[0].token; ok('stop link asks first', (await A.req(`/stop/${st3}`, null, { jar: {} })).text.includes('Yes, stop') && A.q('SELECT * FROM followers').length === 1);
+  await A.req(`/stop/${st3}`, {}, { jar: {} }); ok('stop link works', A.q('SELECT * FROM followers').length === 0);
+  ok('about page', (await A.req('/about', null, { jar: {} })).text.includes('Get your own'));
   await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);
+  const { nextDate, clock, until } = await import('../src/util.js');
+  ok('monthly keeps the weekday', nextDate('2027-01-12', 'month') === '2027-02-09' && nextDate('2027-01-29', 'month') === '2027-02-26' && nextDate('2027-02-26', 'month') === '2027-03-26' && nextDate('2026-12-31', 'month') === '2027-01-28');
+  ok('times read plainly', clock('12:00') === 'noon' && until({ time: '19:00' }, 3) === '10 pm');
   await B.req('/host/invites/1'); ok("Adam's engine sees it's gone", B.q('SELECT gone FROM invites')[0].gone === 1);
   for (let i = 0; i < 10; i++) await A.req('/host/login', { password: 'guess' }, { jar: {} });
   ok('password guessing gets blocked', (await A.req('/host/login', { password: 'guess' }, { jar: {} })).status === 429);

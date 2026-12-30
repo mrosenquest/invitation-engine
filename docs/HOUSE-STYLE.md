@@ -1,0 +1,58 @@
+# House style
+
+**Parties for introverts.** For people who think too much, as if paid by the hour, and would like to stop for an evening.
+
+## The idea
+
+Dread lives in the unknowns: where to stand, whether there's food, how to leave. So the invite answers those first, calmly and in detail. Preparation is the hospitality.
+
+Test every change with one question: *does this remove something a guest would have wondered about on the way over?*
+
+## The floor plan
+
+The signature. Every invite draws the room from what the host filled in.
+
+- Draw only what's true. No animals in the details, no animal on the plan.
+- Numbers on the plan match the numbers in the list.
+- Seats fill as people reply. Eight seats, never more.
+- The lamp is dim until a guest replies, then it comes up. That's the one big animation. Don't add a second.
+- Thin even lines, seen from above, rounded corners. The cat is the only solid shape.
+
+## Rooms
+
+A theme is a room: a wall, a color to write on it with, and a lamp.
+
+| Room | Wall | Writing | Lamp | Stored as |
+| --- | --- | --- | --- | --- |
+| Den (default) | `#134a40` | `#eaf6e9` | `#ffcf6e` | `fern` |
+| Library | `#6d1f2f` | `#ffeade` | `#ffb066` | `tomato` |
+| Kitchen | `#f2c23a` | `#2b1d4e` | `#fff7d6` | `marigold` |
+| Porch | `#2f3f92` | `#eef1ff` | `#ffd48a` | `lake` |
+| Attic | `#cbb9ee` | `#2a1745` | `#fffbe0` | `plum` |
+| Basement | `#2a2735` | `#f1eefb` | `#8fe3dc` | `ink` |
+
+The page under the plan is mixed from the wall color, light or dark to match the guest's phone. Lamp color means light, or the main button in the dark. Never use it for decoration.
+
+## Type
+
+- **Corben Bold** for titles and headings. It looks upholstered. Sentence case, never all caps.
+- **Bricolage Grotesque** for everything else, at 17px or larger for reading.
+
+## Voice
+
+A dry, considerate host who has thought about this more than they'll admit.
+
+- Say the useful thing first. A joke can follow if it's short.
+- Give permission. "Maybe is a fine answer."
+- Never coax. No "Don't miss out", no countdowns, no "Are you sure?"
+- A no gets the warmest reply on the site.
+- No exclamation marks.
+
+| Instead of | Write |
+| --- | --- |
+| You're in! 🎉 | The lamp's on for you. |
+| Sorry you can't make it | Noted. No hard feelings, no follow-up questions. |
+| No upcoming events | Nothing on the calendar. Enjoy it. |
+| Invalid date | One of those dates has already gone by. Nobody's that late. |
+
+Errors and anything about money, safety or deleting things stay plain.

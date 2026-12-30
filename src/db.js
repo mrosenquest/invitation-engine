@@ -1,5 +1,5 @@
 // Schema creates itself on first use, so a fresh clone needs no setup commands.
-import { rid, validTz, endOf, details, DETAILS } from './util.js';
+import { rid, validTz, endOf, details, DETAILS, REPEATS } from './util.js';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, location TEXT NOT NULL,
@@ -11,12 +11,14 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS votes (guest_id INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE, option_id INTEGER NOT NULL REFERENCES options(id) ON DELETE CASCADE, answer TEXT NOT NULL, PRIMARY KEY (guest_id, option_id))`,
   `CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER REFERENCES events(id) ON DELETE CASCADE, guest_id INTEGER REFERENCES guests(id) ON DELETE CASCADE, email TEXT NOT NULL, subject TEXT NOT NULL,
     body TEXT NOT NULL, ics TEXT, tries INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL, error TEXT, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS followers (id INTEGER PRIMARY KEY, series TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL, token TEXT UNIQUE NOT NULL, UNIQUE(series, email))`,
   `CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, reply TEXT NOT NULL, checked INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)`,
 ];
 const PRIVATE = new Set(['map', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
 let ready;
 // Columns added after 1.0, so an engine that's already running picks them up on its next visit.
-const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"]];
+const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"],
+  ['events', 'repeat', "TEXT NOT NULL DEFAULT ''"], ['events', 'series', 'TEXT'], ['events', 'next_slug', 'TEXT']];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   for (const [t, col, type] of ADDED) {
@@ -61,13 +63,24 @@ export async function load(db, where, val) {
   ev.over = Date.now() > ev.last;
   return ev;
 }
+// Makes the next one in a repeating series. One transaction, and only if it hasn't been made already.
+export async function makeNext(db, ev, date) {
+  const slug = rid(10), cols = 'title, description, location, hide_location, show_names, plus_ones, min_people, hours, tz, theme, vibe, details, repeat';
+  const r = await db.batch([
+    db.prepare(`INSERT INTO events (slug, series, created, ${cols}) SELECT ?1, COALESCE(series, slug), ?2, ${cols} FROM events WHERE id = ?3 AND next_slug IS NULL AND repeat <> ''`).bind(slug, Date.now(), ev.id),
+    db.prepare('INSERT INTO options (event_id, date, time) SELECT id, ?2, ?3 FROM events WHERE slug = ?1').bind(slug, date, ev.final.time),
+    db.prepare('UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = events.id) WHERE slug = ?1').bind(slug),
+    db.prepare('UPDATE events SET next_slug = ?1, series = COALESCE(series, slug) WHERE id = ?2 AND EXISTS (SELECT 1 FROM events WHERE slug = ?1)').bind(slug, ev.id)]);
+  return r[0].meta.changes ? load(db, 'slug', slug) : null;
+}
+export const isRepeat = (v) => REPEATS.some(([k]) => k === v);
 // What a guest (or a guest's own engine) is allowed to see. Emails and notes never appear here.
 export function publicView(ev, s, origin, replied) {
   return {
     protocol: 1, url: `${origin}/e/${ev.slug}`, title: ev.title, description: ev.description, vibe: ev.vibe, host: s.host, theme: ev.theme, tz: ev.tz, hours: ev.hours,
     details: Object.fromEntries(Object.entries(ev.details).filter(([k]) => replied || !ev.hide_location || !PRIVATE.has(k))),
     location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
-    plusOnes: !!ev.plus_ones, minPeople: ev.min_people, cancelled: !!ev.cancelled, over: ev.over,
+    plusOnes: !!ev.plus_ones, minPeople: ev.min_people, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, yes, maybe }) => ({ id, date, time, yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
     names: replied && ev.show_names ? ev.guests.filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
