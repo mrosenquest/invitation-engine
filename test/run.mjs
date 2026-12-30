@@ -127,6 +127,41 @@ try {
   await A.req(`/mine/${nt}/phones`, {}, { jar: {} }); ok('forget every phone', !(await A.req('/mine', null, { jar: ph })).text.includes('Second thing'));
   await A.req(`/mine/${nt}/delete`, {}, { jar: {} });
   ok('delete all removes only theirs', !A.q("SELECT * FROM guests WHERE email = 'kit@example.com'").length && !A.q('SELECT * FROM passes').length && A.q("SELECT * FROM guests WHERE email = 'other@example.com'").length === 1);
+  // outings and tickets
+  const night = (o) => ({ title: 'The band', hours: '3', oid: '', date: day(8), time: '20:00', out: '1', scene: 'stage', location: 'The Venue', ...o });
+  r = await A.req('/host/new?t=concert'); ok('an outing asks outing questions', r.text.includes('Meeting up') && r.text.includes('Tickets and cost') && !r.text.includes('Finding the door') && !r.text.includes('>Animals<') && !r.text.includes('Same place as'));
+  r = await A.req('/host/new?t=book'); ok('a night in does not', !r.text.includes('Meeting up') && r.text.includes('Does it cost anything?') && r.text.includes('Finding the door'));
+  for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'http://user:pw@tickets.example.com/', 'nope']) assert.equal((await A.req('/host/new', night({ tickets: 'own', link: bad }))).status, 400, bad);
+  ok('odd ticket links refused', true);
+  ok('a deadline after the event is refused', (await A.req('/host/new', night({ tickets: 'own', buyby: day(9) }))).status === 400);
+  r = await A.req('/host/new', night({ tickets: 'own', price: 'About $35', link: 'www.tickets.example.com/band?id=1&x=2', buyby: day(1), d_meet: 'Under the clock', d_after: 'Pie', pay: 'should vanish' })); const s9 = r.to.match(/e\/(\w{10})/)[1];
+  r = await A.req(`/e/${s9}`, null, { jar: {} }); ok('guests see who buys, the cost and where the button goes', r.text.includes('Everyone buys their own ticket') && r.text.includes('About $35') && r.text.includes('Tickets at tickets.example.com') && r.text.includes('href="https://www.tickets.example.com/band?id=1&#38;x=2"') && r.text.includes('Get yours by') && !r.text.includes('should vanish'));
+  ok('an outing draws a map', r.text.includes('Map of the outing') && r.text.includes('a spot to meet') && r.text.includes('a table for afterwards') && !r.text.includes('Floor plan of the party'));
+  { const P = await import('../src/plan.js'), x = { out: '1', access: 'No steps to get in.', food: 'Eat before you come.', after: 'Straight home. Bed.', meet: 'Here' }, svg = String(P.plan({ details: x })); ok('the map draws only what is there', Object.keys(P.numbers(x)).join() === 'access,meet' && svg.includes('a bathroom') && !svg.includes('food cart') && !svg.includes('afterwards') && !P.numbers({ food: 'No food. Eat first.' }).food); }
+  const has = {}, hasnt = {}; await A.req(`/e/${s9}`, { name: 'Ready', email: 'ready@example.com', status: 'yes', tix: '1', ticket: '1' }, { jar: has }); r = await A.req(`/e/${s9}`, { name: 'Notyet', email: 'notyet@example.com', status: 'yes', tix: '1' }, { jar: hasnt }); const l9 = r.to.split('?')[0];
+  ok('host sees who has a ticket', (await A.req(`/host/e/${s9}`)).text.includes('1 of 2 who said yes has a ticket'));
+  d = A.db(); d.exec(`UPDATE guests SET created = created - 1000*86400*4 WHERE event_id = (SELECT id FROM events WHERE slug = '${s9}')`); d.close(); A.log = '';
+  await A.cron(); await wait(1500); await A.cron(); await wait(1500); ok('one email about tickets, only to who needs it', (A.log.match(/Tickets for The band/g) || []).length === 1 && A.q("SELECT nudged FROM guests WHERE name = 'Notyet'")[0].nudged === 1 && A.q("SELECT nudged FROM guests WHERE name = 'Ready'")[0].nudged === 0);
+  await A.req(l9, { name: 'Notyet', status: 'yes', tix: '1', ticket: '1' }, { jar: hasnt }); ok('guest ticks it off', A.q("SELECT ticket FROM guests WHERE name = 'Notyet'")[0].ticket === 1);
+  const api9 = l9.replace('/r/', '/api/r/'); await fetch(A.base + api9, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Notyet', status: 'yes' }) }); ok('an older engine that knows nothing of tickets leaves it alone', A.q("SELECT ticket FROM guests WHERE name = 'Notyet'")[0].ticket === 1);
+  // the host buys, and there are only so many
+  r = await A.req('/host/new', night({ title: 'Seats', tickets: 'mine', price: '$40', pay: 'Venmo @me', spots: '2', plus_ones: '1' })); const s10 = r.to.match(/e\/(\w{10})/)[1], id10 = A.q('SELECT id FROM events WHERE slug = ?', s10)[0].id;
+  ok('how to pay waits for a reply', !(await A.req(`/e/${s10}`, null, { jar: {} })).text.includes('Venmo') && !(await (await fetch(`${A.base}/api/e/${s10}`)).text()).includes('Venmo'));
+  const rush = await Promise.all([1, 2, 3, 4, 5].map((i) => A.req(`/e/${s10}`, { name: 'Rush' + i, email: `rush${i}@example.com`, status: 'yes' }, { jar: {} }))), won = rush.filter((x) => x.status === 303);
+  ok('two spots, five people at once, two get in', won.length === 2 && A.q("SELECT COUNT(*) n FROM guests WHERE event_id = ? AND status = 'yes'", id10)[0].n === 2 && rush.some((x) => x.text.includes('Every spot is taken')));
+  const w10 = won[0].to.split('?')[0]; r = await A.req(w10, null, { jar: {} }); ok('and then see how', r.text.includes('Venmo @me') && r.text.includes('pay Michael back'));
+  ok('no sneaking in a plus one', (await A.req(w10, { name: 'Rush', status: 'yes', plus: '1' }, { jar: {} })).status === 400 && (await A.req(w10, { name: 'Rush', status: 'yes', note: 'hi' }, { jar: {} })).status === 303);
+  r = await A.req(`/e/${s10}`, { name: 'Hopeful', email: 'hopeful@example.com', status: 'maybe' }, { jar: {} }); ok('maybe still works when full', r.status === 303);
+  await A.req(w10, { name: 'Rush', status: 'yes', tix: '1', ticket: '1' }, { jar: {} }); ok("guests can't mark themselves paid", A.q('SELECT SUM(ticket) n FROM guests WHERE event_id = ?', id10)[0].n === 0);
+  const g10 = A.q("SELECT id FROM guests WHERE event_id = ? AND status = 'yes'", id10)[0].id; await A.req(`/host/e/${s10}/ticket`, { guest: g10, on: '1' }); ok('host can', (await A.req(`/host/e/${s10}`)).text.includes('1 of 2 who said yes has paid you back'));
+  r = await A.req(`/host/e/${s10}/edit`); ok('editing keeps the ticket details', r.text.includes('value="Venmo @me"') && r.text.includes('value="$40"') && r.text.includes('name="out" value="1"'));
+  r = await B.req(`/host/invites/add?url=${encodeURIComponent(`${A.base}/e/${s10}`)}`); ok("Adam's engine shows it's full", r.text.includes('All 2 spots are taken') && r.text.includes('Michael already has the tickets') && r.text.includes('Map of the outing'));
+  // hidden place, repeating
+  r = await A.req('/host/new', night({ title: 'Secret show', tickets: 'own', link: 'https://venue.example.com/x', hide_location: '1', d_meet: 'By the Venue door', repeat: 'week', buyby: day(6) })); const s11 = r.to.match(/e\/(\w{10})/)[1];
+  r = await A.req(`/e/${s11}`, null, { jar: {} }); ok("a hidden place doesn't leak through its ticket link", !r.text.includes('venue.example.com') && !r.text.includes('By the Venue'));
+  d = A.db(); d.exec(`UPDATE options SET date = '${day(-1)}' WHERE event_id = (SELECT id FROM events WHERE slug = '${s11}'); UPDATE events SET details = replace(details, '${day(6)}', '${day(-3)}') WHERE slug = '${s11}'`); d.close(); await A.cron(); await wait();
+  ok('the ticket deadline moves with a repeat', JSON.parse(A.q("SELECT details FROM events WHERE title = 'Secret show' ORDER BY id DESC LIMIT 1")[0].details).buyby === day(4));
+  d = A.db(); d.exec("DELETE FROM events WHERE title IN ('The band', 'Seats', 'Secret show')"); d.close();
   // friends who host
   const mineEv = await A.req('/host/new', { title: 'Private to me', hours: '2', oid: '', date: day(9), time: '19:00', location: '9 Hidden Ln', hide_location: '1', d_door: 'Key under the frog' }), s7 = mineEv.to.match(/e\/(\w{10})/)[1], id7 = A.q('SELECT id FROM events WHERE slug = ?', s7)[0].id;
   r = await A.req('/host/settings/hosts', { name: 'Priya', email: 'Priya@Example.com' }); ok('owner hands out keys', r.to.includes('welcomed') && A.q('SELECT email FROM hosts')[0].email === 'priya@example.com');

@@ -26,6 +26,14 @@ Each template changes what's in the middle of the room: a card table, easels in 
 - Name the thing people are quietly worried about, then remove it. "Steering assist carries no shame."
 - New ones go in `src/templates.js`, and new furniture in `src/plan.js`.
 
+## Going out
+
+An outing gets a map instead of a floor plan: the place in the middle, a street lamp for the lamp, where to meet, and a dotted path to whatever comes after. Indoor places have walls. Open-air ones have a dotted edge.
+
+- The worries are different: finding people, being stuck, what it costs. Answer those three first.
+- Tickets say who buys, how much and by when, in plain words, before the fun details.
+- Someone who can't afford it should find a kind way to say so.
+
 ## Options
 
 Blank boxes make people freeze, so offer answers.

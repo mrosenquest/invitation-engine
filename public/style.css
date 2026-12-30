@@ -109,3 +109,5 @@ h3{font-size:1.125rem;font-weight:700;line-height:1.35;margin:2rem 0 .4rem}
 .know .care{margin-top:.4rem;font-weight:600}
 .cards .under{display:inline-block;margin:0 0 .9rem 5rem;font-size:.9375rem}.follow{display:flex;justify-content:space-between;gap:1rem;padding:.85rem 0;border-top:1px solid var(--line)}
 .last{margin-top:2.5rem}
+.tix{border:1.5px solid var(--edge);border-radius:1rem;padding:1.15rem 1.2rem .35rem;margin:1.5rem 0 1.75rem}.tix h2{margin:0 0 .6rem}.tix p{margin-bottom:.7rem}.cash h2{margin-top:.75rem}
+.guests .row form{margin:0}

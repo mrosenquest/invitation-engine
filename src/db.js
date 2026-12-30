@@ -1,5 +1,5 @@
 // Schema creates itself on first use, so a fresh clone needs no setup commands.
-import { rid, validTz, endOf, details, DETAILS, REPEATS } from './util.js';
+import { rid, validTz, endOf, details, DETAILS, REPEATS, validDate } from './util.js';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, location TEXT NOT NULL,
@@ -16,14 +16,16 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS hosts (email TEXT PRIMARY KEY, name TEXT NOT NULL, alerts INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, reply TEXT NOT NULL, checked INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)`,
 ];
-const PRIVATE = new Set(['map', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
+const PRIVATE = new Set(['map', 'link', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
 let ready;
 // Columns added after 1.0, so an engine that's already running picks them up on its next visit.
 const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"],
   ['events', 'repeat', "TEXT NOT NULL DEFAULT ''"], ['events', 'series', 'TEXT'], ['events', 'next_slug', 'TEXT'],
   ['passes', 'phone', 'INTEGER NOT NULL DEFAULT 0'], ['passes', 'fresh', 'INTEGER NOT NULL DEFAULT 0'],
   // An event with no owner belongs to whoever runs the site. A friend's event carries their email and name.
-  ['events', 'owner', 'TEXT'], ['events', 'owner_name', 'TEXT'], ['outbox', 'sender', 'TEXT'], ['outbox', 'reply', 'TEXT']];
+  ['events', 'owner', 'TEXT'], ['events', 'owner_name', 'TEXT'], ['outbox', 'sender', 'TEXT'], ['outbox', 'reply', 'TEXT'],
+  // ticket: they've bought it, or paid the host back. nudged: they've had the one email about it.
+  ['guests', 'ticket', 'INTEGER NOT NULL DEFAULT 0'], ['guests', 'nudged', 'INTEGER NOT NULL DEFAULT 0']];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   for (const [t, col, type] of ADDED) {
@@ -64,6 +66,7 @@ export async function load(db, where, val) {
   const heads = (f) => ev.guests.filter(f).reduce((n, x) => n + 1 + x.plus_ones, 0);
   for (const x of ev.options) { x.yes = heads((y) => y.votes[x.id] === 'yes'); x.maybe = heads((y) => y.votes[x.id] === 'maybe'); }
   ev.going = heads((x) => x.status === 'yes'); ev.maybes = heads((x) => x.status === 'maybe');
+  ev.spots = +ev.details.spots || 0; ev.left = ev.spots && ev.final ? Math.max(0, ev.spots - ev.going) : null;
   ev.last = ev.final ? endOf(ev.final, ev.tz, ev.hours) : Math.max(...ev.options.map((x) => endOf(x, ev.tz, ev.hours)));
   ev.over = Date.now() > ev.last;
   return ev;
@@ -76,18 +79,21 @@ export async function makeNext(db, ev, date) {
     db.prepare('INSERT INTO options (event_id, date, time) SELECT id, ?2, ?3 FROM events WHERE slug = ?1').bind(slug, date, ev.final.time),
     db.prepare('UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = events.id) WHERE slug = ?1').bind(slug),
     db.prepare('UPDATE events SET next_slug = ?1, series = COALESCE(series, slug) WHERE id = ?2 AND EXISTS (SELECT 1 FROM events WHERE slug = ?1)').bind(slug, ev.id)]);
-  return r[0].meta.changes ? load(db, 'slug', slug) : null;
+  if (!r[0].meta.changes) return null;
+  // The ticket deadline moves along with the date.
+  if (ev.details.buyby) { const move = Date.parse(date) - Date.parse(ev.final.date), to = new Date(Date.parse(ev.details.buyby) + move).toISOString().slice(0, 10); if (validDate(to)) await run(db, 'UPDATE events SET details = ? WHERE slug = ?', JSON.stringify({ ...ev.details, buyby: to }), slug); }
+  return load(db, 'slug', slug);
 }
 export const isRepeat = (v) => REPEATS.some(([k]) => k === v);
 // What a guest (or a guest's own engine) is allowed to see. Emails and notes never appear here.
 export function publicView(ev, s, origin, replied) {
   return {
     protocol: 1, url: `${origin}/e/${ev.slug}`, title: ev.title, description: ev.description, vibe: ev.vibe, host: ev.owner_name || s.host, site: ev.owner_name ? s.host : '', theme: ev.theme, tz: ev.tz, hours: ev.hours,
-    details: Object.fromEntries(Object.entries(ev.details).filter(([k]) => replied || !ev.hide_location || !PRIVATE.has(k))),
+    details: Object.fromEntries(Object.entries(ev.details).filter(([k]) => replied || (k !== 'pay' && (!ev.hide_location || !PRIVATE.has(k))))),
     location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
-    plusOnes: !!ev.plus_ones, minPeople: ev.min_people, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
+    plusOnes: !!ev.plus_ones, minPeople: ev.min_people, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, yes, maybe }) => ({ id, date, time, yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
     names: replied && ev.show_names ? ev.guests.filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
 }
-export const replyView = (g) => ({ name: g.name, status: g.status, plusOnes: g.plus_ones, note: g.note, votes: g.votes });
+export const replyView = (g) => ({ name: g.name, status: g.status, plusOnes: g.plus_ones, note: g.note, votes: g.votes, ticket: !!g.ticket });

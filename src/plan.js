@@ -3,8 +3,12 @@
 import { h, DETAILS, Raw } from './util.js';
 import { SCENES } from './templates.js';
 const SPOT = { space: [116, 66], food: [290, 112], animals: [258, 196], access: [268, 34], bring: [70, 150], door: [118, 196] };
-const none = (t) => /^\s*(no|none|nope|n\/a|nothing)\b/i.test(t || '');
-export function numbers(d = {}) { const out = {}; let i = 0; for (const [k] of DETAILS) if (d[k] && SPOT[k]) out[k] = ++i; return out; }
+// Out in the world: the place in the middle, where to meet, and what comes after.
+const OUT_SPOT = { space: [106, 74], access: [292, 20], food: [302, 86], bring: [24, 100], after: [297, 156], meet: [30, 158] };
+// Some answers mean there's nothing there to draw. "No steps to get in" isn't one of them, so stairs and bathrooms always count.
+const ABSENT = { food: /^(no|none|nope|n\/a|nothing|eat before|eat first|we eat)\b/i, animals: /^(no|none|nope|n\/a|nothing)\b/i, after: /^(no|none|nope|n\/a|nothing|straight home)\b/i, bring: /^(nothing|just yourself)\b/i };
+const there = (d, k) => !!d[k] && !(ABSENT[k] && (k !== 'bring' || d.out) && d[k].split('\n').every((l) => !l.trim() || ABSENT[k].test(l.trim())));
+export function numbers(d = {}) { const out = {}; const at = d.out ? OUT_SPOT : SPOT; let i = 0; for (const [k] of DETAILS) if (there(d, k) && at[k]) out[k] = ++i; return out; }
 const ring = (n, cx, cy, rx, ry, a0 = -90) => [...Array(n)].map((_, i) => { const a = (a0 + i * 360 / n) * Math.PI / 180; return [+(cx + rx * Math.cos(a)).toFixed(1), +(cy + ry * Math.sin(a)).toFixed(1), a]; });
 const long = [[165, 103], [190, 103], [215, 103], [165, 177], [190, 177], [215, 177], [136, 140], [244, 140]];
 const sides = (x) => [[x, 113], [x, 167], [x - 25, 140], [x + 25, 140]];
@@ -13,6 +17,11 @@ const table = '<rect class="fillwall" x="150" y="118" width="80" height="44" rx=
 const openBook = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><path class="fillwall" d="M0 -5C-4 -8 -10 -8 -13 -6V6C-10 4 -4 4 0 7C4 4 10 4 13 6V-6C10 -8 4 -8 0 -5ZM0 -5V7"/></g>`;
 const screen = '<path d="M152 184H228" stroke-width="5"/><path d="M180 190H200"/>';
 const easels = ring(8, 190, 140, 60, 45, -67.5), nooks = [[140, 106], [182, 98], [232, 104], [246, 146], [222, 178], [178, 172], [138, 164], [184, 136]];
+const rows = [[154, 126], [178, 130], [202, 130], [226, 126], [148, 158], [176, 163], [204, 163], [232, 158]], stand = [[152, 132], [178, 126], [204, 128], [230, 134], [138, 162], [168, 158], [214, 160], [242, 166]];
+const tree = (x, y, r = 12) => `<circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x} ${y - r / 2}V${y + r / 2}M${x - r / 2} ${y}H${x + r / 2}"/>`;
+const stall = (x, y, up) => `<rect x="${x}" y="${y}" width="38" height="18" rx="2"/><path d="M${x} ${y + (up ? 18 : 0)}${[0, 1, 2, 3].map(() => `q4.750 ${up ? 7 : -7} 9.500 0`).join('')}"/>`;
+// Open-air ones get a dotted edge instead of walls.
+const OPEN = new Set(['diamond', 'trail', 'stalls']);
 // Each scene: eight seats, and what they're gathered around.
 const SCENE = {
   cards: [long, `${table}<rect x="162" y="130" width="13" height="18" rx="2" transform="rotate(-9 168 139)"/><rect x="183" y="130" width="13" height="18" rx="2"/><rect x="204" y="130" width="13" height="18" rx="2" transform="rotate(12 210 139)"/>`],
@@ -26,13 +35,40 @@ const SCENE = {
   craft: [long, `${table}<circle cx="172" cy="140" r="11"/><path d="M163 134C170 132 178 136 182 144M162 141C168 138 176 142 178 149M168 130C175 131 181 136 183 140M180 148C190 156 194 144 200 148"/><circle cx="208" cy="148" r="3.500"/><circle cx="217" cy="148" r="3.500"/><path d="M210 145L219 128M215 145L206 128"/>`],
   reading: [nooks, nooks.map(([x, y], i) => openBook(x + (i % 2 ? 13 : -13), y + 11, 0.5)).join('')],
   dinner: [long, `${table}<circle cx="190" cy="140" r="10"/><circle cx="190" cy="140" r="6"/>${[165, 215].map((x) => [127, 153].map((y) => `<circle cx="${x}" cy="${y}" r="5"/>`).join('')).join('')}<path d="M198 133L206 126"/>`],
+  stage: [stand, `<path d="M148 106V88H232V106Z"/><rect x="128" y="88" width="13" height="20" rx="2"/><circle cx="134.500" cy="101" r="3.500"/><rect x="239" y="88" width="13" height="20" rx="2"/><circle cx="245.500" cy="101" r="3.500"/><circle class="solid" cx="190" cy="96" r="3"/><path d="M190 96V106M166 94V100M214 94V100"/>`],
+  rows: [rows, `<path d="M146 94Q190 86 234 94" stroke-width="5"/><path d="M142 139Q190 149 238 139M136 171Q190 182 244 171"/>`],
+  gallery: [[[144, 124], [178, 126], [232, 124], [156, 154], [226, 154], [140, 184], [172, 184], [240, 184]], `<rect x="130" y="84" width="28" height="20" rx="1"/><path d="M134 100L141 92L146 97L150 93L154 100"/><rect x="174" y="82" width="32" height="24" rx="1"/><circle cx="190" cy="94" r="6"/><rect x="222" y="84" width="28" height="20" rx="1"/><path d="M228 98Q236 86 244 98"/><rect x="180" y="146" width="22" height="22" rx="2"/><circle cx="191" cy="157" r="6"/>`],
+  diamond: [[[124, 124], [134, 148], [152, 168], [176, 179], [204, 179], [228, 168], [246, 148], [256, 124]], `<path d="M190 152L150 112Q190 72 230 112Z"/><path d="M190 146L170 126L190 106L210 126Z"/><circle cx="190" cy="126" r="3.500"/><circle class="solid" cx="170" cy="126" r="2.500"/><circle class="solid" cx="190" cy="106" r="2.500"/><circle class="solid" cx="210" cy="126" r="2.500"/><circle class="solid" cx="190" cy="146" r="2.500"/>`],
+  trail: [[[130, 170], [152, 178], [158, 152], [181, 162], [196, 138], [218, 146], [216, 112], [241, 116]], `<path class="dash" d="M112 184C146 184 146 164 174 158S206 134 214 126 232 96 266 92"/>${tree(134, 108)}${tree(164, 98, 10)}${tree(168, 124, 8)}${tree(248, 158)}${tree(222, 182, 10)}`],
+  stalls: [[[142, 126], [174, 130], [206, 126], [238, 130], [142, 156], [174, 160], [206, 156], [238, 160]], `${stall(124, 82, true)}${stall(171, 82, true)}${stall(218, 82, true)}${stall(124, 180)}${stall(218, 180)}`],
+  lanes: [[[146, 162], [172, 162], [208, 162], [234, 162], [146, 186], [172, 186], [208, 186], [234, 186]], `<path d="M144 82V144M172 82V144M208 82V144M236 82V144M144 144H172M208 144H236"/>${[158, 222].map((x) => `<circle class="solid" cx="${x}" cy="98" r="2"/><circle class="solid" cx="${x - 4}" cy="92" r="2"/><circle class="solid" cx="${x + 4}" cy="92" r="2"/><circle class="solid" cx="${x - 8}" cy="86" r="2"/><circle class="solid" cx="${x}" cy="86" r="2"/><circle class="solid" cx="${x + 8}" cy="86" r="2"/>`).join('')}<circle cx="158" cy="130" r="5"/>`],
 };
 const tidy = (s) => new Raw(s.replace(/(\.\d*?[1-9])0+(?=\D)|\.0+(?=\D)/g, '$1'));
 const glow = (id) => h`<radialGradient id="${id}"><stop offset="0" class="g0"/><stop offset=".55" class="g1"/><stop offset="1" class="g2"/></radialGradient>`;
 const seats = (list, count) => h`<g class="seats">${list.map(([x, y], i) => h`<circle cx="${x}" cy="${y}" r="8"${i < count && h` class="taken"`}/>`)}</g>`;
 
+function outing(p, on) {
+  const d = p.details, num = numbers(d), has = (k) => there(d, k), key = SCENE[d.scene] ? d.scene : 'stage', [spots, art] = SCENE[key], count = Math.min(8, p.chosen ? p.going : p.replies) || 0;
+  const what = ['a street lamp', `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && 'a bathroom', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterwards'].filter(Boolean).join(', ');
+  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing: ${what}. ${count} of 8 seats filled.`}">
+  <defs>${glow('glow')}</defs><circle class="glow" cx="46" cy="46" r="150" fill="url(#glow)"/>
+  <g class="rug"><rect x="106" y="74" width="168" height="132" rx="${OPEN.has(key) ? 14 : 0}"/></g>
+  <g class="ln"><path d="M14 224H346"/><path class="dash" d="M14 240H346"/>
+    <circle cx="46" cy="46" r="13"/><circle class="bulb" cx="46" cy="46" r="6"/><path d="M37 37L22 22"/><circle class="solid" cx="21" cy="21" r="4"/>
+    ${OPEN.has(key) ? new Raw('<path class="dash" d="M176 206H120Q106 206 106 192V88Q106 74 120 74H260Q274 74 274 88V192Q274 206 260 206H204"/>') : new Raw('<path class="wall" d="M176 206H106V74H274V206H204"/>')}${tidy(art)}
+    ${d.tickets && h`<g transform="rotate(-6 190 40)"><path d="M156 25H224V33A6 6 0 0 0 224 45V53H156V45A6 6 0 0 0 156 33Z"/><path class="dash" d="M206 28V51"/><path d="M168 35H194M168 43H186"/></g>`}
+    ${has('access') && h`<rect x="292" y="20" width="50" height="44" rx="4"/><rect x="318" y="26" width="16" height="8" rx="2"/><ellipse cx="326" cy="43" rx="7" ry="9"/><circle cx="303" cy="48" r="5"/>`}
+    ${has('food') && h`<rect x="302" y="86" width="36" height="42" rx="4"/><path d="M302 98H338"/><circle cx="314" cy="112" r="5"/><circle cx="328" cy="112" r="5"/><circle cx="309" cy="133" r="4"/><circle cx="331" cy="133" r="4"/>`}
+    ${has('bring') && h`<path d="M28 110H62L66 136H24ZM37 110V104Q37 98 45 98T53 104V110"/>`}
+    ${has('meet') && h`<path d="M50 190C38 176 36 172 36 167A14 14 0 0 1 64 167C64 172 62 176 50 190Z"/><circle cx="50" cy="167" r="5"/><path class="dash" d="M50 196C58 220 176 220 188 208"/>`}
+    ${has('after') && h`<circle cx="318" cy="174" r="17"/><circle cx="311" cy="170" r="4"/><circle cx="325" cy="178" r="4"/><path class="dash" d="M193 208C210 220 306 220 316 196"/>`}
+  </g>${seats(spots, count)}
+  <g class="nums">${Object.entries(num).map(([k, i]) => { const [x, y] = OUT_SPOT[k]; return h`<circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y + 4.5}">${i}</text>`; })}</g></svg>`;
+}
+
 export function plan(p, { on = false, bare = false } = {}) {
-  const d = p.details || {}, num = bare ? {} : numbers(d), has = (k) => bare || (d[k] && !((k === 'food' || k === 'animals') && none(d[k])));
+  if (p.details?.out && !bare) return outing(p, on);
+  const d = p.details || {}, num = bare ? {} : numbers(d), has = (k) => bare || there(d, k);
   const key = SCENE[d.scene] ? d.scene : 'cards', [spots, art] = SCENE[key], pets = has('animals') && (bare ? 'cat' : d.animals.toLowerCase());
   const dog = pets && /\b(dog|dogs|pup|puppy)\b/.test(pets), cat = pets && (!dog || /\b(cat|cats|kitten|kittens)\b/.test(pets));
   const count = Math.min(8, p.chosen ? p.going : p.replies) || 0;

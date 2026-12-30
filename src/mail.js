@@ -1,7 +1,7 @@
 // Every email goes through a small outbox so a hiccup means a retry, not a lost message.
 // Rows are deleted the moment they're sent.
 import { all, run } from './db.js';
-import { ics, when, until, DETAILS, mapLinks, rulesOf, repeatText, cautions } from './util.js';
+import { ics, when, until, DETAILS, mapLinks, rulesOf, repeatText, cautions, label, ticketFacts, selfServe } from './util.js';
 const b64 = (s) => { let o = ''; for (const b of new TextEncoder().encode(s)) o += String.fromCharCode(b); return btoa(o); };
 export const mailOn = (s) => !!s.from;
 export const place = (ev) => ev.location ? `Where: ${ev.location}\n` : '';
@@ -28,11 +28,13 @@ export async function flush(env, s) {
     catch (e) { await run(env.DB, 'UPDATE outbox SET error = ? WHERE id = ?', String(e.code || e.message || e).slice(0, 200), m.id); }
   }
 }
-const part = (ev, there) => DETAILS.filter(([k, , , p]) => ev.details[k] && !!p === there).map(([k, l]) => `${l}: ${ev.details[k]}\n${k === 'drinks' ? cautions(ev.details).map((t) => t + '\n').join('') : ''}`).join('');
+const part = (ev, there) => DETAILS.filter(([k, , , p]) => ev.details[k] && !!p === there).map(([k, l]) => `${label(k, l, ev.details)}: ${ev.details[k]}\n${k === 'drinks' ? cautions(ev.details).map((t) => t + '\n').join('') : ''}`).join('');
+// Plain facts about tickets, the same ones the invite shows.
+export const ticketText = (ev, host) => { const d = ev.details, f = ticketFacts(d, host, ev.tz); return [f.length && [...f, d.tix, d.link && `${d.tickets && d.tickets !== 'door' && selfServe(d) ? 'Tickets' : 'More about it'}: ${d.link}`, d.pay && `How to pay ${host} back: ${d.pay}`].filter(Boolean).join('\n')].filter(Boolean).map((t) => `${d.tickets ? 'TICKETS' : 'WHAT IT COSTS'}\n${t}\n`).join(''); };
 const know = (ev) => {
   const rules = rulesOf(ev.details).map(([, t]) => `- ${t}\n`).join('');
   const go = part(ev, true) + (ev.details.map ? `Transit directions: ${mapLinks(ev.details.map)[0][1]}\n` : '');
-  return [part(ev, false), rules && `HOUSE RULES\n${rules}`, go && `GETTING THERE\n${ev.details.map ? ev.details.map + '\n' : ''}${go}`].filter(Boolean).join('\n');
+  return [ticketText(ev, ev.voice), part(ev, false), rules && `${ev.details.out ? 'GROUND' : 'HOUSE'} RULES\n${rules}`, go && `GETTING THERE\n${ev.details.map ? ev.details.map + '\n' : ''}${go}`].filter(Boolean).join('\n');
 };
 // A friend's event speaks in the friend's name, and replies go to them.
 const voice = (s, ev) => ev.owner_name ? { ...s, host: ev.owner_name, site: s.host } : s;
@@ -41,7 +43,7 @@ const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\
 const Q = { yes: "You're in", maybe: "You're a maybe", no: "You can't make it" };
 
 export function write(kind, ev, s0, origin, g, extra = '') {
-  const s = voice(s0, ev), m = { event: ev.id, guest: g.id, to: g.email, ...sent(ev) }, f = foot(s, origin, g);
+  const s = voice(s0, ev); ev = { ...ev, voice: s.host }; const m = { event: ev.id, guest: g.id, to: g.email, ...sent(ev) }, f = foot(s, origin, g);
   const file = ev.final ? ics(ev, ev.final, origin, { location: ev.location, cancelled: kind === 'cancelled' }) : null;
   const end = ev.final && until(ev.final, ev.hours);
   const at = ev.final ? `When: ${when(ev.final)}${end ? ` until about ${end}` : ''}\n${place(ev)}${g.status === 'no' ? '' : know(ev) && '\n' + know(ev)}` : '';
@@ -52,7 +54,8 @@ export function write(kind, ev, s0, origin, g, extra = '') {
   if (kind === 'locked') return { ...m, subject: `It's on: ${ev.title}, ${when(ev.final)}`, ics: g.status === 'no' ? null : file,
     text: `Hi ${g.name},\n\n${ev.title} has a date.\n\n${at}\n${{ yes: "You said this one works, so you're on the list.", maybe: 'You said this one works if need be, so you\'re down as a maybe.', no: "You hadn't marked this one as working, so you're down as a no. If that's changed, use the link below." }[g.status]}${f}` };
   if (kind === 'changed') return { ...m, subject: `Updated: ${ev.title}`, ics: g.status === 'no' ? null : file, text: `Hi ${g.name},\n\n${s.host} changed the details for ${ev.title}.\n\n${at || 'The date options have changed. Have another look and mark what works:\n' + `${origin}/r/${g.token}\n`}${f}` };
-  if (kind === 'cancelled') return { ...m, subject: `Cancelled: ${ev.title}`, ics: g.status === 'no' ? null : file, text: `Hi ${g.name},\n\n${ev.title} is cancelled.${extra ? `\n\n${extra}` : ''}${f}` };
+  if (kind === 'cancelled') return { ...m, subject: `Cancelled: ${ev.title}`, ics: g.status === 'no' ? null : file, text: `Hi ${g.name},\n\n${ev.title} is cancelled.${extra ? `\n\n${extra}` : ''}${ev.details.tickets === 'own' && g.status !== 'no' ? "\n\nIf you've bought a ticket, check with the place that sold it about a refund. This site didn't sell it, so it can't give you one." : ''}${f}` };
+  if (kind === 'tickets') return { ...m, subject: `Tickets for ${ev.title}`, text: `Hi ${g.name},\n\n${selfServe(ev.details) ? "You're in, and this one needs a ticket. If you already have yours, tick the box on your page and that's that." : `You're down as a maybe, and ${s.host} is sorting out tickets soon. If you know either way, now's a good time to say. No is a fine answer.`}\n\n${ticketText(ev, s.host)}\nWhen: ${when(ev.final)}\n${place(ev)}${f}` };
   if (kind === 'reminder') return { ...m, subject: `Coming up: ${ev.title}`, text: `Hi ${g.name},\n\nA reminder that ${ev.title} is nearly here. ${g.status === 'maybe' ? "You're down as a maybe. If you know now, a quick yes or no helps." : 'See you there.'}\n\n${at}${f}` };
   if (kind === 'message') return { ...m, subject: `About ${ev.title}`, text: `Hi ${g.name},\n\n${extra}\n\n${s.host}${f}` };
 }

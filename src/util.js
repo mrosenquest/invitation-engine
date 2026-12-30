@@ -7,7 +7,9 @@ export const DETAILS = [
   ['animals', 'Animals', 'A dog who will want to meet you, and two cats who won\'t.'],
   ['access', 'Bathrooms and access', 'One bathroom on the main floor. Four steps up from the street, no elevator.'],
   ['bring', 'What to bring', 'Just yourself, or a game you want tested.'],
+  ['after', 'Afterwards', 'Pie at the place on the corner, for anyone who still has words left.'],
   // Everything from here down is "Getting there", and hides along with the address.
+  ['meet', 'Meeting up', 'Under the big clock at 6:45. I\'ll be the one with the green scarf.', true],
   ['train', 'By train', 'Line, stop and which exit. Then the walk: which way to turn, how long it takes.', true],
   ['bus', 'By bus', 'Routes and the stop to get off at, one per line.', true],
   ['bike', 'By bike', 'Where to lock up, and the nearest bike share dock.', true],
@@ -15,11 +17,42 @@ export const DETAILS = [
   ['door', 'Finding the door', 'Side gate on the right, then follow the noise.', true],
   ['home', 'Getting home', 'What still runs late, and roughly how often.', true],
 ];
+// Going out instead of staying in: which boxes make sense for which.
+const HOME_ONLY = new Set(['animals', 'door']), OUT_ONLY = new Set(['after', 'meet']);
+export const fits = (k, out) => !(out ? HOME_ONLY : OUT_ONLY).has(k);
+export const label = (k, l, d) => k === 'space' && d?.out ? 'The place' : l;
+
+// Tickets. The site never sells one or touches the money. It just says who's doing what, and by when.
+export const TICKETS = [
+  ['', 'No tickets needed'],
+  ['own', 'Everyone buys their own'],
+  ['book', 'Free, but everyone books a spot'],
+  ['buy', "I'll buy them once people say yes"],
+  ['mine', 'I already have them'],
+  ['door', 'Pay at the door'],
+];
+export const selfServe = (d) => d?.tickets === 'own' || d?.tickets === 'book';
+export const hostBuys = (d) => d?.tickets === 'buy' || d?.tickets === 'mine';
+// Money and deadlines are always said plainly. No jokes in here.
+export function ticketFacts(d = {}, host, tz) {
+  const t = d.tickets, day = d.buyby && when({ date: d.buyby }), late = d.buyby && d.buyby < new Date().toLocaleDateString('en-CA', { timeZone: validTz(tz) ? tz : 'UTC' });
+  return [
+    { own: 'Everyone buys their own ticket.', book: "It's free, but you need to book your own spot.", buy: `${host} is buying the tickets for whoever says yes.`, mine: `${host} already has the tickets.`, door: 'Pay at the door. Nothing to buy ahead.' }[t],
+    d.price && `Cost per person: ${d.price}`,
+    hostBuys(d) && d.price && `You'd pay ${host} back for yours, so say yes when you're sure. Until then, maybe is fine.`,
+    day && t && t !== 'door' && (late ? `The deadline was ${day}. Check with ${host} before you count on a ticket.` : selfServe(d) ? `Get yours by ${day}.` : `Say yes by ${day}.`),
+  ].filter(Boolean);
+}
+export const webLink = (v) => { try { const u = new URL(v); return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') && !u.username ? u.href.slice(0, 1000) : ''; } catch { return ''; } };
+
 // Permission slips. Hosts tick them, guests read them and breathe out.
 export const RULES = [
   ['leave', 'Leave whenever you like. No goodbye lap.'],
-  ['late', "There's no such thing as late."],
-  ['quiet', "There's a quiet spot, and using it isn't rude."],
+  ['late', "There's no such thing as late.", 'home'],
+  ['quiet', "There's a quiet spot, and using it isn't rude.", 'home'],
+  ['wander', 'Wander off alone for a bit. We\'ll find each other again.', 'out'],
+  ['after', 'The part afterwards is optional. Truly.', 'out'],
+  ['cost', "If money's tight, tell me quietly. No explaining needed.", 'out'],
   ['listen', 'Sitting and listening counts as taking part.'],
   ['circle', 'No icebreakers. No going around the circle.'],
   ['dry', "Nobody will ask why you're not having one."],
@@ -43,7 +76,10 @@ export function nextDate(date, rep) {
   return d;
 }
 export const repeatText = (rep, date) => rep === 'week' ? 'Every week' : rep === 'two' ? 'Every other week' : rep === 'month' ? `${['First', 'Second', 'Third', 'Fourth', 'Last'][nth(date) - 1]} ${part(date, { weekday: 'long' })} of the month` : '';
-export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 1200)]));
+// These have to be a certain shape, whether they came from a form or from someone else's engine.
+const SHAPE = { out: (v) => v === '1' ? v : '', tickets: (v) => TICKETS.some(([k]) => k === v) ? v : '', link: webLink, buyby: (v) => validDate(v) ? v : '', price: (v) => v.replace(/\s+/g, ' ').slice(0, 60), pay: (v) => v.replace(/\s+/g, ' ').slice(0, 200), tix: (v) => v.slice(0, 1200), spots: (v) => /^[1-9]\d{0,2}$/.test(v) ? v : '' };
+export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene', ...Object.keys(SHAPE)].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, SHAPE[k] ? SHAPE[k](v.trim()) : v.trim().slice(0, 1200)]).filter(([, v]) => v));
+
 
 // Opens the guest's own maps app with transit already picked. Nothing is sent anywhere until they tap it.
 export const mapLinks = (addr) => { const a = encodeURIComponent(addr); return [

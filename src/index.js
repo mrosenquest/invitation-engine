@@ -1,8 +1,8 @@
-import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate } from './util.js';
+import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate, webLink, selfServe, hostBuys, toUtc } from './util.js';
 import { ensure, settings, setting, load, publicView, replyView, all, one, run, makeNext, isRepeat } from './db.js';
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail } from './mail.js';
 import * as V from './views.js';
-import { fromTemplate, TEMPLATES, SCENES, join } from './templates.js';
+import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
 
 const HEADERS = {
   'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex',
@@ -21,7 +21,7 @@ const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The
 
 /* ---------- replies: one path for people and for other engines ---------- */
 function readReply(b, ev) {
-  const r = { name: oneLine(b.name, 60), note: str(b.note, 500), plus: ev.plus_ones ? int(b.plusOnes, 0, 5) : 0, status: null, votes: {} };
+  const r = { name: oneLine(b.name, 60), note: str(b.note, 500), plus: ev.plus_ones ? int(b.plusOnes, 0, 5) : 0, status: null, votes: {}, ticket: selfServe(ev.details) && typeof b.ticket === 'boolean' ? +b.ticket : null };
   if (!r.name) return { error: 'Add your name so the host knows who you are.' };
   const ok = (x) => ['yes', 'maybe', 'no'].includes(x);
   if (ev.final) { if (!ok(b.status)) return { error: "Pick whether you're in, a maybe, or can't make it." }; r.status = b.status; }
@@ -29,7 +29,10 @@ function readReply(b, ev) {
   return r;
 }
 const gone = (o, ev) => endOf(o, ev.tz, ev.hours) < Date.now();
-const fromForm = (f) => ({ follow: !!f.get('follow'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
+// Spots, when the host only has so many. Checked again inside the write, so two people can't take the last one.
+const full = (ev, s) => `${ev.left ? `There ${ev.left === 1 ? 'is one spot' : `are ${ev.left} spots`} left.` : 'Every spot is taken.'} Say maybe, and ${ev.owner_name || s.host} will know you'd like in if one opens up.`;
+const ROOM = "(SELECT COALESCE(SUM(1 + plus_ones), 0) FROM guests WHERE event_id = ? AND status = 'yes' AND id <> ?) + ? <= ?";
+const fromForm = (f) => ({ ticket: f.has('tix') ? !!f.get('ticket') : undefined, follow: !!f.get('follow'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
 const votes = (db, id, ev, r) => ev.final ? [] : ev.options.map((o) => db.prepare('INSERT INTO votes VALUES (?1,?2,?3) ON CONFLICT DO UPDATE SET answer = ?3').bind(id, o.id, r.votes[o.id]));
 const shut = (ev) => ev.cancelled ? 'This event was cancelled.' : ev.over ? 'This event is over.' : '';
 
@@ -46,10 +49,11 @@ async function addReply(c, ev, b, engine) {
     return { error: 'That email has already replied. We sent the private link to it again, so you can change your answer from there.' };
   }
   if (ev.guests.length >= 300 || ev.guests.filter((g) => g.created > Date.now() - 6e5).length >= 40) return { error: 'Too many replies at once. Try again in a few minutes.' };
-  const token = rid(28);
+  const token = rid(28), need = r.status === 'yes' && ev.spots ? 1 + r.plus : 0;
   let g;
-  try { g = await one(env.DB, 'INSERT INTO guests (event_id, token, name, email, engine, status, plus_ones, note, created) VALUES (?,?,?,?,?,?,?,?,?) RETURNING *', ev.id, token, r.name, email, engine ? 1 : 0, r.status, r.plus, r.note, Date.now()); }
+  try { g = await one(env.DB, 'INSERT INTO guests (event_id, token, name, email, engine, status, plus_ones, note, created, ticket) SELECT ?,?,?,?,?,?,?,?,?,?' + (need ? ` WHERE ${ROOM}` : '') + ' RETURNING *', ev.id, token, r.name, email, engine ? 1 : 0, r.status, r.plus, r.note, Date.now(), r.ticket || 0, ...(need ? [ev.id, 0, need, ev.spots] : [])); }
   catch (e) { if (/UNIQUE/.test(e.message)) return { error: 'That email has already replied.' }; throw e; }
+  if (!g) return { error: full(await load(env.DB, 'id', ev.id), s) };
   const v = votes(env.DB, g.id, ev, r); if (v.length) await env.DB.batch(v);
   await queue(env, s, write('confirm', ev, s, origin, g));
   if (b.follow && email && ev.repeat) await run(env.DB, 'INSERT INTO followers (series, email, name, token) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', ev.series || ev.slug, email, r.name, rid(28));
@@ -60,7 +64,10 @@ async function changeReply(c, ev, g, b) {
   const { env } = c, r = readReply(b, ev);
   if (shut(ev)) return { error: shut(ev) };
   if (r.error) return r;
-  await env.DB.batch([env.DB.prepare('UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ? WHERE id = ?').bind(r.name, r.note, r.plus, r.status, g.id), ...votes(env.DB, g.id, ev, r)]);
+  // Someone who's already in keeps their spot, and the host can always squeeze one more in.
+  const need = r.status === 'yes' && ev.spots && !c.host && 1 + r.plus > (g.status === 'yes' ? 1 + g.plus_ones : 0) ? 1 + r.plus : 0;
+  const [u] = await env.DB.batch([env.DB.prepare(`UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ?, ticket = COALESCE(?, ticket) WHERE id = ?${need ? ` AND ${ROOM}` : ''}`).bind(r.name, r.note, r.plus, r.status, r.ticket, g.id, ...(need ? [ev.id, g.id, need, ev.spots] : [])), ...votes(env.DB, g.id, ev, r)]);
+  if (!u.meta.changes) return { error: full(await load(env.DB, 'id', ev.id), c.s) };
   if (!c.host) await alertHost(c, ev, { ...g, name: r.name }, r, 'changed their reply');
   return {};
 }
@@ -262,10 +269,10 @@ function clean(p, url) {
   const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
   if (!options.length) return null;
   return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
-    plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
+    plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), spots: int(p.spots, 0, 999), left: Number.isInteger(p.left) && int(p.spots, 0, 999) ? int(p.left, 0, 999) : null, cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
     names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
 }
-const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
+const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), ticket: r?.ticket === true, votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
 const invite = (r) => r && { ...r, data: JSON.parse(r.data), reply: JSON.parse(r.reply) };
 
 async function refresh(c, inv, tell) {
@@ -331,11 +338,17 @@ async function signedIn(req, env, s) {
 function readEvent(f) {
   const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(join(f.getAll('c_vibe'), f.get('d_vibe') ?? f.get('vibe'), ', '), 160), t: TEMPLATES[f.get('t')] ? f.get('t') : '', details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, k === 'scene' ? (SCENES.some(([x]) => x === f.get('scene')) ? f.get('scene') : '') : k === 'map' ? oneLine(f.get('d_map'), 200) : k === 'rules' ? RULES.filter(([r]) => f.get('rule_' + r)).map(([r]) => r).join(',')   : str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'),
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
+  // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
+  const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
+  Object.assign(e.details, details({ out: f.get('out'), tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
+  if (!sceneFits(SCENES.find(([k]) => k === e.details.scene) || SCENES[0], e.details.out)) e.details.scene = e.details.out ? 'stage' : 'cards';
+  if (!hostBuys(e.details)) delete e.details.pay;
+  if (!e.details.tickets || e.details.tickets === 'door') delete e.details.buyby;
   const ids = f.getAll('oid'), t = f.getAll('time'), seen = new Set();
   e.options = f.getAll('date').map((date, i) => ({ id: +ids[i] || null, date: String(date), time: TIME.test(t[i]) ? t[i] : '' }));
   const bad = e.options.some((o) => !validDate(o.date));
   e.options = e.options.filter((o) => !seen.has(o.date + o.time) && seen.add(o.date + o.time)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
-  return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : '' };
+  return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : typed && !link ? "That ticket link doesn't look right. Copy the whole address from the ticket page." : e.details.buyby && e.options.every((o) => e.details.buyby > o.date) ? 'The ticket deadline is after the event. Pick an earlier day.' : '' };
 }
 const COLS = ['title', 'description', 'location', 'hide_location', 'show_names', 'plus_ones', 'min_people', 'hours', 'theme', 'vibe', 'details', 'repeat'];
 const PAST = "One of those dates has already gone by. Nobody's that late.";
@@ -404,14 +417,13 @@ async function events(c, path, method, who) {
   const { req, env, s, url, origin } = c, db = env.DB, msg = MSG[url.searchParams.get('m')];
   const own = async (slug) => { const ev = slug && await load(db, 'slug', slug); return ev && (!who.owner || ev.owner === who.owner) ? ev : null; };
   if (path === '/new') {
-    if (method === 'GET') { const from = await own(url.searchParams.get('from')), at = !from && await own(url.searchParams.get('place'));
-      const last = !from && !at && await one(db, "SELECT slug, title FROM events WHERE owner IS ? AND (location <> '' OR details <> '{}') ORDER BY id DESC LIMIT 1", who.owner);
-      const key = url.searchParams.get('t');
+    if (method === 'GET') { const from = await own(url.searchParams.get('from')), key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out, spot = !from && !out && await own(url.searchParams.get('place')), at = spot && !spot.details.out && spot;
+      const last = !from && !at && !out && await one(db, "SELECT slug, title FROM events WHERE owner IS ? AND (location <> '' OR details <> '{}') AND details NOT LIKE '%\"out\":\"1\"%' ORDER BY id DESC LIMIT 1", who.owner);
       if (!from && !at && !key) return html(V.chooser(who.at));
-      const base = fromTemplate(key) || { show_names: 1, t: 'blank' };
+      const base = fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} };
       // The house stays the same from one night to the next. The food and the plan don't.
       if (at) { const { food, drinks, flow, bring, rules, scene, ...house } = at.details; base.details = { ...base.details, ...house }; base.location = at.location; base.hide_location = at.hide_location; }
-      return html(V.editor(from ? { ...from, options: [], chosen: null } : base, { at: who.at, action: who.at + '/new', back: who.at, last })); }
+      return html(V.editor(from ? { ...from, details: { ...from.details, buyby: '' }, options: [], chosen: null } : base, { at: who.at, action: who.at + '/new', back: who.at, last })); }
     let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', error, back: who.at }), 400);
     if (who.owner && (await owned(db, who.owner)).filter((x) => !x.over && !x.cancelled).length >= MOST) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', back: who.at, error: `You already have ${MOST} coming up, which is the most one person can host here. Even extroverts rest.` }), 400);
     const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, owner, owner_name, ${COLS}) VALUES (?,?,?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), who.owner, who.name, ...COLS.map((k) => col(e, k)));
@@ -419,7 +431,7 @@ async function events(c, path, method, who) {
     if (e.options.length === 1) await run(db, 'UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = ?1) WHERE id = ?1', row.id);
     return go(`${who.at}/e/${slug}?m=created`);
   }
-  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove))?$/), ev = m && await own(m[1]);
+  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket))?$/), ev = m && await own(m[1]);
   if (!ev) return missing();
   const home = `${who.at}/e/${ev.slug}`, act = m[2], again = () => load(db, 'id', ev.id);
   if (act === 'edit' && !ev.cancelled) {
@@ -445,6 +457,7 @@ async function events(c, path, method, who) {
   const f = await req.formData();
   if (act === 'delete') { await run(db, 'DELETE FROM events WHERE id = ?', ev.id); return go(who.at + '?m=deleted'); }
   if (act === 'remove') { await run(db, 'DELETE FROM guests WHERE id = ? AND event_id = ?', int(f.get('guest'), 0, 2 ** 52), ev.id); return go(home + '?m=removed'); }
+  if (act === 'ticket') { await run(db, 'UPDATE guests SET ticket = ? WHERE id = ? AND event_id = ?', f.get('on') ? 1 : 0, int(f.get('guest'), 0, 2 ** 52), ev.id); return go(home + '#replies'); }
   if (ev.cancelled) return go(home);
   if (act === 'lock') {
     const o = ev.options.find((x) => x.id === +f.get('option')); if (!o || ev.final || gone(o, ev)) return go(home);
@@ -478,6 +491,14 @@ async function tick(env) {
     }
     if (!ev.final || ev.cancelled || ev.over || !mailOn(s)) continue;
     const start = startOf({ ...ev.final, time: ev.final.time || '09:00' }, ev.tz);
+    // One email about tickets, two days before the deadline, only to people it's still a question for.
+    if (ev.details.buyby && (selfServe(ev.details) || hostBuys(ev.details))) {
+      const end = toUtc(ev.details.buyby, '20:00', ev.tz), open = toUtc(ev.details.buyby, '09:00', ev.tz) - 2 * 864e5;
+      if (now >= open && now < end && now < start) for (const g of ev.guests) if (!g.nudged && g.email && g.created < open && (selfServe(ev.details) ? g.status === 'yes' && !g.ticket : g.status === 'maybe')) {
+        const claim = await run(db, 'UPDATE guests SET nudged = 1 WHERE id = ? AND nudged = 0', g.id);
+        if (claim.meta.changes) await queue(env, s, write('tickets', ev, s, origin, g));
+      }
+    }
     if (now < start - 864e5 || now > start - 36e5) continue;
     for (const g of ev.guests) if (!g.reminded && g.status !== 'no' && g.email) {
       const claim = await run(db, 'UPDATE guests SET reminded = 1 WHERE id = ? AND reminded = 0', g.id);
