@@ -19,7 +19,8 @@ const PRIVATE = new Set(['map', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]
 let ready;
 // Columns added after 1.0, so an engine that's already running picks them up on its next visit.
 const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"],
-  ['events', 'repeat', "TEXT NOT NULL DEFAULT ''"], ['events', 'series', 'TEXT'], ['events', 'next_slug', 'TEXT']];
+  ['events', 'repeat', "TEXT NOT NULL DEFAULT ''"], ['events', 'series', 'TEXT'], ['events', 'next_slug', 'TEXT'],
+  ['passes', 'phone', 'INTEGER NOT NULL DEFAULT 0']];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   for (const [t, col, type] of ADDED) {

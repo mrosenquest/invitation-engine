@@ -76,32 +76,68 @@ async function byToken(db, token) {
 }
 const tellAll = async ({ env, s, origin }, ev, kind, extra, only = () => true) => { for (const g of ev.guests) if (g.email && only(g)) await queue(env, s, write(kind, ev, s, origin, g, extra)); };
 
-/* ---------- everything a guest has replied to ---------- */
-const PASS = 30 * 864e5;
+const calendar = (ev, origin) => new Response(ics(ev, ev.final, origin, { location: ev.location, cancelled: !!ev.cancelled }), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="invite.ics"', 'cache-control': 'no-store' } });
+
+/* ---------- everything a guest has replied to ----------
+   Two strengths. A link emailed within the last day can do anything. An older link, or a phone that remembers
+   someone, can look, add to a calendar and change an answer. Deleting or stopping emails needs a new link. */
+const DAY = 864e5, PASS = 30 * DAY, PHONE = 90 * DAY;
+async function sendPass({ env, s, origin }, email) {
+  const db = env.DB, now = Date.now(), known = await one(db, 'SELECT 1 x FROM guests WHERE email = ?1 UNION SELECT 1 FROM followers WHERE email = ?1', email);
+  const busy = await one(db, 'SELECT SUM(email = ?1) mine, COUNT(*) total FROM passes WHERE phone = 0 AND created > ?2', email, now - 6e5);
+  if (known && !busy.mine && busy.total < 60) { const t = rid(40); await run(db, 'INSERT INTO passes (token, email, created) VALUES (?,?,?)', t, email, now); await queue(env, s, mineMail(s, origin, email, t)); }
+}
 async function mine(c, path, method) {
-  const { req, env, s, origin } = c, db = env.DB;
+  const { req, env, s, origin, url } = c, db = env.DB, now = Date.now();
+  if (!mailOn(s)) return html(V.simple('One at a time', "This site doesn't send email, so it can't send you a link to all your invites. The private link from each reply still works."));
+  const kept = cookie(req, 'mine') || '', phone = /^[a-z0-9]{40}$/.test(kept) && await one(db, 'SELECT * FROM passes WHERE token = ? AND phone = 1 AND created > ?', kept, now - PHONE);
+  const drop = { 'set-cookie': `mine=; Path=/mine; Max-Age=0; HttpOnly; SameSite=Lax${c.secure}` };
+  const list = async (pass, full, extra) => {
+    const rows = [];
+    for (const r of await all(db, 'SELECT id, event_id FROM guests WHERE email = ? LIMIT 100', pass.email)) { const ev = await load(db, 'id', r.event_id); rows.push({ ev, g: ev.guests.find((x) => x.id === r.id) }); }
+    const follows = await all(db, 'SELECT f.token, (SELECT title FROM events WHERE COALESCE(series, slug) = f.series ORDER BY id DESC LIMIT 1) title FROM followers f WHERE f.email = ?', pass.email);
+    return html(V.mineList(rows, follows.filter((f) => f.title), { full, token: pass.token, host: s.host }), 200, extra);
+  };
   if (path === '/mine') {
-    if (!mailOn(s)) return html(V.simple('One at a time', "This site doesn't send email, so it can't send you a link to all your invites. The private link from each reply still works."));
-    if (method === 'GET') return html(V.minePage({}));
+    if (method === 'GET') return phone && !url.searchParams.has('new') ? list(phone, false) : html(V.minePage({}), 200, kept && !phone ? drop : {});
     const email = str((await req.formData()).get('email'), 200).toLowerCase();
     if (!EMAIL.test(email)) return html(V.minePage({ email, error: "That email address doesn't look right." }), 400);
-    const now = Date.now(), known = await one(db, 'SELECT 1 x FROM guests WHERE email = ?1 UNION SELECT 1 FROM followers WHERE email = ?1', email);
-    const busy = await one(db, 'SELECT SUM(email = ?1) mine, COUNT(*) total FROM passes WHERE created > ?2', email, now - 6e5);
-    if (known && !busy.mine && busy.total < 60) { const t = rid(40); await run(db, 'INSERT INTO passes VALUES (?,?,?)', t, email, now); await queue(env, s, mineMail(s, origin, email, t)); }
+    await sendPass(c, email);
     // The same answer every time, so nobody can use this to find out who's been invited.
     return html(V.minePage({ sent: true }));
   }
-  const m = path.match(/^\/mine\/([a-z0-9]{40})(\/delete)?$/), pass = m && await one(db, 'SELECT * FROM passes WHERE token = ? AND created > ?', m[1], Date.now() - PASS);
+  if (path === '/mine/fresh' && method === 'POST') { if (phone) await sendPass(c, phone.email); return html(V.minePage({ sent: true })); }
+  if (path === '/mine/forget' && method === 'POST') { if (phone) await run(db, 'DELETE FROM passes WHERE token = ?', phone.token); return html(V.simple('Forgotten', "This phone doesn't remember you any more. Your replies are still there.", false, { href: '/mine', text: 'Get a link' }), 200, drop); }
+  let m;
+  // One event, from a remembered phone. The event's own private link is never put on the page.
+  if ((m = path.match(/^\/mine\/e\/(\d{1,15})(\/invite\.ics)?$/))) {
+    if (!phone) return go('/mine');
+    const row = await one(db, 'SELECT id, event_id FROM guests WHERE id = ? AND email = ?', +m[1], phone.email); if (!row) return missing();
+    const ev = await load(db, 'id', row.event_id), g = ev.guests.find((x) => x.id === row.id);
+    if (m[2]) return ev.final ? calendar(ev, origin) : missing();
+    const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, ...o }), code);
+    if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
+    const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
+    return r.error ? show({ error: r.error }, 400, b) : go(`/mine/e/${g.id}?m=saved`);
+  }
+  m = path.match(/^\/mine\/([a-z0-9]{40})(\/delete|\/phones)?$/);
+  const pass = m && await one(db, 'SELECT * FROM passes WHERE token = ? AND phone = 0 AND created > ?', m[1], now - PASS);
   if (!pass) return html(V.simple('That link has run out', 'They last 30 days.', false, { href: '/mine', text: 'Send me a new one' }), 404);
+  const full = pass.created > now - DAY;
   if (m[2]) {
     if (method !== 'POST') return go(`/mine/${m[1]}`);
+    if (!full) { await sendPass(c, pass.email); return html(V.minePage({ sent: true })); }
+    if (m[2] === '/phones') { await run(db, 'DELETE FROM passes WHERE email = ? AND phone = 1', pass.email); return html(V.simple('Forgotten everywhere', 'No phone or computer remembers you now. Your replies are still there.'), 200, drop); }
     await db.batch(['guests', 'followers', 'outbox', 'passes'].map((t) => db.prepare(`DELETE FROM ${t} WHERE email = ?`).bind(pass.email)));
-    return html(V.simple('All gone', 'Every reply, and your email address with it.'));
+    return html(V.simple('All gone', 'Every reply, and your email address with it.'), 200, drop);
   }
-  const list = [];
-  for (const r of await all(db, 'SELECT id, event_id FROM guests WHERE email = ? LIMIT 100', pass.email)) { const ev = await load(db, 'id', r.event_id); list.push({ ev, g: ev.guests.find((x) => x.id === r.id) }); }
-  const follows = await all(db, 'SELECT f.token, (SELECT title FROM events WHERE COALESCE(series, slug) = f.series ORDER BY id DESC LIMIT 1) title FROM followers f WHERE f.email = ?', pass.email);
-  return html(V.mineList(list, follows.filter((f) => f.title), { token: m[1], host: s.host }));
+  // Opening the link is what makes this phone remember.
+  let extra = {};
+  if (method === 'GET' && !(phone && phone.email === pass.email)) {
+    const t = rid(40); await run(db, 'INSERT INTO passes (token, email, created, phone) VALUES (?,?,?,1)', t, pass.email, now);
+    extra = { 'set-cookie': `mine=${t}; Path=/mine; Max-Age=${PHONE / 1e3}; HttpOnly; SameSite=Lax${c.secure}` };
+  }
+  return list(pass, full, extra);
 }
 
 /* ---------- guests ---------- */
@@ -117,7 +153,9 @@ async function guest(c, path, method) {
     if (method === 'GET' && ev.over && ev.next_slug) return go(`/e/${ev.next_slug}`);
     if (method === 'GET') {
       const t = cookie(req, 'r_' + ev.slug);
-      if (t && !url.searchParams.has('new') && ev.guests.some((g) => g.token === t)) return go(`/r/${t}`);
+      const g = t && !url.searchParams.has('new') && ev.guests.find((x) => x.token === t);
+      // With email on, coming back on the same phone shows the reply without handing over its private link.
+      if (g) return go(mailOn(s) && g.email ? `/e/${ev.slug}/me` : `/r/${t}`);
       return html(V.invitePage(p, base));
     }
     const f = await req.formData(), b = fromForm(f);
@@ -126,13 +164,22 @@ async function guest(c, path, method) {
     if (r.error) return html(V.invitePage(p, { ...base, error: r.error, values: b }), 400);
     return go(`/r/${r.token}?m=${r.status || 'replied'}`, { 'set-cookie': `r_${ev.slug}=${r.token}; Path=/e/${ev.slug}; Max-Age=31536000; HttpOnly; SameSite=Lax${c.secure}` });
   }
+  if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics)?$/))) {
+    const ev = await load(env.DB, 'slug', m[1]), t = cookie(req, 'r_' + m[1]), g = ev && t && ev.guests.find((x) => x.token === t);
+    if (!g) return ev ? go(`/e/${m[1]}`) : missing();
+    if (m[2]) return ev.final ? calendar(ev, origin) : missing();
+    const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { base: `/e/${ev.slug}/me`, phone: true, me: true, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
+    const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
+    return r.error ? show({ error: r.error }, 400, b) : go(`/e/${ev.slug}/me?m=saved`);
+  }
   if ((m = path.match(/^\/stop\/([a-z0-9]{28})$/))) {
     if (method === 'POST') { await run(env.DB, 'DELETE FROM followers WHERE token = ?', m[1]); return html(V.simple('Done', "You won't hear about the next one. Your address has been deleted from that list.")); }
     return await one(env.DB, 'SELECT 1 x FROM followers WHERE token = ?', m[1]) ? html(V.stopPage(path)) : html(V.simple('Already done', "You're not on that list."));
   }
   if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics)?$/))) {
     const { ev, g } = await byToken(env.DB, m[1]); if (!ev) return missing();
-    if (m[2] === '/invite.ics') return ev.final ? new Response(ics(ev, ev.final, origin, { location: ev.location, cancelled: !!ev.cancelled }), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="invite.ics"', 'cache-control': 'no-store' } }) : missing();
+    if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email)]); return html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
     const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')], fresh: url.searchParams.get('m') === 'yes' });
@@ -381,7 +428,7 @@ async function tick(env) {
     }
   }
   await run(db, 'DELETE FROM followers WHERE series NOT IN (SELECT COALESCE(series, slug) FROM events WHERE purged = 0)');
-  await run(db, 'DELETE FROM passes WHERE created < ? OR (email NOT IN (SELECT email FROM guests WHERE email IS NOT NULL) AND email NOT IN (SELECT email FROM followers))', now - PASS);
+  await run(db, 'DELETE FROM passes WHERE created < (CASE phone WHEN 1 THEN ?1 ELSE ?2 END) OR (email NOT IN (SELECT email FROM guests WHERE email IS NOT NULL) AND email NOT IN (SELECT email FROM followers))', now - PHONE, now - PASS);
   await run(db, `DELETE FROM settings WHERE k LIKE 'link:%' AND CAST(v AS INTEGER) < ?`, now - 864e5);
   await run(db, 'DELETE FROM outbox WHERE event_id IS NULL AND created < ?', now - 7 * 864e5);
   for (const i of await all(db, 'SELECT * FROM invites WHERE gone = 0 AND checked < ? ORDER BY checked LIMIT 20', now - 55 * 6e4)) { const inv = invite(i); if (inv.data.repeat ? !inv.data.next : !inv.data.over && !inv.data.cancelled) await refresh(c, inv, true); }

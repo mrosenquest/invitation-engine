@@ -48,7 +48,9 @@ try {
   const link = r.to.split('?')[0]; r = await A.req(link, null, { jar: anon }); ok('no directions leak before replying', !/Red Line|1 Main St/.test(await (await fetch(`${A.base}/api/e/${slug}`)).text()));
   ok('transit link is built right', r.text.includes('destination=1%20Main%20St%20%26%20Co') && r.text.includes('travelmode=transit'));
   ok('address and directions shown after replying', r.text.includes('123 Secret') && r.text.includes('Side gate'));
-  ok('returning guest lands on own reply', (await A.req(`/e/${slug}`, null, { jar: anon })).to === link);
+  ok('returning guest lands on own reply', (await A.req(`/e/${slug}`, null, { jar: anon })).to === `/e/${slug}/me`);
+  r = await A.req(`/e/${slug}/me`, null, { jar: anon }); ok('without the power to delete it', r.status === 200 && r.text.includes('123 Secret') && !r.text.includes('/r/') && !r.text.includes('Delete my reply'));
+  ok('only on that phone', (await A.req(`/e/${slug}/me`, null, { jar: {} })).to === `/e/${slug}`);
   r = await A.req(`/e/${slug}`, { name: 'Imposter', email: 'sam@example.com' }, { jar: {} }); ok('same email cannot overwrite', r.status === 400 && A.q('SELECT name FROM guests')[0].name === 'Sam');
   ok('no private link leaked to them', !r.text.includes(link));
   ok('bad email refused', (await A.req(`/e/${slug}`, { name: 'X', email: 'x@y' }, { jar: {} })).status === 400);
@@ -108,8 +110,22 @@ try {
   const pt = A.q('SELECT token FROM passes')[0].token; ok('the link is not shown on the page', !kn.text.includes(pt));
   r = await A.req('/mine/' + pt, null, { jar: {} }); ok('one link lists every invite', r.status === 200 && r.text.includes('Drawing') && r.text.includes('Second thing') && !r.text.includes('Other') && !r.text.includes('other@example'));
   ok('guessing gets nowhere', (await A.req('/mine/' + 'a'.repeat(40), null, { jar: {} })).status === 404);
-  d = A.db(); d.exec(`UPDATE passes SET created = created - ${31 * 864e5}`); d.close(); ok('old links run out', (await A.req('/mine/' + pt, null, { jar: {} })).status === 404);
-  d = A.db(); d.exec(`UPDATE passes SET created = created + ${31 * 864e5}`); d.close(); await A.req(`/mine/${pt}/delete`, {}, { jar: {} });
+  const ph = {}; r = await A.req('/mine/' + pt, null, { jar: ph }); ok('a new link can do everything', !!ph.mine && r.text.includes('Delete all of it') && /href="\/r\//.test(r.text));
+  r = await A.req('/mine', null, { jar: ph }); ok('the phone remembers', r.text.includes('Second thing') && r.text.includes('Email me a fresh link'));
+  ok('but holds no keys', !r.text.includes('/r/') && !r.text.includes('/stop/') && !r.text.includes('Delete all of it') && !r.text.includes(pt));
+  const kid = A.q("SELECT g.id FROM guests g JOIN events e ON e.id = g.event_id WHERE g.email = 'kit@example.com' AND e.slug = ?", s6)[0].id, oid = A.q("SELECT id FROM guests WHERE email = 'other@example.com'")[0].id;
+  r = await A.req('/mine/e/' + kid, null, { jar: ph }); ok('one event opens without its private link', r.status === 200 && !r.text.includes('/r/') && !r.text.includes('Delete my reply'));
+  await A.req('/mine/e/' + kid, { name: 'Kit', status: 'no' }, { jar: ph }); ok('a remembered phone can change an answer', A.q('SELECT status FROM guests WHERE id = ?', kid)[0].status === 'no');
+  ok("not someone else's", (await A.req('/mine/e/' + oid, null, { jar: ph })).status === 404 && (await A.req('/mine/e/' + oid, { name: 'X', status: 'no' }, { jar: ph })).status === 404 && (await A.req('/mine/e/' + kid, null, { jar: {} })).to === '/mine');
+  ok('a phone key is not a link', (await A.req(`/mine/${ph.mine}/delete`, {}, { jar: ph })).status === 404 && A.q("SELECT * FROM guests WHERE email = 'kit@example.com'").length === 2);
+  const age = (ms) => { const x = A.db(); x.exec(`UPDATE passes SET created = created - ${ms} WHERE phone = 0`); x.close(); };
+  age(2 * 864e5); r = await A.req('/mine/' + pt, null, { jar: ph }); await A.req(`/mine/${pt}/delete`, {}, { jar: ph }); ok('a day-old link can look but not delete', r.status === 200 && !r.text.includes('Delete all of it') && A.q("SELECT * FROM guests WHERE email = 'kit@example.com'").length === 2);
+  ok('trying sends a fresh one', A.q('SELECT * FROM passes WHERE phone = 0').length === 2);
+  age(31 * 864e5); ok('old links run out', (await A.req('/mine/' + pt, null, { jar: {} })).status === 404);
+  await A.req('/mine/fresh', {}, { jar: ph }); const nt = A.q('SELECT token FROM passes WHERE phone = 0 ORDER BY created DESC LIMIT 1')[0].token;
+  const ph2 = {}; await A.req('/mine/' + nt, null, { jar: ph2 }); await A.req('/mine/forget', {}, { jar: ph2 }); ok('forget one phone', !(await A.req('/mine', null, { jar: ph2 })).text.includes('Second thing') && (await A.req('/mine', null, { jar: ph })).text.includes('Second thing'));
+  await A.req(`/mine/${nt}/phones`, {}, { jar: {} }); ok('forget every phone', !(await A.req('/mine', null, { jar: ph })).text.includes('Second thing'));
+  await A.req(`/mine/${nt}/delete`, {}, { jar: {} });
   ok('delete all removes only theirs', !A.q("SELECT * FROM guests WHERE email = 'kit@example.com'").length && !A.q('SELECT * FROM passes').length && A.q("SELECT * FROM guests WHERE email = 'other@example.com'").length === 1);
   // repeating
   r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
