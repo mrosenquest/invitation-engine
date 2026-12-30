@@ -15,6 +15,7 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Repeats.** Weekly, every other week, or monthly on the same weekday. One link always opens the next one, and guests can ask to hear about each.
 - **Guests stay in control.** Everyone gets a private link to change their answer or delete it.
 - **One link to everything.** Guests can email themselves a private link to every invite they've answered. Their phone remembers them after that, and deleting anything takes a fresh link. No accounts, no passwords.
+- **Friends can host too.** Optional. Add someone in Settings and they can run their own events from their own page, in their own name, seeing only their own.
 - **Engines talk to each other.** If a friend runs one too, reply to their invites from yours.
 
 ## Get your own

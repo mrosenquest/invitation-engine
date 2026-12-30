@@ -8,5 +8,6 @@ Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime d
 - Read `docs/HOUSE-STYLE.md` before touching anything a guest sees.
 - The database upgrades itself. Add new columns to `ADDED` in `src/db.js`, never by editing an existing column.
 - Other people's engines read the JSON in `/api`. Add fields, don't rename or remove them, and treat everything they send as untrusted.
+- A friend's event has an `owner`. Friends reach events only through `own()` in `events()`, and any new query over events has to respect the owner.
 - Guest emails and notes must never appear in `/api` or on a guest page.
 - Run `npm test` before you finish. It runs two engines side by side.

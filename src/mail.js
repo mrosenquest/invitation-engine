@@ -8,12 +8,12 @@ export const place = (ev) => ev.location ? `Where: ${ev.location}\n` : '';
 
 export async function queue(env, s, m) {
   if (!mailOn(s) || !m.to) return;
-  await run(env.DB, 'INSERT INTO outbox (event_id, guest_id, email, subject, body, ics, next, created) VALUES (?,?,?,?,?,?,?,?)',
-    m.event ?? null, m.guest ?? null, m.to, m.subject.replace(/\s+/g, ' ').slice(0, 180), m.text, m.ics ?? null, Date.now(), Date.now());
+  await run(env.DB, 'INSERT INTO outbox (event_id, guest_id, email, subject, body, ics, next, created, sender, reply) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    m.event ?? null, m.guest ?? null, m.to, m.subject.replace(/\s+/g, ' ').slice(0, 180), m.text, m.ics ?? null, Date.now(), Date.now(), m.sender ?? null, m.reply ?? null);
 }
 export async function deliver(env, s, m) {
   await env.EMAIL.send({
-    to: m.email, from: { email: s.from, name: s.host }, ...(s.email ? { replyTo: s.email } : {}), subject: m.subject, text: m.body,
+    to: m.email, from: { email: s.from, name: m.sender || s.host }, ...(m.reply || s.email ? { replyTo: m.reply || s.email } : {}), subject: m.subject, text: m.body,
     ...(m.ics ? { attachments: [{ content: b64(m.ics), filename: 'invite.ics', type: 'text/calendar', disposition: 'attachment' }] } : {}),
   });
 }
@@ -34,11 +34,14 @@ const know = (ev) => {
   const go = part(ev, true) + (ev.details.map ? `Transit directions: ${mapLinks(ev.details.map)[0][1]}\n` : '');
   return [part(ev, false), rules && `HOUSE RULES\n${rules}`, go && `GETTING THERE\n${ev.details.map ? ev.details.map + '\n' : ''}${go}`].filter(Boolean).join('\n');
 };
-const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over.`;
+// A friend's event speaks in the friend's name, and replies go to them.
+const voice = (s, ev) => ev.owner_name ? { ...s, host: ev.owner_name, site: s.host } : s;
+const sent = (ev) => ev.owner_name ? { sender: ev.owner_name, reply: ev.owner.includes('@') ? ev.owner : null } : {};
+const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over.${s.site ? ` This invite is on ${s.site}'s site, so ${s.site} can see replies too.` : ''}`;
 const Q = { yes: "You're in", maybe: "You're a maybe", no: "You can't make it" };
 
-export function write(kind, ev, s, origin, g, extra = '') {
-  const m = { event: ev.id, guest: g.id, to: g.email }, f = foot(s, origin, g);
+export function write(kind, ev, s0, origin, g, extra = '') {
+  const s = voice(s0, ev), m = { event: ev.id, guest: g.id, to: g.email, ...sent(ev) }, f = foot(s, origin, g);
   const file = ev.final ? ics(ev, ev.final, origin, { location: ev.location, cancelled: kind === 'cancelled' }) : null;
   const end = ev.final && until(ev.final, ev.hours);
   const at = ev.final ? `When: ${when(ev.final)}${end ? ` until about ${end}` : ''}\n${place(ev)}${g.status === 'no' ? '' : know(ev) && '\n' + know(ev)}` : '';
@@ -54,8 +57,10 @@ export function write(kind, ev, s, origin, g, extra = '') {
   if (kind === 'message') return { ...m, subject: `About ${ev.title}`, text: `Hi ${g.name},\n\n${extra}\n\n${s.host}${f}` };
 }
 // For people who asked to hear about each one of a repeating event.
-export const nextUp = (ev, s, origin, x) => ({ event: ev.id, to: x.email, subject: `Next one: ${ev.title}, ${when(ev.final)}`,
+export const nextUp = (ev, s0, origin, x, s = voice(s0, ev)) => ({ event: ev.id, to: x.email, ...sent(ev), subject: `Next one: ${ev.title}, ${when(ev.final)}`,
   text: `Hi ${x.name},\n\n${ev.title} is happening again.\n\nWhen: ${when(ev.final)}\n${ev.hide_location ? '' : place(ev)}\nSay if you're coming (or don't, that's allowed):\n${origin}/e/${ev.slug}\n\n${repeatText(ev.repeat, ev.final.date)}. You asked ${s.host} to tell you about each one. To stop:\n${origin}/stop/${x.token}` });
 // One link to everything a guest has replied to. Only ever sent to the address itself.
 export const mineMail = (s, origin, email, token) => ({ to: email, subject: 'Your invites, all in one place',
-  text: `Here's everything you've replied to from ${s.host}:\n${origin}/mine/${token}\n\nFor the next day this link can do anything, including delete your replies. After that it can still look things up and change an answer, for 30 days. Don't forward this one.\n\nDidn't ask for this? Someone typed your address by mistake. Nothing's changed, and you can ignore it.` });
+  text: `Here's your page on ${s.host}'s site, with everything you've replied to:\n${origin}/mine/${token}\n\nFor the next day this link can do anything, including delete your replies. After that it can still look things up and change an answer, for 30 days. Don't forward this one.\n\nDidn't ask for this? Someone typed your address by mistake. Nothing's changed, and you can ignore it.` });
+export const welcomeMail = (s, origin, h, token) => ({ to: h.email, subject: `${s.host} saved you a set of keys`,
+  text: `Hi ${h.name},\n\nYou can now host your own things on ${s.host}'s invite site. Pick a kind of night, choose a date, and share the link. Invites go out in your name, and replies to them come to you.\n\nStart here:\n${origin}/mine/${token}\n\nThat link can make and change events for a day. After that, get a fresh one any time:\n${origin}/mine\n\nWorth knowing: ${s.host} runs the site, so ${s.host} can see your events and who replied.\n\nNot interested? Ignore this. Nothing happens unless you make something.` });

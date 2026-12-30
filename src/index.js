@@ -1,6 +1,6 @@
 import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate } from './util.js';
 import { ensure, settings, setting, load, publicView, replyView, all, one, run, makeNext, isRepeat } from './db.js';
-import { queue, flush, write, mailOn, deliver, nextUp, mineMail } from './mail.js';
+import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail } from './mail.js';
 import * as V from './views.js';
 import { fromTemplate, TEMPLATES, SCENES, join } from './templates.js';
 
@@ -17,7 +17,7 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event cancelled.', deleted: 'Deleted.', removed: 'Removed.', tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event cancelled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', tested: 'Test email sent. Check your inbox.' };
 
 /* ---------- replies: one path for people and for other engines ---------- */
 function readReply(b, ev) {
@@ -65,9 +65,10 @@ async function changeReply(c, ev, g, b) {
   return {};
 }
 async function alertHost({ env, s, origin }, ev, g, r, did) {
-  if (s.alerts !== '1' || !s.email) return;
+  const h = ev.owner && await one(env.DB, 'SELECT * FROM hosts WHERE email = ?', ev.owner);
+  const to = ev.owner ? h && h.alerts && h.email : s.alerts === '1' && s.email; if (!to) return;
   const a = ev.final ? { yes: 'Going', maybe: 'Maybe', no: "Can't make it" }[r.status] : ev.options.filter((o) => r.votes[o.id] !== 'no').map((o) => `${when(o)}${r.votes[o.id] === 'maybe' ? ' (if need be)' : ''}`).join('\n') || 'None of the dates work';
-  await queue(env, s, { event: ev.id, to: s.email, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}/host/e/${ev.slug}` });
+  await queue(env, s, { event: ev.id, to, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
 }
 async function byToken(db, token) {
   const g = await one(db, 'SELECT event_id FROM guests WHERE token = ?', token);
@@ -83,7 +84,7 @@ const calendar = (ev, origin) => new Response(ics(ev, ev.final, origin, { locati
    someone, can look, add to a calendar and change an answer. Deleting or stopping emails needs a new link. */
 const DAY = 864e5, PASS = 30 * DAY, PHONE = 90 * DAY;
 async function sendPass({ env, s, origin }, email) {
-  const db = env.DB, now = Date.now(), known = await one(db, 'SELECT 1 x FROM guests WHERE email = ?1 UNION SELECT 1 FROM followers WHERE email = ?1', email);
+  const db = env.DB, now = Date.now(), known = await one(db, 'SELECT 1 x FROM guests WHERE email = ?1 UNION SELECT 1 FROM followers WHERE email = ?1 UNION SELECT 1 FROM hosts WHERE email = ?1', email);
   const busy = await one(db, 'SELECT SUM(email = ?1) mine, COUNT(*) total FROM passes WHERE phone = 0 AND created > ?2', email, now - 6e5);
   if (known && !busy.mine && busy.total < 60) { const t = rid(40); await run(db, 'INSERT INTO passes (token, email, created) VALUES (?,?,?)', t, email, now); await queue(env, s, mineMail(s, origin, email, t)); }
 }
@@ -96,7 +97,8 @@ async function mine(c, path, method) {
     const rows = [];
     for (const r of await all(db, 'SELECT id, event_id FROM guests WHERE email = ? LIMIT 100', pass.email)) { const ev = await load(db, 'id', r.event_id); rows.push({ ev, g: ev.guests.find((x) => x.id === r.id) }); }
     const follows = await all(db, 'SELECT f.token, (SELECT title FROM events WHERE COALESCE(series, slug) = f.series ORDER BY id DESC LIMIT 1) title FROM followers f WHERE f.email = ?', pass.email);
-    return html(V.mineList(rows, follows.filter((f) => f.title), { full, token: pass.token, host: s.host }), 200, extra);
+    const h = await one(db, 'SELECT * FROM hosts WHERE email = ?', pass.email), hosting = h && { name: h.name, evs: await owned(db, h.email) };
+    return html(V.mineList(rows, follows.filter((f) => f.title), { hosting, full, token: pass.token, host: s.host }), 200, extra);
   };
   if (path === '/mine') {
     if (method === 'GET') return phone && !url.searchParams.has('new') ? list(phone, false) : html(V.minePage({}), 200, kept && !phone ? drop : {});
@@ -108,6 +110,7 @@ async function mine(c, path, method) {
   }
   if (path === '/mine/fresh' && method === 'POST') { if (phone) await sendPass(c, phone.email); return html(V.minePage({ sent: true })); }
   if (path === '/mine/forget' && method === 'POST') { if (phone) await run(db, 'DELETE FROM passes WHERE token = ?', phone.token); return html(V.simple('Forgotten', "This phone doesn't remember you any more. Your replies are still there.", false, { href: '/mine', text: 'Get a link' }), 200, drop); }
+  if (path === '/mine/host' || path.startsWith('/mine/host/')) return friend(c, path, method, phone);
   let m;
   // One event, from a remembered phone. The event's own private link is never put on the page.
   if ((m = path.match(/^\/mine\/e\/(\d{1,15})(\/invite\.ics)?$/))) {
@@ -128,16 +131,40 @@ async function mine(c, path, method) {
     if (method !== 'POST') return go(`/mine/${m[1]}`);
     if (!full) { await sendPass(c, pass.email); return html(V.minePage({ sent: true })); }
     if (m[2] === '/phones') { await run(db, 'DELETE FROM passes WHERE email = ? AND phone = 1', pass.email); return html(V.simple('Forgotten everywhere', 'No phone or computer remembers you now. Your replies are still there.'), 200, drop); }
+    const mineEvs = await owned(db, pass.email);
+    if (mineEvs.some((e) => !e.over && !e.cancelled)) return html(V.simple('Not just yet', "You're hosting something that hasn't happened, and people may be counting on it. Cancel it first, then come back.", false, { href: '/mine', text: 'Back to your page' }), 409);
+    await db.batch([db.prepare('DELETE FROM events WHERE owner = ?').bind(pass.email), db.prepare('DELETE FROM hosts WHERE email = ?').bind(pass.email)]);
     await db.batch(['guests', 'followers', 'outbox', 'passes'].map((t) => db.prepare(`DELETE FROM ${t} WHERE email = ?`).bind(pass.email)));
     return html(V.simple('All gone', 'Every reply, and your email address with it.'), 200, drop);
   }
   // Opening the link is what makes this phone remember.
   let extra = {};
-  if (method === 'GET' && !(phone && phone.email === pass.email)) {
-    const t = rid(40); await run(db, 'INSERT INTO passes (token, email, created, phone) VALUES (?,?,?,1)', t, pass.email, now);
+  const until = full ? pass.created + DAY : 0;
+  if (method === 'GET' && phone && phone.email === pass.email) { if (until > phone.fresh) await run(db, 'UPDATE passes SET fresh = ? WHERE token = ?', until, phone.token); }
+  else if (method === 'GET') {
+    const t = rid(40); await run(db, 'INSERT INTO passes (token, email, created, phone, fresh) VALUES (?,?,?,1,?)', t, pass.email, now, until);
     extra = { 'set-cookie': `mine=${t}; Path=/mine; Max-Age=${PHONE / 1e3}; HttpOnly; SameSite=Lax${c.secure}` };
   }
   return list(pass, full, extra);
+}
+
+/* ---------- friends who host ----------
+   They get the same pages as the site's owner, for their own events only, and only with a link from the last day. */
+const MOST = 10;
+const owned = async (db, email) => { const out = []; for (const r of await all(db, 'SELECT id FROM events WHERE owner = ? ORDER BY id DESC LIMIT 60', email)) out.push(await load(db, 'id', r.id)); return out.sort((a, b) => a.last - b.last); };
+async function friend(c, path, method, phone) {
+  const db = c.env.DB, h = phone && await one(db, 'SELECT * FROM hosts WHERE email = ?', phone.email);
+  if (!phone) return go('/mine');
+  if (!h) return missing();
+  // Someone halfway through writing an invite gets a little longer to send it.
+  if (phone.fresh + (method === 'POST' ? 2 * 36e5 : 0) < Date.now()) return html(V.needFresh(), method === 'POST' ? 403 : 200);
+  if (path === '/mine/host') {
+    if (method === 'GET') return html(V.friendHome(await owned(db, h.email), h, c.s, { msg: MSG[c.url.searchParams.get('m')], most: MOST }));
+    const f = await c.req.formData(), name = oneLine(f.get('name'), 60) || h.name;
+    await db.batch([db.prepare('UPDATE hosts SET name = ?, alerts = ? WHERE email = ?').bind(name, f.get('alerts') ? 1 : 0, h.email), db.prepare('UPDATE events SET owner_name = ? WHERE owner = ?').bind(name, h.email)]);
+    return go('/mine/host?m=saved');
+  }
+  return (await events(c, path.slice('/mine/host'.length), method, { at: '/mine/host', owner: h.email, name: h.name })) || missing();
 }
 
 /* ---------- guests ---------- */
@@ -256,7 +283,7 @@ async function refresh(c, inv, tell) {
   return { ...inv, data: p, reply, gone: 0 };
 }
 async function clashes(db, p, self) {
-  const mine = await all(db, 'SELECT o.date, e.title FROM options o JOIN events e ON e.chosen = o.id WHERE e.cancelled = 0');
+  const mine = await all(db, 'SELECT o.date, e.title FROM options o JOIN events e ON e.chosen = o.id WHERE e.cancelled = 0 AND e.owner IS NULL');
   for (const i of (await all(db, 'SELECT * FROM invites WHERE gone = 0')).map(invite)) { const f = i.data.options.find((o) => o.id === i.data.chosen); if (f && i.id !== self && !i.data.cancelled && i.reply.status !== 'no') mine.push({ date: f.date, title: i.data.title }); }
   return Object.fromEntries(p.options.map((o) => [o.id, mine.find((x) => x.date === o.date)?.title]).filter((x) => x[1]));
 }
@@ -329,44 +356,75 @@ async function host(c, path, method) {
   if (!c.host) return go(method === 'GET' && path !== '/host' ? `/host/login?next=${encodeURIComponent(path + url.search)}` : '/host/login');
   if (path === '/host/logout') return go('/host/login', method === 'POST' ? { 'set-cookie': `host=; Path=/; Max-Age=0${c.secure}` } : {});
   if (path.startsWith('/host/invites/')) return invites(c, path, method);
+  if (path === '/host/settings/hosts' && method === 'POST') return hosts(c);
   if (path === '/host') {
     const evs = []; for (const r of await all(db, 'SELECT id FROM events ORDER BY id DESC LIMIT 60')) evs.push(await load(db, 'id', r.id));
     evs.sort((a, b) => a.last - b.last);
     return html(V.dashboard(evs, (await all(db, 'SELECT * FROM invites ORDER BY id DESC')).map(invite), s, { msg }));
   }
   if (path === '/host/settings') {
-    if (method === 'GET') return html(V.settingsPage(s, { msg }));
+    if (method === 'GET') return html(V.settingsPage(s, { msg, hosts: await all(db, HOSTS) }));
     const f = await req.formData(), n = { host: oneLine(f.get('host'), 60), tz: str(f.get('tz'), 60), email: str(f.get('email'), 200), from: str(f.get('from'), 200), alerts: f.get('alerts') ? '1' : '0', keep_days: String(int(f.get('keep_days'), 1, 365)), origin, setup: '1' };
     const error = !n.host ? 'Add your name.' : !validTz(n.tz) ? "That time zone isn't one I know. Try something like America/Chicago." : (n.email && !EMAIL.test(n.email)) || (n.from && !EMAIL.test(n.from)) ? "One of those email addresses doesn't look right." : '';
-    if (error) return html(V.settingsPage({ ...s, ...n }, { error }), 400);
+    if (error) return html(V.settingsPage({ ...s, ...n }, { error, hosts: await all(db, HOSTS) }), 400);
     await db.batch(Object.entries(n).map(([k, v]) => db.prepare('INSERT INTO settings VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(k, v)));
     return go('/host/settings?m=saved');
   }
   if (path === '/host/settings/test' && method === 'POST') {
     try { await deliver(env, s, { email: s.email, subject: 'Your Invitation Engine can send email', body: 'It works. Guests will get their confirmations.' }); return go('/host/settings?m=tested'); }
-    catch (e) { return html(V.settingsPage(s, { error: `Cloudflare wouldn't send it: ${e.code || e.message}` }), 502); }
+    catch (e) { return html(V.settingsPage(s, { hosts: await all(db, HOSTS), error: `Cloudflare wouldn't send it: ${e.code || e.message}` }), 502); }
   }
-  if (path === '/host/new') {
-    if (method === 'GET') { const from = url.searchParams.get('from') && await load(db, 'slug', url.searchParams.get('from')); const at = !from && url.searchParams.get('place') && await load(db, 'slug', url.searchParams.get('place'));
-      const last = !from && !at && await one(db, "SELECT slug, title FROM events WHERE location <> '' OR details <> '{}' ORDER BY id DESC LIMIT 1");
+  return events(c, path.slice('/host'.length), method, { at: '/host', owner: null, name: null });
+}
+const HOSTS = 'SELECT h.*, (SELECT COUNT(*) FROM events WHERE owner = h.email AND cancelled = 0 AND purged = 0) n FROM hosts h ORDER BY name';
+async function hosts(c) {
+  const { req, env, s, origin } = c, db = env.DB, f = await req.formData(), email = str(f.get('email'), 200).toLowerCase();
+  const fail = async (error) => html(V.settingsPage(s, { error, hosts: await all(db, HOSTS) }), 400);
+  if (f.get('do') === 'remove') {
+    const h = await one(db, 'SELECT * FROM hosts WHERE email = ?', email); if (!h) return go('/host/settings');
+    if (f.get('cancel')) for (const ev of await owned(db, email)) if (!ev.over && !ev.cancelled) { await run(db, 'UPDATE events SET cancelled = 1, seq = seq + 1 WHERE id = ?', ev.id); await tellAll(c, await load(db, 'id', ev.id), 'cancelled'); }
+    // Whatever's left still happens, but nothing new gets made.
+    await db.batch([db.prepare("UPDATE events SET repeat = '' WHERE owner = ?").bind(email), db.prepare('DELETE FROM hosts WHERE email = ?').bind(email)]);
+    return go('/host/settings?m=removed');
+  }
+  const name = oneLine(f.get('name'), 60);
+  if (!mailOn(s)) return fail('Friends sign in by email, so set up email first.');
+  if (!name || !EMAIL.test(email)) return fail('Add a name and a working email address.');
+  if (email === (s.email || '').toLowerCase()) return fail("That's you. You already have the keys.");
+  if (await one(db, 'SELECT 1 x FROM hosts WHERE email = ?', email)) return fail('They can host already.');
+  if ((await one(db, 'SELECT COUNT(*) n FROM hosts')).n >= 50) return fail('Fifty hosts is the most one site can have.');
+  const t = rid(40); await db.batch([db.prepare('INSERT INTO hosts (email, name, created) VALUES (?,?,?)').bind(email, name, Date.now()), db.prepare('INSERT INTO passes (token, email, created) VALUES (?,?,?)').bind(t, email, Date.now())]);
+  await queue(env, s, welcomeMail(s, origin, { email, name }, t));
+  return go('/host/settings?m=welcomed');
+}
+
+// Making and running events. `who.owner` is null for the site's owner, or a friend's email.
+// Every event a friend can name goes through own(), which only finds their own.
+async function events(c, path, method, who) {
+  const { req, env, s, url, origin } = c, db = env.DB, msg = MSG[url.searchParams.get('m')];
+  const own = async (slug) => { const ev = slug && await load(db, 'slug', slug); return ev && (!who.owner || ev.owner === who.owner) ? ev : null; };
+  if (path === '/new') {
+    if (method === 'GET') { const from = await own(url.searchParams.get('from')), at = !from && await own(url.searchParams.get('place'));
+      const last = !from && !at && await one(db, "SELECT slug, title FROM events WHERE owner IS ? AND (location <> '' OR details <> '{}') ORDER BY id DESC LIMIT 1", who.owner);
       const key = url.searchParams.get('t');
-      if (!from && !at && !key) return html(V.chooser());
+      if (!from && !at && !key) return html(V.chooser(who.at));
       const base = fromTemplate(key) || { show_names: 1, t: 'blank' };
       // The house stays the same from one night to the next. The food and the plan don't.
       if (at) { const { food, drinks, flow, bring, rules, scene, ...house } = at.details; base.details = { ...base.details, ...house }; base.location = at.location; base.hide_location = at.hide_location; }
-      return html(V.editor(from ? { ...from, options: [], chosen: null } : base, { action: '/host/new', back: '/host', last })); }
-    let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { action: '/host/new', error, back: '/host' }), 400);
-    const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, ${COLS}) VALUES (?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), ...COLS.map((k) => col(e, k)));
+      return html(V.editor(from ? { ...from, options: [], chosen: null } : base, { at: who.at, action: who.at + '/new', back: who.at, last })); }
+    let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', error, back: who.at }), 400);
+    if (who.owner && (await owned(db, who.owner)).filter((x) => !x.over && !x.cancelled).length >= MOST) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', back: who.at, error: `You already have ${MOST} coming up, which is the most one person can host here. Even extroverts rest.` }), 400);
+    const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, owner, owner_name, ${COLS}) VALUES (?,?,?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), who.owner, who.name, ...COLS.map((k) => col(e, k)));
     await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(row.id, o.date, o.time)));
     if (e.options.length === 1) await run(db, 'UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = ?1) WHERE id = ?1', row.id);
-    return go(`/host/e/${slug}?m=created`);
+    return go(`${who.at}/e/${slug}?m=created`);
   }
-  const m = path.match(/^\/host\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove))?$/), ev = m && await load(db, 'slug', m[1]);
+  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove))?$/), ev = m && await own(m[1]);
   if (!ev) return missing();
-  const home = `/host/e/${ev.slug}`, act = m[2], again = () => load(db, 'id', ev.id);
+  const home = `${who.at}/e/${ev.slug}`, act = m[2], again = () => load(db, 'id', ev.id);
   if (act === 'edit' && !ev.cancelled) {
-    if (method === 'GET') return html(V.editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { action: home + '/edit', editing: true, back: home }));
-    const f = await req.formData(); let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, ev.tz, e.hours) < Date.now() && !ev.options.some((x) => x.date === o.date))) error = PAST; if (error) return html(V.editor({ ...e, chosen: ev.chosen }, { action: home + '/edit', editing: true, error, back: home }), 400);
+    if (method === 'GET') return html(V.editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { at: who.at, action: home + '/edit', editing: true, back: home }));
+    const f = await req.formData(); let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, ev.tz, e.hours) < Date.now() && !ev.options.some((x) => x.date === o.date))) error = PAST; if (error) return html(V.editor({ ...e, chosen: ev.chosen }, { at: who.at, action: home + '/edit', editing: true, error, back: home }), 400);
     const q = [db.prepare(`UPDATE events SET ${COLS.map((k) => k + ' = ?')}, seq = seq + 1, purged = 0 WHERE id = ?`).bind(...COLS.map((k) => col(e, k)), ev.id)];
     if (ev.final) {
       const o = e.options[0]; q.push(db.prepare('UPDATE options SET date = ?, time = ? WHERE id = ?').bind(o.date, o.time, ev.final.id));
@@ -382,10 +440,10 @@ async function host(c, path, method) {
     if (f.get('notify')) await tellAll(c, await again(), 'changed');
     return go(home + '?m=saved');
   }
-  if (!act) return html(V.manage(ev, s, origin, { msg, failed: await all(db, 'SELECT email, error FROM outbox WHERE event_id = ? AND error IS NOT NULL', ev.id) }));
+  if (!act) return html(V.manage(ev, s, origin, { at: who.at, msg, failed: await all(db, 'SELECT email, error FROM outbox WHERE event_id = ? AND error IS NOT NULL', ev.id) }));
   if (method !== 'POST') return go(home);
   const f = await req.formData();
-  if (act === 'delete') { await run(db, 'DELETE FROM events WHERE id = ?', ev.id); return go('/host?m=deleted'); }
+  if (act === 'delete') { await run(db, 'DELETE FROM events WHERE id = ?', ev.id); return go(who.at + '?m=deleted'); }
   if (act === 'remove') { await run(db, 'DELETE FROM guests WHERE id = ? AND event_id = ?', int(f.get('guest'), 0, 2 ** 52), ev.id); return go(home + '?m=removed'); }
   if (ev.cancelled) return go(home);
   if (act === 'lock') {
@@ -427,8 +485,10 @@ async function tick(env) {
       if (claim.meta.changes && g.created < start - 864e5) await queue(env, s, write('reminder', ev, s, origin, g));
     }
   }
+  // Once a removed host's event has been cleared out, their address goes too. The name stays, so it never becomes someone else's.
+  await run(db, "UPDATE events SET owner = 'gone' WHERE purged = 1 AND owner IS NOT NULL AND owner NOT IN (SELECT email FROM hosts)");
   await run(db, 'DELETE FROM followers WHERE series NOT IN (SELECT COALESCE(series, slug) FROM events WHERE purged = 0)');
-  await run(db, 'DELETE FROM passes WHERE created < (CASE phone WHEN 1 THEN ?1 ELSE ?2 END) OR (email NOT IN (SELECT email FROM guests WHERE email IS NOT NULL) AND email NOT IN (SELECT email FROM followers))', now - PHONE, now - PASS);
+  await run(db, 'DELETE FROM passes WHERE created < (CASE phone WHEN 1 THEN ?1 ELSE ?2 END) OR (email NOT IN (SELECT email FROM guests WHERE email IS NOT NULL) AND email NOT IN (SELECT email FROM followers) AND email NOT IN (SELECT email FROM hosts))', now - PHONE, now - PASS);
   await run(db, `DELETE FROM settings WHERE k LIKE 'link:%' AND CAST(v AS INTEGER) < ?`, now - 864e5);
   await run(db, 'DELETE FROM outbox WHERE event_id IS NULL AND created < ?', now - 7 * 864e5);
   for (const i of await all(db, 'SELECT * FROM invites WHERE gone = 0 AND checked < ? ORDER BY checked LIMIT 20', now - 55 * 6e4)) { const inv = invite(i); if (inv.data.repeat ? !inv.data.next : !inv.data.over && !inv.data.cancelled) await refresh(c, inv, true); }

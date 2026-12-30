@@ -127,6 +127,45 @@ try {
   await A.req(`/mine/${nt}/phones`, {}, { jar: {} }); ok('forget every phone', !(await A.req('/mine', null, { jar: ph })).text.includes('Second thing'));
   await A.req(`/mine/${nt}/delete`, {}, { jar: {} });
   ok('delete all removes only theirs', !A.q("SELECT * FROM guests WHERE email = 'kit@example.com'").length && !A.q('SELECT * FROM passes').length && A.q("SELECT * FROM guests WHERE email = 'other@example.com'").length === 1);
+  // friends who host
+  const mineEv = await A.req('/host/new', { title: 'Private to me', hours: '2', oid: '', date: day(9), time: '19:00', location: '9 Hidden Ln', hide_location: '1', d_door: 'Key under the frog' }), s7 = mineEv.to.match(/e\/(\w{10})/)[1], id7 = A.q('SELECT id FROM events WHERE slug = ?', s7)[0].id;
+  r = await A.req('/host/settings/hosts', { name: 'Priya', email: 'Priya@Example.com' }); ok('owner hands out keys', r.to.includes('welcomed') && A.q('SELECT email FROM hosts')[0].email === 'priya@example.com');
+  ok('only the owner can', (await A.req('/host/settings/hosts', { name: 'X', email: 'x@example.com' }, { jar: {} })).to === '/host/login' && A.q('SELECT * FROM hosts').length === 1);
+  const f1 = {}, link1 = A.q("SELECT token FROM passes WHERE email = 'priya@example.com'")[0].token;
+  r = await A.req('/mine/' + link1, null, { jar: f1 }); ok('friend sees a way to host', r.text.includes('/mine/host/new'));
+  const fr = (p, b) => A.req('/mine/host' + p, b, { jar: f1 });
+  r = await fr('/new?t=book'); ok("friend gets templates, not the owner's house", r.status === 200 && r.text.includes('Read it') === false && !r.text.includes('Private to me') && !r.text.includes('place='));
+  r = await fr('/new', { title: "Priya's thing", hours: '2', oid: '', date: day(6), time: '19:00', location: 'Her place' }); const s8 = r.to.match(/^\/mine\/host\/e\/(\w{10})/)[1]; ok('friend makes an event', A.q('SELECT owner, owner_name FROM events WHERE slug = ?', s8)[0].owner_name === 'Priya');
+  const before = JSON.stringify(A.q('SELECT * FROM events WHERE id = ?', id7));
+  const tries = await Promise.all([fr('/e/' + s7), fr(`/e/${s7}/edit`), fr(`/e/${s7}/edit`, { title: 'Hacked', oid: '', date: day(9), time: '' }), fr(`/e/${s7}/cancel`, { text: 'x' }), fr(`/e/${s7}/delete`, {}), fr(`/e/${s7}/message`, { text: 'x' }), fr(`/e/${s7}/lock`, { option: '1' }), fr(`/e/${s7}/remove`, { guest: '1' })]);
+  ok("friend can't reach the owner's event", tries.every((x) => x.status === 404 && !x.text.includes('Hidden')) && JSON.stringify(A.q('SELECT * FROM events WHERE id = ?', id7)) === before);
+  const copies = [await fr('/new?from=' + s7), await fr('/new?t=blank&place=' + s7), await fr('/new'), await fr('')]; ok('or copy its address and details', copies.every((x) => !/Hidden Ln|under the frog|Private to me/.test(x.text)));
+  ok('host pages stay shut', (await A.req('/host', null, { jar: f1 })).to === '/host/login' && (await A.req('/host/settings', null, { jar: f1 })).status === 303 && (await A.req(`/host/e/${s8}`, null, { jar: f1 })).status === 303);
+  // a second friend
+  await A.req('/host/settings/hosts', { name: 'Theo', email: 'theo@example.com' }); const f2 = {}; await A.req('/mine/' + A.q("SELECT token FROM passes WHERE email = 'theo@example.com'")[0].token, null, { jar: f2 });
+  ok("friends can't reach each other's", (await A.req(`/mine/host/e/${s8}`, null, { jar: f2 })).status === 404 && (await A.req(`/mine/host/e/${s8}/delete`, {}, { jar: f2 })).status === 404 && !(await A.req('/mine/host', null, { jar: f2 })).text.includes('Priya'));
+  // guests
+  r = await A.req(`/e/${s8}`, null, { jar: {} }); ok('invite is in their name, and honest about whose site it is', r.text.includes('Priya is inviting you') && r.text.includes('Michael runs this site and can see replies too') && !r.text.includes('priya@example.com'));
+  A.log = ''; await A.req(`/e/${s8}`, { name: 'Guest', email: 'guest@example.com', status: 'yes' }, { jar: {} }); await wait(1200);
+  {
+    const { deliver, write } = await import('../src/mail.js'); const out = [], env = { EMAIL: { send: async (m) => out.push(m) } }, S = { from: 'rsvp@x.com', host: 'Michael', email: 'm@x.com', keep_days: '30' };
+    const g = { id: 1, name: 'G', email: 'g@x.com', status: 'yes', token: 't' }, ev = (o) => ({ id: 1, title: 'T', slug: 's', final: null, details: {}, ...o });
+    for (const o of [{ owner: 'priya@x.com', owner_name: 'Priya' }, { owner: null, owner_name: null }]) { const m = write('confirm', ev(o), S, 'https://x', g); await deliver(env, S, { ...m, email: m.to, body: m.text }); }
+    ok('email is from them, replies go to them', /From: "Priya"/.test(A.log) && out[0].from.name === 'Priya' && out[0].replyTo === 'priya@x.com' && out[0].text.includes("Michael's site"));
+    ok("and the owner's own are untouched", out[1].from.name === 'Michael' && out[1].replyTo === 'm@x.com' && !out[1].text.includes("Michael's site"));
+  }
+  ok('api names them without their address', await (await fetch(`${A.base}/api/e/${s8}`)).text().then((x) => x.includes('"host":"Priya"') && !x.includes('priya@')));
+  // freshness
+  const stale = (ms) => { const x = A.db(); x.exec(`UPDATE passes SET fresh = fresh - ${ms} WHERE phone = 1`); x.close(); };
+  stale(25 * 36e5); r = await fr('/e/' + s8); ok('a remembered phone needs a fresh link to host', r.text.includes('fresh link') && !r.text.includes('guest@example.com')); 
+  ok('a half-written invite gets a little longer', (await fr('/new', { title: 'Late one', hours: '2', oid: '', date: day(7), time: '' })).to?.includes('created'));
+  stale(3 * 36e5); ok('but not much', (await fr(`/e/${s8}/cancel`, {})).status === 403 && A.q('SELECT cancelled FROM events WHERE slug = ?', s8)[0].cancelled === 0);
+  r = await A.req('/mine', null, { jar: f1 }); ok('they can still see what they host', r.text.includes('Priya&#39;s thing') && !r.text.includes('guest@example.com'));
+  stale(-28 * 36e5);
+  for (let i = 0; i < 12; i++) await fr('/new', { title: 'Many ' + i, hours: '2', oid: '', date: day(5), time: '' }); ok('there is a cap', A.q("SELECT COUNT(*) n FROM events WHERE owner = 'priya@example.com'")[0].n === 10);
+  const pl = A.q("SELECT token FROM passes WHERE email = 'priya@example.com' AND phone = 0")[0].token; ok("can't vanish while guests are counting on them", (await A.req(`/mine/${pl}/delete`, {}, { jar: f1 })).status === 409 && A.q("SELECT * FROM hosts WHERE email = 'priya@example.com'").length === 1);
+  ok('owner sees and can change theirs', (await A.req('/host')).text.includes('Friends are hosting') && (await A.req(`/host/e/${s8}`)).text.includes('Priya is hosting this one'));
+  await A.req('/host/settings/hosts', { do: 'remove', email: 'priya@example.com', cancel: '1' }); ok('keys come back, and events cancel if asked', (await fr('/new')).status === 404 && A.q("SELECT COUNT(*) n FROM events WHERE owner = 'priya@example.com' AND cancelled = 0")[0].n === 0);
   // repeating
   r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
   r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('No hard feelings'));

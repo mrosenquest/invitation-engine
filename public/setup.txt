@@ -85,6 +85,13 @@ Have them make a test invite, reply to it from a private browser tab with a seco
 email address, pick a date, and see the "It's on" email arrive. Delete the test.
 Then tell them to go invite someone.
 
+## Letting friends host (optional, needs email)
+
+In their site's Settings, under "Friends who can host", they add a name and an email.
+That person gets a link and can run their own events from /mine. They see only their
+own events. Invites go out from the site owner's address in the friend's name, so it's
+for people they trust. Making or changing an event needs a link from the last day.
+
 ## If something breaks
 
 - "Something broke": Worker > Logs shows the reason.
