@@ -13,7 +13,7 @@ export const page = ({ title, theme: t = 'fern', hero, body, host, og, art }) =>
 <link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
 <body class="t-${theme(t)}">${host && h`<nav><a href="/host">Your events</a><a href="/host/settings">Settings</a><form method="post" action="/host/logout"><button class="link">Sign out</button></form></nav>`}
 <header><div class="wrap">${hero}</div>${art && h`<div class="wrap art">${art}</div>`}</header><main class="wrap">${body}</main></body></html>`;
-export const simple = (title, text, host) => page({ title, host, art: !host && lamp(), hero: h`<h1>${title}</h1>`, body: h`<p class="lead">${text}</p>` });
+export const simple = (title, text, host, link) => page({ title, host, art: !host && lamp(), hero: h`<h1>${title}</h1>`, body: h`<p class="lead">${text}</p>${link && h`<p><a class="btn" href="${link.href}">${link.text}</a></p>`}` });
 
 export const leaf = (o) => { const b = bits(o.date); return h`<span class="leaf" aria-hidden="true"><i>${b.dow}</i><b>${b.day}</b><i>${b.mon}</i></span>`; };
 const said = { yes: 'Going', maybe: 'Maybe', no: "Can't make it" };
@@ -74,7 +74,7 @@ export const replyPage = (p, g, o) => page({ title: p.title, theme: p.theme, art
   ${about(p)}${!p.cancelled && !p.over && replyForm(p, { ...o, reply: g, email: false, action: `/r/${o.token}` })}
   ${p.next && h`<p class="banner">There's another one coming. <a href="${p.next}">See the date</a></p>`}
   <p class="hint">This page is your private link. ${o.mail ? "It's in your email too." : 'Bookmark it if you might change your mind.'}</p>
-  <div class="row"><a href="/e/${o.slug}?new=1">Reply for someone else</a><form method="post" action="/r/${o.token}/delete" data-confirm="Delete your reply and your email address from this event?"><button class="link">Delete my reply and email</button></form></div>` });
+  <div class="row"><a href="/e/${o.slug}?new=1">Reply for someone else</a>${o.mail && h`<a href="/mine">See all your invites</a>`}<form method="post" action="/r/${o.token}/delete" data-confirm="Delete your reply and your email address from this event?"><button class="link">Delete my reply and email</button></form></div>` });
 
 /* ---------- host ---------- */
 export const login = (err) => page({ title: 'Sign in', art: lamp(), hero: h`<h1>Invitation Engine</h1>`, body: h`${banner(err, true)}<form method="post"><label>Host password<input type="password" name="password" required autocomplete="current-password" autofocus></label><button class="go">Sign in</button></form>` });
@@ -160,6 +160,21 @@ export const remotePage = (p, o) => page({ title: p.title, host: true, theme: p.
   ${!p.cancelled && !p.over && !o.gone && replyForm(p, { ...o, email: false })}<p class="hint">From <a href="${p.url}" rel="noreferrer">${new URL(p.url).host}</a>. ${o.reply ? 'Your engine checks it for changes every hour.' : `${p.host} will see your name, answer and note, but no email address.`}</p>
   ${o.reply && h`<form method="post" action="${o.action}/delete" data-confirm="Withdraw your reply and remove this invite?"><button class="link">Withdraw and remove</button></form>`}` });
 
+export const minePage = ({ sent, error, email }) => page({ title: 'Your invites', art: lamp(), hero: h`<h1>${sent ? 'Check your email' : 'All your invites, one link'}</h1>`, body: sent
+  ? h`<p class="lead">If we know that address, a link is on its way. It opens everything you've replied to here.</p><p>Nothing after a few minutes? Look in spam, or try the address you used when you replied.</p><p><a class="btn" href="/mine">Try another address</a></p>`
+  : h`${banner(error, true)}<p class="lead">No account and no password. Type the email you replied with and we'll send you a private link.</p><form method="post" action="/mine"><label>Email<input name="email" type="email" required maxlength="200" autocomplete="email" value="${email}"></label><button class="go">Send my link</button></form>` });
+export function mineList(list, follows, o) {
+  const item = ({ ev, g }) => { const f = ev.final, can = ev.options.filter((x) => (g.votes[x.id] || 'no') !== 'no').length;
+    const sub = ev.cancelled ? 'Cancelled' : f ? `${said[g.status]}${ev.over ? '' : `. ${when(f)}`}` : `Waiting on a date. You can make ${can} of ${ev.options.length}`;
+    return h`<li><a class="card t-${theme(ev.theme)}" href="/r/${g.token}">${leaf(f || ev.options[0])}<span><b>${ev.title}</b><small>${sub}</small></span></a>${f && !ev.over && !ev.cancelled && g.status !== 'no' && h`<a class="under" href="/r/${g.token}/invite.ics">Add to calendar</a>`}</li>`; };
+  const now = list.filter((x) => !x.ev.over && !x.ev.cancelled).sort((a, b) => a.ev.last - b.ev.last), past = list.filter((x) => x.ev.over || x.ev.cancelled).sort((a, b) => b.ev.last - a.ev.last);
+  return page({ title: 'Your invites', hero: h`<h1>Your invites</h1><p class="vibe">${now.length ? 'Tap one to change your mind. That\'s allowed.' : 'Nothing coming up. Enjoy the evening in.'}</p>`, body: h`
+  ${now.length > 0 && h`<ul class="cards">${now.map(item)}</ul>`}
+  ${follows.length > 0 && h`<h2>You hear about each new one</h2><ul class="cards">${follows.map((f) => h`<li class="follow"><b>${f.title}</b><a href="/stop/${f.token}">Stop</a></li>`)}</ul>`}
+  ${past.length > 0 && h`<details><summary>Over or cancelled (${past.length})</summary><ul class="cards">${past.map(item)}</ul></details>`}
+  <p class="hint">This link is private and works for 30 days. Past events drop off once ${o.host}'s site deletes your address. Invites from anyone else's site aren't here.</p>
+  <form method="post" action="/mine/${o.token}/delete" data-confirm="Delete every reply here, and your email address?"><button class="link">Delete all of it, and my email</button></form>` });
+}
 export const stopPage = (action) => page({ title: 'Stop these emails', art: lamp(), hero: h`<h1>Stop hearing about these?</h1>`, body: h`<p class="lead">You'll be taken off the list and your address deleted from it.</p><form method="post" action="${action}"><button class="go">Yes, stop</button></form>` });
 const sample = { details: {}, going: 5, replies: 5, chosen: 1 };
 export const home = () => page({ title: 'Invitation Engine', art: plan(sample, { on: true, bare: true }), hero: h`<h1>Parties for introverts</h1><p class="vibe">Everything you'd wonder about, answered before you leave the house.</p>`,
@@ -170,6 +185,7 @@ export const aboutPage = (origin) => page({ title: 'How Invitation Engine works'
   body: h`<p class="lead">Invitation Engine is a small website one person runs to invite people to things. There's no company in the middle. The site you're on belongs to whoever sent you here.</p>
   <h2>If you've been invited</h2><p>Open the link, pick your dates, leave a name and an email address. That's all of it. You get a private link to change your mind, and changing your mind is expected.</p>
   <p>You'll hear about that event only: a confirmation, news from the host, one reminder. Your address is deleted a while after it's over, and you can delete it sooner yourself.</p>
+  <p>Been invited to a few things? <a href="/mine">Get one link to all of them</a>. No account, no password.</p>
   <h2>Why there's a floor plan</h2><p>Most of the dread is in the not knowing. Where do I stand, is there food, when can I go? So the host answers those, and the plan draws what they said. The numbers match the list. Seats fill as people reply. It's not to scale.</p>
   <h2 id="talk">When two of them talk</h2>
   <svg class="pair" viewBox="0 0 340 120" role="img" aria-label="Your engine asks a friend's engine for news. The friend's engine only answers."><g class="ln"><path d="M20 104V56L58 26L96 56V104ZM46 104V78H70V104"/><path d="M244 104V56L282 26L320 56V104ZM270 104V78H294V104"/><path d="M112 58H226M216 50L227 58L216 66"/><path class="dash" d="M228 88H114M124 80L113 88L124 96"/></g><circle class="bulb" cx="58" cy="54" r="6"/><circle class="bulb" cx="282" cy="54" r="6"/><text x="169" y="48">anything new?</text><text x="169" y="110">Thursday, 7 pm</text></svg>

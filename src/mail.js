@@ -34,7 +34,7 @@ const know = (ev) => {
   const go = part(ev, true) + (ev.details.map ? `Transit directions: ${mapLinks(ev.details.map)[0][1]}\n` : '');
   return [part(ev, false), rules && `HOUSE RULES\n${rules}`, go && `GETTING THERE\n${ev.details.map ? ev.details.map + '\n' : ''}${go}`].filter(Boolean).join('\n');
 };
-const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over.`;
+const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over.`;
 const Q = { yes: "You're in", maybe: "You're a maybe", no: "You can't make it" };
 
 export function write(kind, ev, s, origin, g, extra = '') {
@@ -56,3 +56,6 @@ export function write(kind, ev, s, origin, g, extra = '') {
 // For people who asked to hear about each one of a repeating event.
 export const nextUp = (ev, s, origin, x) => ({ event: ev.id, to: x.email, subject: `Next one: ${ev.title}, ${when(ev.final)}`,
   text: `Hi ${x.name},\n\n${ev.title} is happening again.\n\nWhen: ${when(ev.final)}\n${ev.hide_location ? '' : place(ev)}\nSay if you're coming (or don't, that's allowed):\n${origin}/e/${ev.slug}\n\n${repeatText(ev.repeat, ev.final.date)}. You asked ${s.host} to tell you about each one. To stop:\n${origin}/stop/${x.token}` });
+// One link to everything a guest has replied to. Only ever sent to the address itself.
+export const mineMail = (s, origin, email, token) => ({ to: email, subject: 'Your invites, all in one place',
+  text: `Here's everything you've replied to from ${s.host}:\n${origin}/mine/${token}\n\nThe link works for 30 days. It opens all of your replies, so don't forward this one.\n\nDidn't ask for this? Someone typed your address by mistake. Nothing's changed, and you can ignore it.` });

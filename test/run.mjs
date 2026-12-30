@@ -99,6 +99,18 @@ try {
   const { cautions } = await import('../src/util.js');
   ok('safety lines follow the right answers', cautions({ drinks: "Poppers. Oh, so it's that kind of party." }).length === 1 && cautions({ drinks: 'Edibles, labeled' })[0].includes('two hours') && !cautions({ drinks: 'Beer and wine.', food: 'Jalapeño poppers.' }).length && !cautions({ drinks: 'Jalapeño poppers' }).length);
   ok('poppers are not offered', !/poppers/i.test(JSON.stringify([T.PICKS, T.TEMPLATES, T.NOTES])));
+  // one link to everything
+  r = await A.req('/host/new', { title: 'Second thing', hours: '2', oid: '', date: day(8), time: '19:00' }); const s6 = r.to.match(/e\/(\w{10})/)[1];
+  await A.req(`/e/${s6}`, { name: 'Kit', email: 'KIT@example.com', status: 'maybe' }, { jar: {} }); await A.req(`/e/${s6}`, { name: 'Other', email: 'other@example.com', status: 'yes' }, { jar: {} });
+  const ask = (email) => A.req('/mine', { email }, { jar: {} }), kn = await ask('Kit@Example.com'), un = await ask('stranger@example.com');
+  ok('asking never reveals who was invited', kn.status === 200 && kn.text === un.text && A.q('SELECT * FROM passes').length === 1);
+  await ask('kit@example.com'); ok('asking twice sends one link', A.q('SELECT * FROM passes').length === 1);
+  const pt = A.q('SELECT token FROM passes')[0].token; ok('the link is not shown on the page', !kn.text.includes(pt));
+  r = await A.req('/mine/' + pt, null, { jar: {} }); ok('one link lists every invite', r.status === 200 && r.text.includes('Drawing') && r.text.includes('Second thing') && !r.text.includes('Other') && !r.text.includes('other@example'));
+  ok('guessing gets nowhere', (await A.req('/mine/' + 'a'.repeat(40), null, { jar: {} })).status === 404);
+  d = A.db(); d.exec(`UPDATE passes SET created = created - ${31 * 864e5}`); d.close(); ok('old links run out', (await A.req('/mine/' + pt, null, { jar: {} })).status === 404);
+  d = A.db(); d.exec(`UPDATE passes SET created = created + ${31 * 864e5}`); d.close(); await A.req(`/mine/${pt}/delete`, {}, { jar: {} });
+  ok('delete all removes only theirs', !A.q("SELECT * FROM guests WHERE email = 'kit@example.com'").length && !A.q('SELECT * FROM passes').length && A.q("SELECT * FROM guests WHERE email = 'other@example.com'").length === 1);
   // repeating
   r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
   r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('No hard feelings'));

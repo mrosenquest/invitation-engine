@@ -1,6 +1,6 @@
 import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate } from './util.js';
 import { ensure, settings, setting, load, publicView, replyView, all, one, run, makeNext, isRepeat } from './db.js';
-import { queue, flush, write, mailOn, deliver, nextUp } from './mail.js';
+import { queue, flush, write, mailOn, deliver, nextUp, mineMail } from './mail.js';
 import * as V from './views.js';
 import { fromTemplate, TEMPLATES, SCENES, join } from './templates.js';
 
@@ -76,8 +76,37 @@ async function byToken(db, token) {
 }
 const tellAll = async ({ env, s, origin }, ev, kind, extra, only = () => true) => { for (const g of ev.guests) if (g.email && only(g)) await queue(env, s, write(kind, ev, s, origin, g, extra)); };
 
+/* ---------- everything a guest has replied to ---------- */
+const PASS = 30 * 864e5;
+async function mine(c, path, method) {
+  const { req, env, s, origin } = c, db = env.DB;
+  if (path === '/mine') {
+    if (!mailOn(s)) return html(V.simple('One at a time', "This site doesn't send email, so it can't send you a link to all your invites. The private link from each reply still works."));
+    if (method === 'GET') return html(V.minePage({}));
+    const email = str((await req.formData()).get('email'), 200).toLowerCase();
+    if (!EMAIL.test(email)) return html(V.minePage({ email, error: "That email address doesn't look right." }), 400);
+    const now = Date.now(), known = await one(db, 'SELECT 1 x FROM guests WHERE email = ?1 UNION SELECT 1 FROM followers WHERE email = ?1', email);
+    const busy = await one(db, 'SELECT SUM(email = ?1) mine, COUNT(*) total FROM passes WHERE created > ?2', email, now - 6e5);
+    if (known && !busy.mine && busy.total < 60) { const t = rid(40); await run(db, 'INSERT INTO passes VALUES (?,?,?)', t, email, now); await queue(env, s, mineMail(s, origin, email, t)); }
+    // The same answer every time, so nobody can use this to find out who's been invited.
+    return html(V.minePage({ sent: true }));
+  }
+  const m = path.match(/^\/mine\/([a-z0-9]{40})(\/delete)?$/), pass = m && await one(db, 'SELECT * FROM passes WHERE token = ? AND created > ?', m[1], Date.now() - PASS);
+  if (!pass) return html(V.simple('That link has run out', 'They last 30 days.', false, { href: '/mine', text: 'Send me a new one' }), 404);
+  if (m[2]) {
+    if (method !== 'POST') return go(`/mine/${m[1]}`);
+    await db.batch(['guests', 'followers', 'outbox', 'passes'].map((t) => db.prepare(`DELETE FROM ${t} WHERE email = ?`).bind(pass.email)));
+    return html(V.simple('All gone', 'Every reply, and your email address with it.'));
+  }
+  const list = [];
+  for (const r of await all(db, 'SELECT id, event_id FROM guests WHERE email = ? LIMIT 100', pass.email)) { const ev = await load(db, 'id', r.event_id); list.push({ ev, g: ev.guests.find((x) => x.id === r.id) }); }
+  const follows = await all(db, 'SELECT f.token, (SELECT title FROM events WHERE COALESCE(series, slug) = f.series ORDER BY id DESC LIMIT 1) title FROM followers f WHERE f.email = ?', pass.email);
+  return html(V.mineList(list, follows.filter((f) => f.title), { token: m[1], host: s.host }));
+}
+
 /* ---------- guests ---------- */
 async function guest(c, path, method) {
+  if (path === '/mine' || path.startsWith('/mine/')) return mine(c, path, method);
   const { req, env, s, origin, url } = c;
   let m;
   if ((m = path.match(/^\/e\/([a-z0-9]{10})$/))) {
@@ -352,6 +381,7 @@ async function tick(env) {
     }
   }
   await run(db, 'DELETE FROM followers WHERE series NOT IN (SELECT COALESCE(series, slug) FROM events WHERE purged = 0)');
+  await run(db, 'DELETE FROM passes WHERE created < ? OR (email NOT IN (SELECT email FROM guests WHERE email IS NOT NULL) AND email NOT IN (SELECT email FROM followers))', now - PASS);
   await run(db, `DELETE FROM settings WHERE k LIKE 'link:%' AND CAST(v AS INTEGER) < ?`, now - 864e5);
   await run(db, 'DELETE FROM outbox WHERE event_id IS NULL AND created < ?', now - 7 * 864e5);
   for (const i of await all(db, 'SELECT * FROM invites WHERE gone = 0 AND checked < ? ORDER BY checked LIMIT 20', now - 55 * 6e4)) { const inv = invite(i); if (inv.data.repeat ? !inv.data.next : !inv.data.over && !inv.data.cancelled) await refresh(c, inv, true); }
@@ -380,7 +410,7 @@ export default {
       if (method !== 'GET') ctx.waitUntil(settings(env.DB).then((n) => flush(env, n)));
       return res || missing();
     } catch (e) {
-      console.error(path.replace(/\/r\/\w+/, '/r/…'), e.stack || e);
+      console.error(path.replace(/\/(r|mine|stop)\/\w+/, '/$1/…'), e.stack || e);
       return path.startsWith('/api/') ? json({ error: 'Something broke' }, 500) : html(V.simple('Something broke', 'That one is on us. Try again in a minute.'), 500);
     }
   },
