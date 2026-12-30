@@ -83,6 +83,17 @@ try {
   ok('guest deletes everything', (await A.req(jo + '/delete', {}, { jar: {} })).status === 200 && A.q("SELECT * FROM guests WHERE name = 'Jo'").length === 0);
   ok('details survive an edit', JSON.parse(A.q('SELECT details FROM events WHERE slug = ?', slug)[0].details).animals === 'Two cats');
   ok('past dates refused', (await A.req('/host/new', { title: 'Old', hours: '2', oid: '', date: day(-3), time: '' })).status === 400);
+  // templates and picks
+  const T = await import('../src/templates.js');
+  r = await A.req('/host/new'); ok('every template is offered', Object.values(T.TEMPLATES).every((x) => r.text.includes(x.line.replace(/'/g, '&#39;'))));
+  for (const [k, x] of Object.entries(T.TEMPLATES)) { r = await A.req('/host/new?t=' + k); assert.ok(r.status === 200 && r.text.includes(x.about.replace(/'/g, '&#39;')) && (r.text.match(/name="c_[a-z]+" value="[^"]*" checked/g) || []).length >= Object.values(x.d).flat().length, 'template ' + k); }
+  ok('templates open with their picks ticked', true);
+  ok('vibes survive a round trip', Object.values(T.TEMPLATES).every((x) => T.split(x.vibe, T.VIBES, ', ').rest === '') && T.join(['Competitive, kindly', 'Sweatpants'], 'no capes', ', ') === 'Competitive, kindly, sweatpants, no capes' && T.split('Competitive, kindly, sweatpants, no capes', T.VIBES, ', ').rest === 'no capes');
+  const pf = new URLSearchParams({ t: 'draw', title: 'Drawing', hours: '2', oid: '', date: day(7), time: '19:00', scene: 'easels', d_food: 'Cake', d_vibe: '' }); for (const x of ['Tea. So much tea.', 'Something vegan.']) pf.append('c_food', x); pf.append('c_vibe', 'Low-key'); pf.append('c_animals', 'A dog who needs a minute.');
+  r = await A.req('/host/new', pf); const s5 = r.to.match(/e\/(\w{10})/)[1]; r = await A.req(`/e/${s5}`, null, { jar: {} });
+  ok('picks and typing both show', r.text.includes('Something vegan.\nCake') && r.text.includes('a dog lying by the door') && !r.text.includes('asleep on the floor') && r.text.includes('easels'));
+  r = await A.req(`/host/e/${s5}/edit`); ok('editing brings the picks back', /value="Something vegan\." checked/.test(r.text) && />Cake<\/textarea>/.test(r.text));
+  const nf = new URLSearchParams({ name: 'Kit', email: 'kit@example.com', status: 'yes', d_note: 'See you' }); nf.append('c_note', 'I might be late.'); await A.req(`/e/${s5}`, nf, { jar: {} }); ok('guest note picks', A.q("SELECT note FROM guests WHERE name = 'Kit'")[0].note === 'I might be late.\nSee you');
   // repeating
   r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
   r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('No hard feelings'));

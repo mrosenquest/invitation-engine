@@ -1,5 +1,6 @@
 import { h, bits, clock, when, until, Raw, DETAILS, mapLinks, RULES, rulesOf, REPEATS, repeatText, endOf } from './util.js';
-import { plan, numbers, lamp } from './plan.js';
+import { plan, numbers, lamp, vignette } from './plan.js';
+import { PICKS, VIBES, NOTES, TEMPLATES, SCENES, split } from './templates.js';
 export const REPO = 'https://github.com/mrosenquest/invitation-engine';
 // Stored names stay as they were; these are the rooms people see.
 const ROOMS = { fern: 'Den', tomato: 'Library', marigold: 'Kitchen', lake: 'Porch', plum: 'Attic', ink: 'Basement' };
@@ -50,9 +51,17 @@ export function replyForm(p, { action, reply, values = {}, email = true, mail = 
   <p class="hint">${mail ? `For this event only: a confirmation, news from ${p.host}, and one reminder. Deleted ${keep} days after it's over.` : `Only ${p.host} sees it. Deleted ${keep} days after it's over.`}</p>`}
   ${email && mail && p.repeat && check('follow', r.follow, h`Email me about each new date too. ${'You can stop any time.'}`)}
   ${p.plusOnes && h`<label>Bringing anyone?<select name="plus">${[0, 1, 2, 3, 4, 5].map((i) => h`<option value="${i}"${(r.plusOnes || 0) === i && new Raw(' selected')}>${i ? `Plus ${i}` : 'Just me'}</option>`)}</select></label>`}
-  <label>Note to ${p.host} <small>optional</small><textarea name="note" maxlength="500" rows="2">${r.note}</textarea></label>
+  ${picks('note', `Anything ${p.host} should know?`, r.note, NOTES, { hint: 'Optional. Only the host sees it.', show: 4 })}
   <p class="trap" aria-hidden="true"><label>Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label></p>
   <button class="go">${button || (reply ? 'Save changes' : 'Send reply')}</button></form>`;
+}
+// Tap-to-pick answers, with a box for anything else. Works without scripts: they're just checkboxes.
+export function picks(name, label, text, options, { sep = '\n', hint, max = 500, eg, show = 6 } = {}) {
+  const { on, rest } = split(text, options, sep), box = sep === '\n' ? h`<textarea name="d_${name}" rows="2" maxlength="${max}" placeholder="${eg}" aria-label="${label}, in your own words">${rest}</textarea>` : h`<input name="d_${name}" maxlength="${max}" placeholder="${eg}" value="${rest}" aria-label="${label}, in your own words">`;
+  // What's ticked comes first, then enough others to get the idea.
+  const order = [...options.filter((o) => on.has(o)), ...options.filter((o) => !on.has(o))], cut = Math.max(on.size + 2, show), first = order.slice(0, cut), more = order.slice(cut);
+  const chip = (o) => h`<label><input type="checkbox" name="c_${name}" value="${o}"${on.has(o) && new Raw(' checked')}><span>${o.replace(/\.$/, '')}</span></label>`;
+  return h`<fieldset class="chips"><legend>${label}</legend>${hint && h`<p class="hint">${hint}</p>`}<div>${first.map(chip)}</div><details${rest && new Raw(' open')}><summary>${more.length ? `${more.length} more, or say it your way` : 'Say it your way'}</summary>${more.length > 0 && h`<div>${more.map(chip)}</div>`}${box}</details></fieldset>`;
 }
 export const banner = (t, bad) => t && h`<p class="banner${bad && ' bad'}" role="status">${t}</p>`;
 
@@ -85,29 +94,35 @@ export function dashboard(evs, invs, s, o) {
 }
 const HALVES = [...Array(48)].map((_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 const times = (v = '') => { const opt = (t) => h`<option value="${t}"${t === v && new Raw(' selected')}>${clock(t)}</option>`, group = (l, a, b) => h`<optgroup label="${l}">${HALVES.filter((t) => t >= a && t < b).map(opt)}</optgroup>`;
-  return h`<select name="time"><option value="">Not sure yet</option>${v && !HALVES.includes(v) && opt(v)}${group('Evening', '17:00', '24:00')}${group('Afternoon', '12:00', '17:00')}${group('Morning', '06:00', '12:00')}${group('Small hours', '00:00', '06:00')}</select>`; };
+  return h`<select name="time"><option value="">Not sure</option>${v && !HALVES.includes(v) && opt(v)}${group('Evening', '17:00', '24:00')}${group('Afternoon', '12:00', '17:00')}${group('Morning', '06:00', '12:00')}${group('Small hours', '00:00', '06:00')}</select>`; };
 const dateRow = (o = {}) => h`<li class="daterow"><input type="hidden" name="oid" value="${o.id}"><label>Date<input type="date" name="date" data-min required value="${o.date}"></label><label>Start${times(o.time)}</label><button type="button" class="x" data-remove aria-label="Remove this date">×</button></li>`;
 const check = (name, on, t) => h`<label class="check"><input type="checkbox" name="${name}" value="1"${on && new Raw(' checked')}><span>${t}</span></label>`;
-const boxes = (e, there) => DETAILS.filter((d) => !!d[3] === there).map(([k, l, eg]) => h`<label>${l}<textarea name="d_${k}" rows="2" maxlength="500" placeholder="${eg}">${e.details?.[k]}</textarea></label>`);
+const boxes = (e, there) => DETAILS.filter((d) => !!d[3] === there).map(([k, l, eg]) => PICKS[k] ? picks(k, l, e.details?.[k], [...new Set([...lined(e.more?.[k]), ...lined(TEMPLATES[e.t]?.d[k]), ...PICKS[k]])], { eg }) : h`<label>${l}<textarea name="d_${k}" rows="2" maxlength="500" placeholder="${eg}">${e.details?.[k]}</textarea></label>`);
+const lined = (x) => x || [];
+const num = (name, v, opts) => h`<select name="${name}">${!opts.some(([k]) => +k === +v) && h`<option value="${v}" selected>${v}</option>`}${opts.map(([k, t]) => h`<option value="${k}"${+k === +v && new Raw(' selected')}>${t}</option>`)}</select>`;
+const HOURS = [[1, 'An hour'], [1.5, 'An hour and a half'], [2, 'Two hours'], [2.5, 'Two and a half hours'], [3, 'Three hours'], [4, 'Four hours'], [5, 'Five hours'], [8, 'Most of a day']];
+const CROWD = [[0, "Doesn't matter"], ...[2, 3, 4, 5, 6, 8, 10, 12].map((i) => [i, `${i} people`])];
+export const chooser = (last) => page({ title: 'New invite', host: true, hero: h`<h1>What kind of night?</h1><p class="vibe">Pick one and most of it is written for you. Change anything.</p>`, body: h`<ul class="kinds">${Object.entries(TEMPLATES).map(([k, t]) => h`<li><a class="t-${t.theme}" href="/host/new?t=${k}">${vignette(t.scene, k)}<b>${t.name}</b><span>${t.line}</span></a></li>`)}</ul><p><a class="btn" href="/host/new?t=blank">Start from an empty room</a></p>` });
 export function editor(e, { action, error, editing, back, last }) {
   const fixed = editing && e.chosen;
-  return page({ title: editing ? `Edit ${e.title}` : 'New invite', host: true, theme: e.theme, hero: h`<h1>${editing ? 'Edit invite' : 'New invite'}</h1>`, body: h`${banner(error, true)}<form method="post" action="${action}">
+  return page({ title: editing ? `Edit ${e.title}` : 'New invite', host: true, theme: e.theme, art: plan({ details: e.details || {}, replies: 0 }, { on: true }), hero: h`<h1>${editing ? 'Edit invite' : e.t && TEMPLATES[e.t] ? TEMPLATES[e.t].name : 'New invite'}</h1>${!editing && h`<p class="where"><a href="/host/new">Pick a different kind of night</a></p>`}`, body: h`${banner(error, true)}
+  ${last && h`<p class="banner">Same place as ${last.title}? <a href="/host/new?t=${e.t || 'blank'}&place=${last.slug}">Fill in the address, directions, animals and stairs</a></p>`}<form method="post" action="${action}"><input type="hidden" name="t" value="${e.t}">
   <label>What is it?<input name="title" required maxlength="100" value="${e.title}" placeholder="Playtest night"></label>
-  <label>The vibe <small>optional, one line</small><input name="vibe" maxlength="120" value="${e.vibe}" placeholder="Low-key, loud laughing, home by 10"></label>
-  <label>Details <small>optional</small><textarea name="description" rows="4" maxlength="3000">${e.description}</textarea></label>
-  <h2>When</h2>${!fixed && h`<p class="hint">One date makes a regular invite. Add more and guests mark which ones work. Leave the start as "Not sure yet" if it's loose.</p>`}
+  ${picks('vibe', 'The vibe', e.vibe, VIBES, { sep: ', ', max: 120, hint: 'Two or three is plenty.', show: 12 })}
+  <label>What you'd tell a friend <small>optional</small><textarea name="description" rows="4" maxlength="3000">${e.description}</textarea></label>
+  <h2>When</h2>${!fixed && h`<p class="hint">One date makes a regular invite. Add more and guests mark which ones work. Leave the start as "Not sure" if it's loose.</p>`}
   <ul class="daterows" id="rows">${(e.options?.length ? e.options : [{}]).map(dateRow)}</ul><template id="row">${dateRow()}</template>
   ${!fixed && h`<div class="row left adds"><button type="button" data-add="1">Add next day</button><button type="button" data-add="7">Add next week</button></div>`}
-  <label>How long, in hours<input name="hours" type="number" min="0.5" max="72" step="0.5" required value="${e.hours ?? 3}"></label>
+  <label>How long${num('hours', e.hours ?? 3, HOURS)}</label>
   <label>Repeats<select name="repeat">${REPEATS.map(([k, t]) => h`<option value="${k}"${(e.repeat || '') === k && new Raw(' selected')}>${t}</option>`)}</select></label><p class="hint">When one ends, the next is made for you with the same details. The link you shared always opens the next one.</p>
-  <h2>Where</h2>${last && h`<p><a href="/host/new?place=${last.slug}">Start with the place and details from ${last.title}</a></p>`}<label>Place <small>optional</small><input name="location" maxlength="300" value="${e.location}"></label>${check('hide_location', e.hide_location, "Hide until they've replied")}
-  <h2>Good to know</h2><p class="hint">All optional. Blank ones don't show.</p>${boxes(e, false)}
+  <h2>Where</h2><label>Place <small>optional</small><input name="location" maxlength="300" value="${e.location}"></label>${check('hide_location', e.hide_location, "Hide until they've replied")}
+  <h2>Good to know</h2><p class="hint">Tap everything that's true. Whatever you skip won't show, and what you pick gets drawn on the floor plan.</p>${boxes(e, false)}
   <h2>House rules</h2><p class="hint">Permission slips. Tick the ones that are true.</p>${RULES.map(([k, t]) => check('rule_' + k, rulesOf(e.details).some((r) => r[0] === k), t))}
   <h2>Getting there</h2><p class="hint">All optional too. This section hides with the place if you ticked that box.</p>
   <label>Street address <small>makes one-tap transit directions</small><input name="d_map" maxlength="200" autocomplete="off" value="${e.details?.map}"></label>${boxes(e, true)}
-  <h2>Who</h2><label>Fewest people to make it worthwhile <small>optional</small><input name="min_people" type="number" min="0" max="500" value="${e.min_people || ''}"></label>
+  <h2>Who</h2><label>Fewest people to make it worthwhile${num('min_people', e.min_people || 0, CROWD)}</label>
   ${check('plus_ones', e.plus_ones, 'Guests can bring people')}${check('show_names', e.show_names, "Guests who've replied can see who else has")}
-  <h2>Which room?</h2><fieldset class="swatches"><legend class="sr">Room</legend>${THEMES.map((t) => h`<label><input type="radio" name="theme" value="${t}"${theme(e.theme) === t && new Raw(' checked')}><span class="t-${t}"></span><small>${ROOMS[t]}</small></label>`)}</fieldset>
+  <h2>Which room?</h2><label>In the middle of it<select name="scene">${SCENES.map(([k, t]) => h`<option value="${k}"${(e.details?.scene || 'cards') === k && new Raw(' selected')}>${t}</option>`)}</select></label><fieldset class="swatches"><legend class="sr">Room</legend>${THEMES.map((t) => h`<label><input type="radio" name="theme" value="${t}"${theme(e.theme) === t && new Raw(' checked')}><span class="t-${t}"></span><small>${ROOMS[t]}</small></label>`)}</fieldset>
   ${editing && check('notify', false, 'Email guests about this change')}
   <button class="go">${editing ? 'Save' : 'Create invite'}</button>${back && h`<p><a href="${back}">Back without saving</a></p>`}</form>` });
 }

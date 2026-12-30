@@ -2,6 +2,7 @@ import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, d
 import { ensure, settings, setting, load, publicView, replyView, all, one, run, makeNext, isRepeat } from './db.js';
 import { queue, flush, write, mailOn, deliver, nextUp } from './mail.js';
 import * as V from './views.js';
+import { fromTemplate, TEMPLATES, SCENES, join } from './templates.js';
 
 const HEADERS = {
   'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex',
@@ -28,7 +29,7 @@ function readReply(b, ev) {
   return r;
 }
 const gone = (o, ev) => endOf(o, ev.tz, ev.hours) < Date.now();
-const fromForm = (f) => ({ follow: !!f.get('follow'), name: f.get('name'), email: f.get('email'), note: f.get('note'), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
+const fromForm = (f) => ({ follow: !!f.get('follow'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
 const votes = (db, id, ev, r) => ev.final ? [] : ev.options.map((o) => db.prepare('INSERT INTO votes VALUES (?1,?2,?3) ON CONFLICT DO UPDATE SET answer = ?3').bind(id, o.id, r.votes[o.id]));
 const shut = (ev) => ev.cancelled ? 'This event was cancelled.' : ev.over ? 'This event is over.' : '';
 
@@ -157,7 +158,7 @@ function clean(p, url) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.options)) return null;
   const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
   if (!options.length) return null;
-  return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 120), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
+  return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
     plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
     names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
 }
@@ -225,7 +226,7 @@ async function signedIn(req, env, s) {
   return !!sig && +exp > Date.now() && same(sig, await sign(env, s, exp));
 }
 function readEvent(f) {
-  const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(f.get('vibe'), 120), details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules'].map((k) => [k, k === 'map' ? oneLine(f.get('d_map'), 200) : k === 'rules' ? RULES.filter(([r]) => f.get('rule_' + r)).map(([r]) => r).join(',') : str(f.get('d_' + k), 500)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'),
+  const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(join(f.getAll('c_vibe'), f.get('d_vibe') ?? f.get('vibe'), ', '), 160), t: TEMPLATES[f.get('t')] ? f.get('t') : '', details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, k === 'scene' ? (SCENES.some(([x]) => x === f.get('scene')) ? f.get('scene') : '') : k === 'map' ? oneLine(f.get('d_map'), 200) : k === 'rules' ? RULES.filter(([r]) => f.get('rule_' + r)).map(([r]) => r).join(',')   : str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'),
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   const ids = f.getAll('oid'), t = f.getAll('time'), seen = new Set();
   e.options = f.getAll('date').map((date, i) => ({ id: +ids[i] || null, date: String(date), time: TIME.test(t[i]) ? t[i] : '' }));
@@ -272,8 +273,13 @@ async function host(c, path, method) {
   if (path === '/host/new') {
     if (method === 'GET') { const from = url.searchParams.get('from') && await load(db, 'slug', url.searchParams.get('from')); const at = !from && url.searchParams.get('place') && await load(db, 'slug', url.searchParams.get('place'));
       const last = !from && !at && await one(db, "SELECT slug, title FROM events WHERE location <> '' OR details <> '{}' ORDER BY id DESC LIMIT 1");
-      return html(V.editor(from ? { ...from, options: [], chosen: null } : at ? { show_names: 1, location: at.location, hide_location: at.hide_location, details: at.details, theme: at.theme } : { show_names: 1 }, { action: '/host/new', back: '/host', last })); }
-    let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(V.editor(e, { action: '/host/new', error, back: '/host' }), 400);
+      const key = url.searchParams.get('t');
+      if (!from && !at && !key) return html(V.chooser());
+      const base = fromTemplate(key) || { show_names: 1, t: 'blank' };
+      // The house stays the same from one night to the next. The food and the plan don't.
+      if (at) { const { food, flow, bring, rules, scene, ...house } = at.details; base.details = { ...base.details, ...house }; base.location = at.location; base.hide_location = at.hide_location; }
+      return html(V.editor(from ? { ...from, options: [], chosen: null } : base, { action: '/host/new', back: '/host', last })); }
+    let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { action: '/host/new', error, back: '/host' }), 400);
     const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, ${COLS}) VALUES (?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), ...COLS.map((k) => col(e, k)));
     await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(row.id, o.date, o.time)));
     if (e.options.length === 1) await run(db, 'UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = ?1) WHERE id = ?1', row.id);

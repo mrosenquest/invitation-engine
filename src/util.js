@@ -37,7 +37,7 @@ export function nextDate(date, rep) {
   return d;
 }
 export const repeatText = (rep, date) => rep === 'week' ? 'Every week' : rep === 'two' ? 'Every other week' : rep === 'month' ? `${['First', 'Second', 'Third', 'Fourth', 'Last'][nth(date) - 1]} ${part(date, { weekday: 'long' })} of the month` : '';
-export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules'].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 500)]));
+export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 1200)]));
 
 // Opens the guest's own maps app with transit already picked. Nothing is sent anywhere until they tap it.
 export const mapLinks = (addr) => { const a = encodeURIComponent(addr); return [

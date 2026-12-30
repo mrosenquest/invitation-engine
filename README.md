@@ -6,6 +6,8 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 
 - **One date or several.** Give an invite one date and people reply. Give it a few and they mark which ones work, then you pick.
 - **Loose is fine.** Leave the time blank until you know it. Set the fewest people that make it worthwhile and see which dates clear the bar.
+- **Twelve kinds of night.** Playtests, couples games, Mario Kart, figure drawing, book club, language club, silent reading and more. Each comes mostly written, with its own floor plan.
+- **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
 - **Say what it's like.** Add a one-line vibe, plus the space, food and drink, animals, bathrooms and access, and what to bring. Leave any blank and it won't show.
 - **Transit first.** Spell out the train, the bus, the bike, the parking, the door and the way home. Add a street address and guests get one-tap transit directions. All of it can stay hidden until they reply.
 - **A floor plan of every party.** Drawn from what you fill in. Seats fill as people reply.

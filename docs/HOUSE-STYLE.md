@@ -18,6 +18,22 @@ The signature. Every invite draws the room from what the host filled in.
 - The lamp is dim until a guest replies, then it comes up. That's the one big animation. Don't add a second.
 - Thin even lines, seen from above, rounded corners. The cat is the only solid shape.
 
+## Kinds of night
+
+Each template changes what's in the middle of the room: a card table, easels in a ring, a screen with controllers. Eight seats in every one, arranged the way people would really sit.
+
+- The template does the writing. A host should be able to pick a date and stop.
+- Name the thing people are quietly worried about, then remove it. "Steering assist carries no shame."
+- New ones go in `src/templates.js`, and new furniture in `src/plan.js`.
+
+## Options
+
+Blank boxes make people freeze, so offer answers.
+
+- An option is a true, specific sentence that a host might say out loud. "Street parking is a sport."
+- Useful first, funny second. Stairs, allergies and nudity are always said plainly.
+- About six on show, the rest under "more", and always a box for your own words.
+
 ## Rooms
 
 A theme is a room: a wall, a color to write on it with, and a lamp.
