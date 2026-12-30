@@ -176,11 +176,18 @@ export const aboutPage = (origin) => page({ title: 'How Invitation Engine works'
   <p>Say you and a friend each run one. Paste your friend's invite link into yours and reply from there. The invite sits next to your own events, and you'll see if it lands on a day you already have plans.</p>
   <p>Your site then checks your friend's about once an hour, and emails you if the date, the place or the plan changes. Your friend sees your name, your answer and your note. They never get your email address.</p>
   <p>Sites only answer when asked. Nobody can push an invite at you, so there's nothing to spam.</p>
-  <h2 id="own">Get your own</h2><p>It takes a few minutes and no code. You'll need a free account at Cloudflare, which runs the site, and one at GitHub, which keeps your copy.</p>
+  <h2 id="own">Get your own. It's shockingly easy</h2><p class="lead">A few minutes, no code, and nothing to install. If you can order a pizza online, you have the skills.</p>
+  <dl class="cost"><div><dt>Your own site</dt><dd>Free</dd></div><div><dt>Add email and your own address</dt><dd>$5 a month, plus about $10 a year for a domain</dd></div></dl>
+  <h3>Let your AI walk you through it</h3><p>Paste this into Claude, ChatGPT or whichever one you talk to. It'll read our setup guide and take you through one step at a time.</p>
+  <p class="share" id="ask">Help me set up my own Invitation Engine. I'm not technical. First read the guide at ${origin}/setup.txt, then take me through it one step at a time, and wait for me to say each step worked before the next.</p>
+  <p class="row left"><button data-copy="#ask" class="solid">Copy this</button><a class="btn" href="/setup.txt">Read the guide</a></p>
+  <h3>Or do it yourself</h3><p>You'll need a free account at Cloudflare, which runs the site, and one at GitHub, which keeps your copy.</p>
   <ol class="steps"><li><b>Press the button.</b> Cloudflare copies the project and makes the database.<br><a class="btn solid" href="${DEPLOY}" rel="noreferrer">Deploy to Cloudflare</a></li>
   <li><b>Make up a host password.</b> It'll ask for <code>HOST_PASSWORD</code>. Use at least 10 characters. If it doesn't ask, open your new Worker, then Settings, and add it at the top under Variables and Secrets with the type set to Secret. There's a second box with the same name under Build. That's the wrong one.</li>
   <li><b>Sign in.</b> Open the address you're given with <code>/host</code> on the end. Add your name and time zone.</li>
   <li><b>Invite someone.</b> Share the link however you already talk to them.</li></ol>
-  <h2>Email is optional</h2><p>Without it, everything works except the emails: guests bookmark their link, and you tell people the date yourself. To turn it on you need a domain on Cloudflare and their paid Workers plan. Switch on Email Sending for the domain, then put an address on it under Settings.</p>
+  <h2>Want it to send email? Also easy</h2><p>For less than $6 a month all in, your site sends the confirmations, the "it's on" and the reminders for you, from an address of your own.</p>
+  <ol class="steps"><li><b>Get a domain.</b> As little as $10 a year, or use one you have.</li><li><b>Turn on Cloudflare's paid Workers plan.</b> $5 a month, with thousands of emails included. You'd have to be a very popular introvert to run out.</li><li><b>Switch on Email Sending</b> for your domain, and put the address in your site's Settings.</li><li><b>Press "Send me a test email".</b> When it lands, you're done.</li></ol>
+  <p>Not ready? Skip it. Everything else works without it: guests bookmark their link, and you tell people the date yourself.</p>
   <h2>What it keeps</h2><p>Names, answers and notes, in a database only the host can open. No tracking, no ads, no outside scripts. One cookie, so your own reply is there when you come back. Cloudflare runs the machines and carries the mail.</p>
   <p>The code is open and free to change. <a href="${REPO}" rel="noreferrer">Read it on GitHub</a></p>` });

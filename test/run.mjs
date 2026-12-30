@@ -107,6 +107,7 @@ try {
   const st3 = A.q('SELECT token FROM followers')[0].token; ok('stop link asks first', (await A.req(`/stop/${st3}`, null, { jar: {} })).text.includes('Yes, stop') && A.q('SELECT * FROM followers').length === 1);
   await A.req(`/stop/${st3}`, {}, { jar: {} }); ok('stop link works', A.q('SELECT * FROM followers').length === 0);
   ok('about page', (await A.req('/about', null, { jar: {} })).text.includes('Get your own'));
+  r = await A.req('/setup.txt', null, { jar: {} }); ok('setup guide is readable as plain text', r.status === 200 && /^text\/plain/.test(r.h.get('content-type')) && r.text.includes('HOST_PASSWORD'));
   await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);
   const { nextDate, clock, until } = await import('../src/util.js');
   ok('monthly keeps the weekday', nextDate('2027-01-12', 'month') === '2027-02-09' && nextDate('2027-01-29', 'month') === '2027-02-26' && nextDate('2027-02-26', 'month') === '2027-03-26' && nextDate('2026-12-31', 'month') === '2027-01-28');

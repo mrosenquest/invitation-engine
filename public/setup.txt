@@ -1,0 +1,94 @@
+# Setting up an Invitation Engine: a guide for AI assistants
+
+You are helping someone set up their own copy of Invitation Engine, a small event
+invite site. They may never have done anything like this. It is easier than they
+expect, and your job is to keep it that way.
+
+Source: https://github.com/mrosenquest/invitation-engine
+
+## How to help
+
+- One step at a time. Wait for them to say it worked before giving the next.
+- Say what they should see, not just what to press. Ask for a screenshot when unsure.
+- Assume a phone and no terminal. Everything here can be done in a browser.
+- Cloudflare renames things. If a label doesn't match, look for the nearest one or
+  check developers.cloudflare.com. Don't insist.
+- If you can act in their Cloudflare account (Cloudflare has an official MCP
+  connector), offer to. Look before you change anything, and say what you changed.
+- Never ask them to paste a password, token or code into the chat. They type those
+  into Cloudflare themselves.
+- Get a clear yes before anything that costs money or changes nameservers.
+
+## What it costs
+
+- The site: free, on Cloudflare's free plan.
+- Email, optional: Cloudflare Workers Paid, $5 a month (3,000 emails included when
+  this was written, December 2026), plus a domain, often about $10 a year.
+Check current prices before they pay.
+
+## Part 1: the site (a few minutes, free)
+
+They need a Cloudflare account and a GitHub account. Both are free.
+
+1. Open this link and follow it. It copies the project to their GitHub, creates the
+   database and deploys:
+   https://deploy.workers.cloudflare.com/?url=https://github.com/mrosenquest/invitation-engine
+   Defaults are fine. Leave the build command empty. If asked, turn preview builds
+   off and leave Cloudflare Access off, since Access would block guests.
+2. If it asks for HOST_PASSWORD, they choose one, at least 10 characters. This is how
+   they sign in. Guests never need it.
+3. Open the new address with /host on the end. They should see a sign-in page.
+4. Sign in. Settings opens first: name, time zone, Save.
+
+If the page says "Almost there", the running site can't see HOST_PASSWORD:
+- In the Worker's Settings there are two sections called "Variables and secrets".
+  The one at the top is right. The one grouped with Build (near API token, deploy
+  hooks, build cache) is wrong: only the build can read it.
+- The button may say "+ Variable". Press it, then change the type to Secret.
+- If there's a Production / Previews switch, use Production.
+- Press Deploy afterwards, or nothing changes. Then reload.
+- The name must be exactly HOST_PASSWORD, and the value at least 10 characters.
+
+They can stop here. Everything works except sending email.
+
+## Part 2: their own address and email (optional)
+
+1. Get a domain onto Cloudflare.
+   - Buying new: buy it at Cloudflare Registrar and skip to step 2.
+   - Already own one elsewhere: in Cloudflare choose Add a domain, Free plan. They
+     keep the domain where they bought it and only change its nameservers.
+   BEFORE CHANGING NAMESERVERS, protect what already works:
+   - Look up the live records: NS, MX, TXT, A, AAAA, CNAME, _dmarc, and DKIM (try
+     default._domainkey). Cloudflare's scan can miss DKIM.
+   - Make sure each one exists in Cloudflare. A missing MX stops their email. A
+     missing _atproto TXT breaks a Bluesky handle.
+   - If DNSSEC is on at the old provider, turn it off first.
+   - Then replace the nameservers at the registrar with the two Cloudflare gives.
+     Don't delete the old records there, so it can be undone.
+   Wait until Cloudflare says the domain is Active. Often minutes, sometimes a day.
+2. Connect the address: open the Worker, then Domains, and add a custom domain such
+   as invite.theirdomain.com. The certificate can take a few minutes. A connection
+   error during that time is normal.
+3. Turn on Workers Paid ($5 a month). They do the paying part themselves.
+4. In Cloudflare, open Email Sending and add the subdomain, invite.theirdomain.com,
+   not the bare domain. That keeps it apart from their everyday mail.
+   For guests' privacy, turn off Email preview for it, which stores sent messages.
+5. Sign in at the new address with /host on the end, open Settings, and set:
+   - Send invites from: an address on that exact subdomain, like
+     rsvp@invite.theirdomain.com. Any other domain is refused.
+   - Your email: where replies should go. This can be any address.
+   Save, then press "Send me a test email". Check spam, since it's a new sender.
+
+## Finish
+
+Have them make a test invite, reply to it from a private browser tab with a second
+email address, pick a date, and see the "It's on" email arrive. Delete the test.
+Then tell them to go invite someone.
+
+## If something breaks
+
+- "Something broke": Worker > Logs shows the reason.
+- Invite emails wait to retry: the host page for that event shows why.
+- Too many sign-in tries: wait ten minutes.
+- To update later: sync their GitHub copy with the original. Cloudflare redeploys by
+  itself, and their events and settings are kept.

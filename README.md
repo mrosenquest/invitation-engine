@@ -18,6 +18,14 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 
 ## Get your own
 
+It's shockingly easy. The site is free. Add email and your own address for $5 a month plus about $10 a year for a domain.
+
+**Let your AI do the explaining.** Paste this into Claude, ChatGPT or whichever one you use:
+
+> Help me set up my own Invitation Engine. I'm not technical. First read https://raw.githubusercontent.com/mrosenquest/invitation-engine/main/public/setup.txt, then take me through it one step at a time, and wait for me to say each step worked before the next.
+
+Or do it yourself:
+
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mrosenquest/invitation-engine)
 
 1. Press the button and sign in to Cloudflare and GitHub. It copies this project to your GitHub and creates the database.

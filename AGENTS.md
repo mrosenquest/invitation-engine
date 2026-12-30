@@ -1,0 +1,12 @@
+# For AI agents
+
+Helping someone deploy their own copy? Follow `public/setup.txt`.
+
+Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime dependencies.
+
+- `src/index.js` routes, `src/views.js` pages, `src/plan.js` floor plans, `src/templates.js` kinds of night and tap-to-pick options, `src/mail.js` email, `src/db.js` database.
+- Read `docs/HOUSE-STYLE.md` before touching anything a guest sees.
+- The database upgrades itself. Add new columns to `ADDED` in `src/db.js`, never by editing an existing column.
+- Other people's engines read the JSON in `/api`. Add fields, don't rename or remove them, and treat everything they send as untrusted.
+- Guest emails and notes must never appear in `/api` or on a guest page.
+- Run `npm test` before you finish. It runs two engines side by side.

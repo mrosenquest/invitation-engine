@@ -104,3 +104,5 @@ code{font:.9em ui-monospace,Menlo,monospace;background:var(--line);padding:.1em 
 .kinds .plan{overflow:hidden;margin:-.6rem -.95rem 0;width:calc(100% + 1.9rem)}
 @media(prefers-reduced-motion:no-preference){.kinds .glow,.kinds .taken{animation:none}}
 .where a{display:inline-block;margin-top:.5rem}
+h3{font-size:1.125rem;font-weight:700;line-height:1.35;margin:2rem 0 .4rem}
+.cost{margin:0 0 1.5rem}.cost div{display:flex;justify-content:space-between;gap:1.5rem;padding:.85rem 0;border-top:1px solid var(--line)}.cost div:last-child{border-bottom:1px solid var(--line)}.cost dt{flex:1}.cost dd{margin:0;font-weight:700;text-align:right;flex:1}
