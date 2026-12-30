@@ -98,6 +98,7 @@ try {
   ok('sober and THC options are both up front', ['Good drinks without booze', 'Sober night. No alcohol, no THC', 'THC drinks, clearly labeled', 'Edibles, labeled'].every((x) => top.includes(x)));
   const { cautions } = await import('../src/util.js');
   ok('safety lines follow the right answers', cautions({ drinks: "Poppers. Oh, so it's that kind of party." }).length === 1 && cautions({ drinks: 'Edibles, labeled' })[0].includes('two hours') && !cautions({ drinks: 'Beer and wine.', food: 'Jalapeño poppers.' }).length && !cautions({ drinks: 'Jalapeño poppers' }).length);
+  ok('poppers are not offered', !/poppers/i.test(JSON.stringify([T.PICKS, T.TEMPLATES, T.NOTES])));
   // repeating
   r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
   r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('No hard feelings'));

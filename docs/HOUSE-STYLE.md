@@ -33,7 +33,7 @@ Blank boxes make people freeze, so offer answers.
 - An option is a true, specific sentence that a host might say out loud. "Street parking is a sport."
 - Useful first, funny second. Stairs, allergies, alcohol, THC and nudity are always said plainly.
 - Sober options come first in their list and never sound like the lesser choice.
-- Some answers carry a safety line guests see underneath, like poppers and edibles. Those live in `cautions` in `src/util.js` and are never funny.
+- Some answers carry a safety line guests see underneath, like edibles. Those live in `cautions` in `src/util.js` and are never funny.
 - About six on show, the rest under "more", and always a box for your own words.
 
 ## Rooms
