@@ -1,0 +1,81 @@
+// The optional "good to know" details on an invite: key, label, example, and whether it hides along with the address.
+export const DETAILS = [
+  ['space', 'The space', 'Backyard with a fire going, some chairs, some standing. Dress warm.'],
+  ['food', 'Food and drink', "Chili and beer. Something without meat, something without booze."],
+  ['animals', 'Animals', 'A dog who will want to meet you, and two cats who won\'t.'],
+  ['access', 'Bathrooms and access', 'One bathroom on the main floor. Four steps up from the street, no elevator.'],
+  ['bring', 'What to bring', 'Just yourself, or a game you want tested.'],
+  // Everything from here down is "Getting there", and hides along with the address.
+  ['train', 'By train', 'Line, stop and which exit. Then the walk: which way to turn, how long it takes.', true],
+  ['bus', 'By bus', 'Routes and the stop to get off at, one per line.', true],
+  ['bike', 'By bike', 'Where to lock up, and the nearest bike share dock.', true],
+  ['car', 'By car', 'Where parking is easy, and where it is not.', true],
+  ['door', 'Finding the door', 'Side gate on the right, then follow the noise.', true],
+  ['home', 'Getting home', 'What still runs late, and roughly how often.', true],
+];
+export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map'].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 500)]));
+
+// Opens the guest's own maps app with transit already picked. Nothing is sent anywhere until they tap it.
+export const mapLinks = (addr) => { const a = encodeURIComponent(addr); return [
+  ['Google Maps', `https://www.google.com/maps/dir/?api=1&destination=${a}&travelmode=transit`], ['Apple Maps', `https://maps.apple.com/?daddr=${a}&dirflg=r`]]; };
+
+// Escaping templates, time zones, calendar files, small crypto helpers.
+export class Raw { constructor(s) { this.s = s; } toString() { return this.s; } }
+export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const put = (v) => v instanceof Raw ? v.s : Array.isArray(v) ? v.map(put).join('') : v === false || v == null ? '' : esc(v);
+export const h = (s, ...v) => new Raw(s.reduce((a, x, i) => a + x + (i < v.length ? put(v[i]) : ''), ''));
+
+const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const rid = (n) => {
+  let out = '';
+  while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n))) if (b < 248 && out.length < n) out += ABC[b % 31];
+  return out;
+};
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+export async function hmac(key, msg) {
+  const e = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', e.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, e.encode(msg)));
+}
+export const same = (a, b) => {
+  if (a.length !== b.length) return false;
+  let d = 0;
+  for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return d === 0;
+};
+
+export const validTz = (tz) => { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch { return false; } };
+function offset(ms, tz) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(ms)) p[x.type] = +x.value;
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+}
+export function toUtc(date, time, tz) {
+  const [y, m, d] = date.split('-').map(Number), [H, M] = (time || '00:00').split(':').map(Number);
+  const wall = Date.UTC(y, m - 1, d, H, M);
+  const guess = wall - offset(wall, tz);
+  return wall - offset(guess, tz);
+}
+export const DATE = /^\d{4}-\d\d-\d\d$/, TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const validDate = (d) => { if (!DATE.test(d)) return false; const x = new Date(d + 'T00:00:00Z'); return !isNaN(x) && x.toISOString().slice(0, 10) === d; };
+const part = (date, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(date + 'T00:00:00Z'));
+export const bits = (date) => ({ dow: part(date, { weekday: 'short' }), day: part(date, { day: 'numeric' }), mon: part(date, { month: 'short' }) });
+export const clock = (t) => { if (!t) return ''; const [H, M] = t.split(':').map(Number); return `${H % 12 || 12}${M ? ':' + String(M).padStart(2, '0') : ''} ${H < 12 ? 'am' : 'pm'}`; };
+export const when = (o) => `${part(o.date, { weekday: 'long', month: 'long', day: 'numeric' })}${o.time ? ', ' + clock(o.time) : ''}`;
+export const startOf = (o, tz) => toUtc(o.date, o.time, tz);
+export const endOf = (o, tz, hrs) => o.time ? startOf(o, tz) + hrs * 36e5 : toUtc(o.date, '23:59', tz);
+
+export function ics(ev, opt, origin, { cancelled = false, location } = {}) {
+  const t = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n').replace(/\r/g, '');
+  const z = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
+  const day = (d, add = 0) => new Date(Date.parse(d + 'T00:00:00Z') + add * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
+  const s = startOf(opt, ev.tz);
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Invitation Engine//EN', `METHOD:${cancelled ? 'CANCEL' : 'PUBLISH'}`, 'BEGIN:VEVENT',
+    `UID:${ev.slug}@${new URL(origin).hostname}`, `SEQUENCE:${ev.seq}`, `DTSTAMP:${z(Date.now())}`,
+    ...(opt.time ? [`DTSTART:${z(s)}`, `DTEND:${z(s + ev.hours * 36e5)}`] : [`DTSTART;VALUE=DATE:${day(opt.date)}`, `DTEND;VALUE=DATE:${day(opt.date, 1)}`]),
+    `SUMMARY:${t(ev.title)}`, `DESCRIPTION:${t(ev.description)}`, ...(location ? [`LOCATION:${t(location)}`] : []), `URL:${origin}/e/${ev.slug}`,
+    `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT', 'END:VCALENDAR'];
+  const enc = new TextEncoder();
+  const fold = (l) => { let out = '', n = 0; for (const c of l) { const b = enc.encode(c).length; if (n + b > 73) { out += '\r\n '; n = 1; } out += c; n += b; } return out; };
+  return lines.map(fold).join('\r\n') + '\r\n';
+}

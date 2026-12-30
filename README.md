@@ -1,2 +1,66 @@
-# invitation-engine
-Open source no-drama event invites.
+# Invitation Engine
+
+**Open source no-drama event invites.**
+
+An event invite site you run yourself. Guests need nothing but an email address: no app, no account, no phone number, no ads.
+
+- **One date or several.** Give an invite one date and people reply. Give it a few and they mark which ones work, then you pick.
+- **Loose is fine.** Leave the time blank until you know it. Set the fewest people that make it worthwhile and see which dates clear the bar.
+- **Say what it's like.** Add a one-line vibe, plus the space, food and drink, animals, bathrooms and access, and what to bring. Leave any blank and it won't show.
+- **Transit first.** Spell out the train, the bus, the bike, the parking, the door and the way home. Add a street address and guests get one-tap transit directions. All of it can stay hidden until they reply.
+- **Guests stay in control.** Everyone gets a private link to change their answer or delete it.
+- **Engines talk to each other.** If a friend runs one too, reply to their invites from yours.
+
+## Get your own
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/mrosenquest/invitation-engine)
+
+1. Press the button and sign in to Cloudflare and GitHub. It copies this project to your GitHub and creates the database.
+2. When it asks for `HOST_PASSWORD`, make one up (at least 10 characters). That's how you sign in.
+3. Open the address it gives you, add `/host` to the end, and sign in. Settings opens first: add your name and time zone.
+
+That's a working site. Without email, guests keep their private link by bookmarking it, and you share dates yourself.
+
+### Turn on email
+
+This needs a domain on Cloudflare and the Workers Paid plan, which is what lets Cloudflare send to any address.
+
+1. In the Cloudflare dashboard, open **Email Sending** and add your domain. Wait for it to show as ready.
+2. In your engine's Settings, fill in **Send invites from** (say `invites@yourdomain.com`) and your own email.
+3. Press **Send me a test email**.
+
+### Use your own address
+
+In Cloudflare, open the Worker, then **Settings > Domains & Routes > Add > Custom domain**, and enter something like `invite.yourdomain.com`. Sign in at the new address and save Settings once, so links in emails use it.
+
+**Moving a domain to Cloudflare?** If it already receives email, check that its MX and TXT records came across before you switch nameservers, or that mail will stop.
+
+## What it does with people's information
+
+- Emails go out for a confirmation, changes, one reminder the day before, and messages you write about that event.
+- Guest emails and notes are deleted 30 days after the event. You can change the number.
+- No analytics, tracking pixels or third-party scripts. One cookie remembers a guest's own reply.
+- Other guests can see names if you allow it, never emails.
+- Cloudflare hosts the site and sends the mail, so it handles that data on your behalf.
+- Anyone with a guest's private link can change that guest's reply.
+
+## How engines talk
+
+You paste a friend's invite link into your own engine (or type your engine's address on their invite page) and reply from there. Your engine then checks theirs every hour and emails you if the date, place or status changes. Your friend sees your name, answer and note, but no email address.
+
+Nothing is ever pushed. An engine can only answer when asked, so knowing your address doesn't let anyone put invites in front of you.
+
+| Request | What it does |
+| --- | --- |
+| `GET /.well-known/invitation-engine` | Says this is an engine, and which protocol version |
+| `GET /api/e/{event}` | The public invite |
+| `POST /api/e/{event}` | Reply. Returns a private `token` |
+| `GET`, `PUT`, `DELETE /api/r/{token}` | Read, change or withdraw that reply |
+
+A reply is JSON: `{"name", "note", "plusOnes", "status", "votes"}`. Use `status` (`yes`, `maybe`, `no`) once a date is set, and `votes` (`{"optionId": "yes"}`) while there are several.
+
+## Working on it
+
+`npm install`, copy `.dev.vars.example` to `.dev.vars` and set a password, then `npm run dev`. `npm test` runs two engines side by side and checks every flow, including replies between them (Node 22.13 or later). There are no runtime dependencies.
+
+MIT licensed. The typeface is Bricolage Grotesque, under the SIL Open Font License.

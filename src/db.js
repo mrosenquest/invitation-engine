@@ -1,0 +1,75 @@
+// Schema creates itself on first use, so a fresh clone needs no setup commands.
+import { rid, validTz, endOf, details, DETAILS } from './util.js';
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
+  `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, location TEXT NOT NULL,
+    hide_location INTEGER NOT NULL, show_names INTEGER NOT NULL, plus_ones INTEGER NOT NULL, min_people INTEGER NOT NULL, hours REAL NOT NULL, tz TEXT NOT NULL, theme TEXT NOT NULL, vibe TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '{}',
+    chosen INTEGER, cancelled INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, purged INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS options (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, date TEXT NOT NULL, time TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS guests (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, token TEXT UNIQUE NOT NULL, name TEXT NOT NULL, email TEXT,
+    engine INTEGER NOT NULL DEFAULT 0, status TEXT, plus_ones INTEGER NOT NULL, note TEXT NOT NULL, reminded INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL, UNIQUE(event_id, email))`,
+  `CREATE TABLE IF NOT EXISTS votes (guest_id INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE, option_id INTEGER NOT NULL REFERENCES options(id) ON DELETE CASCADE, answer TEXT NOT NULL, PRIMARY KEY (guest_id, option_id))`,
+  `CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, event_id INTEGER REFERENCES events(id) ON DELETE CASCADE, guest_id INTEGER REFERENCES guests(id) ON DELETE CASCADE, email TEXT NOT NULL, subject TEXT NOT NULL,
+    body TEXT NOT NULL, ics TEXT, tries INTEGER NOT NULL DEFAULT 0, next INTEGER NOT NULL, error TEXT, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, reply TEXT NOT NULL, checked INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)`,
+];
+const PRIVATE = new Set(['map', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
+let ready;
+// Columns added after 1.0, so an engine that's already running picks them up on its next visit.
+const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"]];
+async function build(db) {
+  await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  for (const [t, col, type] of ADDED) {
+    const has = (await db.prepare(`PRAGMA table_info(${t})`).all()).results.some((x) => x.name === col);
+    if (!has) await db.prepare(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`).run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
+  }
+}
+export const ensure = (db) => ready ??= build(db).catch((e) => { ready = null; throw e; });
+export const all = async (db, q, ...a) => (await db.prepare(q).bind(...a).all()).results;
+export const one = (db, q, ...a) => db.prepare(q).bind(...a).first();
+export const run = (db, q, ...a) => db.prepare(q).bind(...a).run();
+
+export async function settings(db, cf) {
+  const s = Object.fromEntries((await all(db, 'SELECT k, v FROM settings')).map((r) => [r.k, r.v]));
+  if (!s.secret) {
+    await run(db, `INSERT OR IGNORE INTO settings VALUES ('secret', ?)`, rid(48));
+    s.secret = (await one(db, `SELECT v FROM settings WHERE k = 'secret'`)).v;
+  }
+  s.host ||= 'Your host'; s.keep_days ||= '30';
+  if (!validTz(s.tz)) s.tz = validTz(cf?.timezone) ? cf.timezone : 'America/Chicago';
+  return s;
+}
+export const setting = (db, k, v) => run(db, 'INSERT INTO settings VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2', k, v);
+
+export async function load(db, where, val) {
+  const ev = await one(db, `SELECT * FROM events WHERE ${where === 'id' ? 'id' : 'slug'} = ?`, val);
+  if (!ev) return null;
+  const [o, g, v] = await db.batch([
+    db.prepare('SELECT * FROM options WHERE event_id = ? ORDER BY date, time').bind(ev.id),
+    db.prepare('SELECT * FROM guests WHERE event_id = ? ORDER BY created').bind(ev.id),
+    db.prepare('SELECT v.* FROM votes v JOIN guests g ON g.id = v.guest_id WHERE g.event_id = ?').bind(ev.id)]);
+  try { ev.details = details(JSON.parse(ev.details)); } catch { ev.details = {}; }
+  ev.options = o.results; ev.guests = g.results;
+  for (const x of ev.guests) x.votes = {};
+  const by = Object.fromEntries(ev.guests.map((x) => [x.id, x]));
+  for (const x of v.results) by[x.guest_id].votes[x.option_id] = x.answer;
+  ev.final = ev.options.find((x) => x.id === ev.chosen) || null;
+  const heads = (f) => ev.guests.filter(f).reduce((n, x) => n + 1 + x.plus_ones, 0);
+  for (const x of ev.options) { x.yes = heads((y) => y.votes[x.id] === 'yes'); x.maybe = heads((y) => y.votes[x.id] === 'maybe'); }
+  ev.going = heads((x) => x.status === 'yes'); ev.maybes = heads((x) => x.status === 'maybe');
+  ev.last = ev.final ? endOf(ev.final, ev.tz, ev.hours) : Math.max(...ev.options.map((x) => endOf(x, ev.tz, ev.hours)));
+  ev.over = Date.now() > ev.last;
+  return ev;
+}
+// What a guest (or a guest's own engine) is allowed to see. Emails and notes never appear here.
+export function publicView(ev, s, origin, replied) {
+  return {
+    protocol: 1, url: `${origin}/e/${ev.slug}`, title: ev.title, description: ev.description, vibe: ev.vibe, host: s.host, theme: ev.theme, tz: ev.tz, hours: ev.hours,
+    details: Object.fromEntries(Object.entries(ev.details).filter(([k]) => replied || !ev.hide_location || !PRIVATE.has(k))),
+    location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
+    plusOnes: !!ev.plus_ones, minPeople: ev.min_people, cancelled: !!ev.cancelled, over: ev.over,
+    options: ev.options.map(({ id, date, time, yes, maybe }) => ({ id, date, time, yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
+    names: replied && ev.show_names ? ev.guests.filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
+  };
+}
+export const replyView = (g) => ({ name: g.name, status: g.status, plusOnes: g.plus_ones, note: g.note, votes: g.votes });

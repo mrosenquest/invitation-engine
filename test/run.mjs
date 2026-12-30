@@ -1,0 +1,88 @@
+// Runs two engines side by side and exercises every flow over HTTP. No browser needed.
+import { spawn } from 'node:child_process';
+import { rmSync, readdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import assert from 'node:assert/strict';
+rmSync('.test-state', { recursive: true, force: true });
+const PW = 'correct horse battery', procs = [];
+const kill = () => procs.forEach((p) => { try { process.kill(-p.pid); } catch {} }); process.on('exit', kill);
+async function engine(port, pw = PW) {
+  const p = spawn('npx', ['wrangler', 'dev', '--port', port, '--inspector-port', port + 1000, '--persist-to', `.test-state/${port}`, '--test-scheduled', '--var', 'DEV:1', '--var', `HOST_PASSWORD:${pw}`], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+  procs.push(p); const e = { port, base: `http://localhost:${port}`, log: '', jar: {} };
+  p.stdout.on('data', (d) => { e.log += d; }); p.stderr.on('data', (d) => { e.log += d; });
+  for (let i = 0; i < 90; i++) { try { if ((await fetch(e.base + '/')).status < 600) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
+  e.req = async (path, form, { jar = e.jar, headers = {} } = {}) => {
+    const h = { cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '), ...headers }; let body;
+    if (form) { body = new URLSearchParams(form); h.origin ??= e.base; }
+    const r = await fetch(e.base + path, { method: form ? 'POST' : 'GET', body, headers: h, redirect: 'manual' });
+    for (const c of r.headers.getSetCookie()) { const [k, ...v] = c.split(';')[0].split('='); jar[k] = v.join('='); }
+    return { status: r.status, to: r.headers.get('location'), text: await r.text(), h: r.headers };
+  };
+  e.db = () => { const d = `.test-state/${port}/v3/d1/miniflare-D1DatabaseObject`; return new DatabaseSync(`${d}/${readdirSync(d).find((f) => f.endsWith('.sqlite') && !f.startsWith('metadata'))}`); };
+  e.q = (s, ...a) => { const d = e.db(); try { return d.prepare(s).all(...a); } finally { d.close(); } };
+  e.cron = () => fetch(e.base + '/__scheduled?cron=*'); return e;
+}
+let count = 0; const ok = (name, v) => { assert.ok(v, name); count++; console.log('  ok', name); };
+const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+const wait = (ms = 700) => new Promise((r) => setTimeout(r, ms));
+const A = await engine(8801), B = await engine(8802);
+try {
+  let r = await A.req('/host'); ok('host pages need a password', r.status === 303 && r.to === '/host/login');
+  r = await A.req('/host/login', { password: 'nope' }); ok('wrong password refused', r.status === 401);
+  for (const [e, host] of [[A, 'Michael'], [B, 'Adam']]) {
+    r = await e.req('/host/login', { password: PW }); ok(`${host} signs in`, r.to === '/host/settings');
+    r = await e.req('/host/settings', { host, tz: 'America/Chicago', email: `${host.toLowerCase()}@example.com`, from: 'invites@example.com', keep_days: '30', alerts: '1' }); ok('settings save', r.status === 303);
+  }
+  ok('posts from other sites refused', (await A.req('/host/new', { title: 'x' }, { headers: { origin: 'https://evil.example' } })).status === 403);
+  const form = new URLSearchParams({ title: 'Playtest <b>night</b>', description: 'Two new games', location: '123 Secret St', hide_location: '1', show_names: '1', plus_ones: '1', min_people: '3', vibe: 'Low-key <i>and</i> loud', d_animals: 'Two cats', d_door: 'Side gate code 4417', d_train: 'Red Line then walk', d_map: '1 Main St & Co', hours: '3', theme: 'lake' });
+  for (const [d, t] of [[5, '19:00'], [6, ''], [12, '19:00']]) { form.append('oid', ''); form.append('date', day(d)); form.append('time', t); }
+  r = await A.req('/host/new', form); const slug = r.to.match(/e\/(\w{10})/)[1]; ok('poll created', !!slug);
+  const opts = A.q('SELECT id FROM options ORDER BY date').map((x) => x.id), anon = {};
+  r = await A.req(`/e/${slug}`, null, { jar: anon }); ok('html is escaped', !r.text.includes('<b>night') && r.text.includes('Playtest'));
+  ok('address hidden before replying', !r.text.includes('123 Secret') && !r.text.includes('Side gate'));
+  ok('vibe and details show, blanks do not', r.text.includes('Low-key &#60;i&#62;') && r.text.includes('Two cats') && !r.text.includes('Food and drink'));
+  r = await A.req(`/e/${slug}`, { name: 'Sam', email: 'Sam@Example.com', [`v_${opts[0]}`]: 'yes', [`v_${opts[2]}`]: 'maybe', plus: '1' }, { jar: anon }); ok('guest votes', /^\/r\/\w{28}/.test(r.to));
+  const link = r.to.split('?')[0]; r = await A.req(link, null, { jar: anon }); ok('no directions leak before replying', !/Red Line|1 Main St/.test(await (await fetch(`${A.base}/api/e/${slug}`)).text()));
+  ok('transit link is built right', r.text.includes('destination=1%20Main%20St%20%26%20Co') && r.text.includes('travelmode=transit'));
+  ok('address and directions shown after replying', r.text.includes('123 Secret') && r.text.includes('Side gate'));
+  ok('returning guest lands on own reply', (await A.req(`/e/${slug}`, null, { jar: anon })).to === link);
+  r = await A.req(`/e/${slug}`, { name: 'Imposter', email: 'sam@example.com' }, { jar: {} }); ok('same email cannot overwrite', r.status === 400 && A.q('SELECT name FROM guests')[0].name === 'Sam');
+  ok('no private link leaked to them', !r.text.includes(link));
+  ok('bad email refused', (await A.req(`/e/${slug}`, { name: 'X', email: 'x@y' }, { jar: {} })).status === 400);
+  await wait(); ok('confirmation went out and left no copy', A.q('SELECT * FROM outbox').length === 0);
+
+  const inviteUrl = `${A.base}/e/${slug}`, add = `/host/invites/add?url=${encodeURIComponent(inviteUrl)}`;
+  r = await B.req(add); ok("Adam's engine shows Michael's invite", r.text.includes('Michael is inviting you') && r.text.includes('Two cats') && !r.text.includes('Side gate'));
+  r = await B.req(add, { name: 'Adam', [`v_${opts[0]}`]: 'yes', [`v_${opts[1]}`]: 'yes' }); ok("Adam replies from his engine", /invites\/1/.test(r.to));
+  const g = A.q("SELECT * FROM guests WHERE name = 'Adam'")[0]; ok('no email address was shared', g.engine === 1 && g.email === null);
+  ok('private fields stay out of the api', !/sam@example|"note":"[^"]/.test(await (await fetch(`${A.base}/api/r/${g.token}`)).text()));
+  r = await B.req('/host/invites/1', { name: 'Adam', [`v_${opts[0]}`]: 'yes', [`v_${opts[1]}`]: 'no', note: 'Bringing snacks' }); ok('Adam changes his answer remotely', A.q("SELECT note FROM guests WHERE name = 'Adam'")[0].note === 'Bringing snacks');
+  ok('junk link refused', (await B.req('/host/invites/add?url=' + encodeURIComponent('http://10.0.0.1/e/abcdefghjk'))).status === 400);
+
+  ok('host sees tallies', (await A.req(`/host/e/${slug}`)).text.includes('3 can'));
+  r = await A.req(`/host/e/${slug}/lock`, { option: opts[0], time: '18:30' }); ok('date locked', r.to.includes('locked'));
+  const st = Object.fromEntries(A.q('SELECT name, status FROM guests').map((x) => [x.name, x.status])); ok('votes became replies', st.Sam === 'yes' && st.Adam === 'yes');
+  r = await A.req(link + '/invite.ics'); const start = new Date(r.text.match(/DTSTART:(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/).slice(1, 6).reduce((s, x, i) => s + ['', '-', '-', 'T', ':'][i] + x, '') + ':00Z');
+  ok('calendar file has the right local time', start.toLocaleString('sv-SE', { timeZone: 'America/Chicago' }).startsWith(`${day(5)} 18:30`));
+  const bdb = B.db(); bdb.exec('UPDATE invites SET checked = 0'); bdb.close(); await B.cron(); await wait();
+  ok("Adam's engine noticed the date", JSON.parse(B.q('SELECT data FROM invites')[0].data).chosen === opts[0]);
+
+  let d = A.db(); d.exec(`UPDATE options SET date = '${day(0)}', time = '23:59' WHERE id = ${opts[0]}; UPDATE guests SET created = created - 1000*86400*3`); d.close();
+  if ((new Date(`${day(0)}T23:59:00-06:00`) - Date.now()) > 36e5) { await A.cron(); await wait(); ok('reminder sent once', A.q("SELECT reminded FROM guests WHERE name = 'Sam'")[0].reminded === 1); }
+  d = A.db(); d.exec(`UPDATE options SET date = '${day(-31)}'`); d.close(); ok('past event closes', (await A.req(`/e/${slug}`, { name: 'Late', email: 'l@example.com', status: 'yes' }, { jar: {} })).status === 400);
+  d = A.db(); d.exec(`UPDATE options SET date = '${day(-33)}'`); d.close(); await A.cron(); await wait(); ok('emails deleted after 30 days', A.q('SELECT email FROM guests').every((x) => x.email === null));
+
+  ok('new invite can reuse the last place', (await A.req(`/host/new?place=${slug}`)).text.includes('Two cats'));
+  r = await A.req('/host/new', { title: 'Brunch', hours: '2', oid: '', date: day(9), time: '11:00' }); const s2 = r.to.match(/e\/(\w{10})/)[1];
+  r = await A.req(`/e/${s2}`, { name: 'Jo', email: 'jo@example.com', status: 'maybe' }, { jar: {} }); const jo = r.to.split('?')[0]; ok('single-date reply', !!jo);
+  ok('edit and notify', (await A.req(`/host/e/${s2}/edit`, { title: 'Brunch', hours: '2', oid: '', date: day(10), time: '11:00', notify: '1' })).to.includes('saved'));
+  ok('cancel', (await A.req(`/host/e/${s2}/cancel`, { text: 'Sorry' })).to.includes('cancelled'));
+  ok('guest deletes everything', (await A.req(jo + '/delete', {}, { jar: {} })).status === 200 && A.q("SELECT * FROM guests WHERE name = 'Jo'").length === 0);
+  ok('details survive an edit', JSON.parse(A.q('SELECT details FROM events WHERE slug = ?', slug)[0].details).animals === 'Two cats');
+  await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);
+  await B.req('/host/invites/1'); ok("Adam's engine sees it's gone", B.q('SELECT gone FROM invites')[0].gone === 1);
+  for (let i = 0; i < 10; i++) await A.req('/host/login', { password: 'guess' }, { jar: {} });
+  ok('password guessing gets blocked', (await A.req('/host/login', { password: 'guess' }, { jar: {} })).status === 429);
+  const errs = [A, B].flatMap((e) => e.log.split('\n').filter((l) => /\[ERROR\]|Uncaught|D1_ERROR/.test(l))); ok('no server errors logged', !errs.length || (console.log(errs), false));
+  console.log(`\nAll ${count} checks passed.`);
+} catch (e) { console.error(e.message, '\n', e.stack.split('\n')[1], '\n--- A\n', A.log.slice(-2500)); process.exitCode = 1; } finally { process.env.KEEP ? null : (kill(), process.exit()); }

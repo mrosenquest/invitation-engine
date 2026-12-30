@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "invitation-engine",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  // Keeps anything you set by hand in the Cloudflare dashboard when you redeploy.
+  "keep_vars": true,
+  "assets": { "directory": "./public" },
+  "d1_databases": [{ "binding": "DB", "database_name": "invitation-engine" }],
+  "send_email": [{ "name": "EMAIL" }],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true }
+}

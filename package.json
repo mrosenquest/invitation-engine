@@ -1,0 +1,26 @@
+{
+  "name": "invitation-engine",
+  "version": "1.0.0",
+  "description": "A tiny event invite site you run yourself. Guests need nothing but an email address.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev --var DEV:1",
+    "deploy": "wrangler deploy",
+    "test": "node test/run.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "HOST_PASSWORD": {
+        "description": "The password **you** use to sign in and make invites. At least 10 characters. Guests never see or need it."
+      },
+      "DB": {
+        "description": "Stores your events and replies."
+      }
+    }
+  }
+}

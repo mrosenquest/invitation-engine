@@ -1,0 +1,365 @@
+import { rid, hmac, same, validDate, TIME, validTz, when, startOf, ics, details, DETAILS } from './util.js';
+import { ensure, settings, setting, load, publicView, replyView, all, one, run } from './db.js';
+import { queue, flush, write, mailOn, deliver } from './mail.js';
+import * as V from './views.js';
+
+const HEADERS = {
+  'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex',
+  'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+};
+const html = (b, status = 200, extra = {}) => new Response(b, { status, headers: { ...HEADERS, ...extra } });
+const json = (b, status = 200) => Response.json(b, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+const go = (to, extra = {}) => new Response(null, { status: 303, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'same-origin', ...extra } });
+const missing = () => html(V.simple('Not here', "That link doesn't go anywhere. It may have been deleted, or part of it got cut off."), 404);
+const cookie = (req, k) => (req.headers.get('cookie') || '').split(/;\s*/).find((c) => c.startsWith(k + '='))?.slice(k.length + 1);
+const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').replace(/[\0\x08\x0b\x0c\x7f]/g, '').trim().slice(0, max);
+const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
+const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
+const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
+const MSG = { saved: 'Saved.', replied: 'Got it. Thanks for replying.', created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event cancelled.', deleted: 'Deleted.', removed: 'Removed.', tested: 'Test email sent. Check your inbox.' };
+
+/* ---------- replies: one path for people and for other engines ---------- */
+function readReply(b, ev) {
+  const r = { name: oneLine(b.name, 60), note: str(b.note, 500), plus: ev.plus_ones ? int(b.plusOnes, 0, 5) : 0, status: null, votes: {} };
+  if (!r.name) return { error: 'Add your name so the host knows who you are.' };
+  const ok = (x) => ['yes', 'maybe', 'no'].includes(x);
+  if (ev.final) { if (!ok(b.status)) return { error: "Pick whether you're in, a maybe, or can't make it." }; r.status = b.status; }
+  else for (const o of ev.options) r.votes[o.id] = ok(b.votes?.[o.id]) ? b.votes[o.id] : 'no';
+  return r;
+}
+const fromForm = (f) => ({ name: f.get('name'), email: f.get('email'), note: f.get('note'), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
+const votes = (db, id, ev, r) => ev.final ? [] : ev.options.map((o) => db.prepare('INSERT INTO votes VALUES (?1,?2,?3) ON CONFLICT DO UPDATE SET answer = ?3').bind(id, o.id, r.votes[o.id]));
+const shut = (ev) => ev.cancelled ? 'This event was cancelled.' : ev.over ? 'This event is over.' : '';
+
+async function addReply(c, ev, b, engine) {
+  const { env, s, origin } = c, r = readReply(b, ev), email = engine ? null : str(b.email, 200).toLowerCase();
+  if (shut(ev)) return { error: shut(ev) };
+  if (r.error) return r;
+  if (!engine && !EMAIL.test(email)) return { error: "That email address doesn't look right." };
+  const old = email && ev.guests.find((g) => g.email === email);
+  if (old) {
+    if (!mailOn(s)) return { error: `That email has already replied. Use the private link from last time, or ask ${s.host}.` };
+    const recent = await one(env.DB, 'SELECT v FROM settings WHERE k = ?', 'link:' + old.id);
+    if (!recent || Date.now() - recent.v > 6e5) { await setting(env.DB, 'link:' + old.id, String(Date.now())); await queue(env, s, write('link', ev, s, origin, old)); }
+    return { error: 'That email has already replied. We sent the private link to it again, so you can change your answer from there.' };
+  }
+  if (ev.guests.length >= 300 || ev.guests.filter((g) => g.created > Date.now() - 6e5).length >= 40) return { error: 'Too many replies at once. Try again in a few minutes.' };
+  const token = rid(28);
+  let g;
+  try { g = await one(env.DB, 'INSERT INTO guests (event_id, token, name, email, engine, status, plus_ones, note, created) VALUES (?,?,?,?,?,?,?,?,?) RETURNING *', ev.id, token, r.name, email, engine ? 1 : 0, r.status, r.plus, r.note, Date.now()); }
+  catch (e) { if (/UNIQUE/.test(e.message)) return { error: 'That email has already replied.' }; throw e; }
+  const v = votes(env.DB, g.id, ev, r); if (v.length) await env.DB.batch(v);
+  await queue(env, s, write('confirm', ev, s, origin, g));
+  await alertHost(c, ev, g, r, 'replied');
+  return { token };
+}
+async function changeReply(c, ev, g, b) {
+  const { env } = c, r = readReply(b, ev);
+  if (shut(ev)) return { error: shut(ev) };
+  if (r.error) return r;
+  await env.DB.batch([env.DB.prepare('UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ? WHERE id = ?').bind(r.name, r.note, r.plus, r.status, g.id), ...votes(env.DB, g.id, ev, r)]);
+  if (!c.host) await alertHost(c, ev, { ...g, name: r.name }, r, 'changed their reply');
+  return {};
+}
+async function alertHost({ env, s, origin }, ev, g, r, did) {
+  if (s.alerts !== '1' || !s.email) return;
+  const a = ev.final ? { yes: 'Going', maybe: 'Maybe', no: "Can't make it" }[r.status] : ev.options.filter((o) => r.votes[o.id] !== 'no').map((o) => `${when(o)}${r.votes[o.id] === 'maybe' ? ' (if need be)' : ''}`).join('\n') || 'None of the dates work';
+  await queue(env, s, { event: ev.id, to: s.email, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}/host/e/${ev.slug}` });
+}
+async function byToken(db, token) {
+  const g = await one(db, 'SELECT event_id FROM guests WHERE token = ?', token);
+  const ev = g && await load(db, 'id', g.event_id);
+  return ev ? { ev, g: ev.guests.find((x) => x.token === token) } : {};
+}
+const tellAll = async ({ env, s, origin }, ev, kind, extra, only = () => true) => { for (const g of ev.guests) if (g.email && only(g)) await queue(env, s, write(kind, ev, s, origin, g, extra)); };
+
+/* ---------- guests ---------- */
+async function guest(c, path, method) {
+  const { req, env, s, origin, url } = c;
+  let m;
+  if ((m = path.match(/^\/e\/([a-z0-9]{10})$/))) {
+    const ev = await load(env.DB, 'slug', m[1]); if (!ev) return missing();
+    const base = { action: `/e/${ev.slug}`, mail: mailOn(s), keep: s.keep_days, og: { title: ev.title, text: `${ev.final ? `${when(ev.final)}.` : 'Help pick a date.'}${ev.vibe ? ` ${ev.vibe}` : ''}` } };
+    const p = publicView(ev, s, origin, false);
+    if (method === 'GET') {
+      const t = cookie(req, 'r_' + ev.slug);
+      if (t && !url.searchParams.has('new') && ev.guests.some((g) => g.token === t)) return go(`/r/${t}`);
+      return html(V.invitePage(p, base));
+    }
+    const f = await req.formData(), b = fromForm(f);
+    if (f.get('website')) return go(`/e/${ev.slug}`);
+    const r = await addReply(c, ev, b, false);
+    if (r.error) return html(V.invitePage(p, { ...base, error: r.error, values: b }), 400);
+    return go(`/r/${r.token}?m=replied`, { 'set-cookie': `r_${ev.slug}=${r.token}; Path=/e/${ev.slug}; Max-Age=31536000; HttpOnly; SameSite=Lax${c.secure}` });
+  }
+  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics)?$/))) {
+    const { ev, g } = await byToken(env.DB, m[1]); if (!ev) return missing();
+    if (m[2] === '/invite.ics') return ev.final ? new Response(ics(ev, ev.final, origin, { location: ev.location, cancelled: !!ev.cancelled }), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'content-disposition': 'attachment; filename="invite.ics"', 'cache-control': 'no-store' } }) : missing();
+    if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await run(env.DB, 'DELETE FROM guests WHERE id = ?', g.id); return html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
+    const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
+    const b = fromForm(await req.formData()), r = await changeReply(c, ev, g, b);
+    return r.error ? show({ error: r.error }, 400, b) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${m[1]}?m=saved`);
+  }
+}
+
+/* ---------- other engines (JSON) ---------- */
+async function api(c, path, method) {
+  const { req, env, s, origin } = c;
+  const body = async () => { if (!/^application\/json/.test(req.headers.get('content-type') || '')) return null; const t = await req.text(); try { return t.length < 2e4 ? JSON.parse(t) : null; } catch { return null; } };
+  let m;
+  if ((m = path.match(/^\/api\/e\/([a-z0-9]{10})$/))) {
+    const ev = await load(env.DB, 'slug', m[1]); if (!ev) return json({ error: 'Not found' }, 404);
+    if (method === 'GET') return json({ event: publicView(ev, s, origin, false) });
+    if (method !== 'POST') return json({ error: 'Not allowed' }, 405);
+    const b = await body(); if (!b || typeof b !== 'object') return json({ error: 'Send JSON' }, 400);
+    const r = await addReply(c, ev, b, true); if (r.error) return json(r, 400);
+    const n = await byToken(env.DB, r.token);
+    return json({ token: r.token, event: publicView(n.ev, s, origin, true), reply: replyView(n.g) }, 201);
+  }
+  if ((m = path.match(/^\/api\/r\/([a-z0-9]{28})$/))) {
+    let { ev, g } = await byToken(env.DB, m[1]); if (!ev) return json({ error: 'Not found' }, 404);
+    if (method === 'DELETE') { await run(env.DB, 'DELETE FROM guests WHERE id = ?', g.id); return json({ ok: true }); }
+    if (method === 'PUT') { const b = await body(); if (!b || typeof b !== 'object') return json({ error: 'Send JSON' }, 400); const r = await changeReply(c, ev, g, b); if (r.error) return json(r, 400); ({ ev, g } = await byToken(env.DB, m[1])); }
+    else if (method !== 'GET') return json({ error: 'Not allowed' }, 405);
+    return json({ event: publicView(ev, s, origin, true), reply: replyView(g) });
+  }
+  return json({ error: 'Not found' }, 404);
+}
+
+/* ---------- replying to someone else's engine ---------- */
+function remote(env, raw) {
+  let u; try { u = new URL(raw); } catch { return null; }
+  const m = u.pathname.match(/^\/e\/([a-z0-9]{10})\/?$/);
+  if (!m || u.username || (u.protocol !== 'https:' && !(env.DEV && u.hostname === 'localhost'))) return null;
+  return { origin: u.origin, url: `${u.origin}/e/${m[1]}`, slug: m[1] };
+}
+async function call(url, method = 'GET', body) {
+  let r;
+  try { r = await fetch(url, { method, redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); }
+  catch { return { error: "Couldn't reach that engine. Try again in a bit." }; }
+  if (r.status === 404) return { gone: true, error: 'That invite no longer exists.' };
+  const t = await r.text(); let d; try { d = t.length < 3e5 && JSON.parse(t); } catch { /* not an engine */ }
+  if (!d || typeof d !== 'object') return { error: "That address doesn't look like an Invitation Engine." };
+  if (!r.ok) return { error: oneLine(d.error, 200) || 'That engine turned the reply down.' };
+  return d;
+}
+// Another server's data: keep only the fields we know, in the shapes we expect.
+function clean(p, url) {
+  if (!p || typeof p !== 'object' || !Array.isArray(p.options)) return null;
+  const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
+  if (!options.length) return null;
+  return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 120), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
+    plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), cancelled: !!p.cancelled, over: !!p.over, options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
+    names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
+}
+const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
+const invite = (r) => r && { ...r, data: JSON.parse(r.data), reply: JSON.parse(r.reply) };
+
+async function refresh(c, inv, tell) {
+  const { env, s, origin } = c, r = await call(`${new URL(inv.url).origin}/api/r/${inv.token}`);
+  if (r.gone) { await run(env.DB, 'UPDATE invites SET gone = 1, checked = ? WHERE id = ?', Date.now(), inv.id); return { ...inv, gone: 1 }; }
+  const p = !r.error && clean(r.event, inv.url);
+  if (!p) { await run(env.DB, 'UPDATE invites SET checked = ? WHERE id = ?', Date.now(), inv.id); return inv; }
+  const reply = cleanReply(r.reply), key = (x) => JSON.stringify([x.cancelled, x.location, x.options.map((o) => [o.id, o.date, o.time]), x.chosen]);
+  if (tell && s.email && key(p) !== key(inv.data)) {
+    const f = p.options.find((o) => o.id === p.chosen);
+    await queue(env, s, { to: s.email, subject: `${p.cancelled ? 'Cancelled' : f && !inv.data.chosen ? "It's on" : 'Updated'}: ${p.title}`, text: `${p.host}'s invite changed.\n\n${p.cancelled ? 'It was cancelled.' : f ? `When: ${when(f)}${p.location ? `\nWhere: ${p.location}` : ''}` : 'The date options are different now.'}\n\n${origin}/host/invites/${inv.id}` });
+  }
+  await run(env.DB, 'UPDATE invites SET data = ?, reply = ?, checked = ?, gone = 0 WHERE id = ?', JSON.stringify(p), JSON.stringify(reply), Date.now(), inv.id);
+  return { ...inv, data: p, reply, gone: 0 };
+}
+async function clashes(db, p, self) {
+  const mine = await all(db, 'SELECT o.date, e.title FROM options o JOIN events e ON e.chosen = o.id WHERE e.cancelled = 0');
+  for (const i of (await all(db, 'SELECT * FROM invites WHERE gone = 0')).map(invite)) { const f = i.data.options.find((o) => o.id === i.data.chosen); if (f && i.id !== self && !i.data.cancelled && i.reply.status !== 'no') mine.push({ date: f.date, title: i.data.title }); }
+  return Object.fromEntries(p.options.map((o) => [o.id, mine.find((x) => x.date === o.date)?.title]).filter((x) => x[1]));
+}
+async function invites(c, path, method) {
+  const { req, env, s, url } = c;
+  if (path === '/host/invites/add') {
+    const t = remote(env, str(url.searchParams.get('url'), 500));
+    if (!t) return html(V.simple("That's not an invite link", 'Copy the whole link from the invite. It looks like https://their-site/e/ followed by ten letters and numbers.', true), 400);
+    if (t.origin === c.origin) return go(`/host/e/${t.slug}`);
+    const have = await one(env.DB, 'SELECT id FROM invites WHERE url = ? AND gone = 0', t.url); if (have) return go(`/host/invites/${have.id}`);
+    const r = await call(`${t.origin}/api/e/${t.slug}`), p = !r.error && clean(r.event, t.url);
+    if (!p) return html(V.simple("Couldn't open that invite", r.error || "That address doesn't look like an Invitation Engine.", true), 502);
+    const o = { action: `/host/invites/add?url=${encodeURIComponent(t.url)}`, clashes: await clashes(env.DB, p) };
+    if (method === 'GET') return html(V.remotePage(p, { ...o, values: { name: s.host === 'Your host' ? '' : s.host } }));
+    const b = fromForm(await req.formData()); delete b.email;
+    const x = await call(`${t.origin}/api/e/${t.slug}`, 'POST', b), np = !x.error && clean(x.event, t.url);
+    if (!np || !/^[a-z0-9]{28}$/.test(x.token)) return html(V.remotePage(p, { ...o, values: b, error: x.error || 'That engine sent back something unexpected.' }), 400);
+    const row = await one(env.DB, 'INSERT INTO invites (url, token, data, reply, checked) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(url) DO UPDATE SET token = ?2, data = ?3, reply = ?4, checked = ?5, gone = 0 RETURNING id', t.url, x.token, JSON.stringify(np), JSON.stringify(cleanReply(x.reply)), Date.now());
+    return go(`/host/invites/${row.id}?m=replied`);
+  }
+  const m = path.match(/^\/host\/invites\/(\d+)(\/delete)?$/), inv = m && invite(await one(env.DB, 'SELECT * FROM invites WHERE id = ?', +m[1]));
+  if (!inv) return missing();
+  const at = `${new URL(inv.url).origin}/api/r/${inv.token}`, action = `/host/invites/${inv.id}`;
+  if (m[2]) {
+    if (method !== 'POST') return go(action);
+    if (!inv.gone) { const r = await call(at, 'DELETE'); if (r.error && !r.gone) return html(V.remotePage(inv.data, { reply: inv.reply, action, error: `${r.error} Your reply hasn't been withdrawn.` }), 502); }
+    await run(env.DB, 'DELETE FROM invites WHERE id = ?', inv.id); return go('/host?m=removed');
+  }
+  if (method === 'POST') {
+    const b = fromForm(await req.formData()), r = await call(at, 'PUT', b), p = !r.error && clean(r.event, inv.url);
+    if (!p) return html(V.remotePage(inv.data, { reply: b, action, error: r.error || 'That engine sent back something unexpected.' }), 400);
+    await run(env.DB, 'UPDATE invites SET data = ?, reply = ?, checked = ? WHERE id = ?', JSON.stringify(p), JSON.stringify(cleanReply(r.reply)), Date.now(), inv.id);
+    return go(`${action}?m=saved`);
+  }
+  const f = await refresh(c, inv);
+  return html(V.remotePage(f.data, { reply: f.reply, gone: f.gone, action, clashes: await clashes(env.DB, f.data, inv.id), msg: MSG[url.searchParams.get('m')] }));
+}
+
+/* ---------- host ---------- */
+const sign = (env, s, exp) => hmac(env.HOST_PASSWORD + s.secret, 'host:' + exp);
+async function signedIn(req, env, s) {
+  const [exp, sig] = (cookie(req, 'host') || '').split('.');
+  return !!sig && +exp > Date.now() && same(sig, await sign(env, s, exp));
+}
+function readEvent(f) {
+  const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(f.get('vibe'), 120), details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map'].map((k) => [k, k === 'map' ? oneLine(f.get('d_map'), 200) : str(f.get('d_' + k), 500)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'),
+    min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'tomato' };
+  const ids = f.getAll('oid'), t = f.getAll('time'), seen = new Set();
+  e.options = f.getAll('date').map((date, i) => ({ id: +ids[i] || null, date: String(date), time: TIME.test(t[i]) ? t[i] : '' }));
+  const bad = e.options.some((o) => !validDate(o.date));
+  e.options = e.options.filter((o) => !seen.has(o.date + o.time) && seen.add(o.date + o.time)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
+  return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : '' };
+}
+const COLS = ['title', 'description', 'location', 'hide_location', 'show_names', 'plus_ones', 'min_people', 'hours', 'theme', 'vibe', 'details'];
+const col = (e, k) => k === 'details' ? JSON.stringify(e.details) : e[k];
+
+async function host(c, path, method) {
+  const { req, env, s, url, origin } = c, db = env.DB, msg = MSG[url.searchParams.get('m')];
+  if (path === '/host/login') {
+    if (method === 'GET') return c.host ? go('/host') : html(V.login());
+    const [n, since] = (s.fails || '0.0').split('.').map(Number), fresh = Date.now() - since < 6e5;
+    if (fresh && n >= 10) return html(V.login('Too many tries. Wait ten minutes.'), 429);
+    const pw = String((await req.formData()).get('password') || '');
+    if (!same(await hmac(s.secret, pw), await hmac(s.secret, env.HOST_PASSWORD))) { await setting(db, 'fails', `${fresh ? n + 1 : 1}.${fresh ? since : Date.now()}`); return html(V.login("That's not it."), 401); }
+    await setting(db, 'fails', '0.0'); await setting(db, 'origin', origin); if (!s.setup) await setting(db, 'tz', s.tz);
+    const exp = Date.now() + 90 * 864e5, next = url.searchParams.get('next') || '';
+    return go(/^\/host(\/|$)/.test(next) ? next : s.setup ? '/host' : '/host/settings', { 'set-cookie': `host=${exp}.${await sign(env, s, exp)}; Path=/; Max-Age=7776000; HttpOnly; SameSite=Lax${c.secure}` });
+  }
+  if (!c.host) return go(method === 'GET' && path !== '/host' ? `/host/login?next=${encodeURIComponent(path + url.search)}` : '/host/login');
+  if (path === '/host/logout') return go('/host/login', method === 'POST' ? { 'set-cookie': `host=; Path=/; Max-Age=0${c.secure}` } : {});
+  if (path.startsWith('/host/invites/')) return invites(c, path, method);
+  if (path === '/host') {
+    const evs = []; for (const r of await all(db, 'SELECT id FROM events ORDER BY id DESC LIMIT 60')) evs.push(await load(db, 'id', r.id));
+    evs.sort((a, b) => a.last - b.last);
+    return html(V.dashboard(evs, (await all(db, 'SELECT * FROM invites ORDER BY id DESC')).map(invite), s, { msg }));
+  }
+  if (path === '/host/settings') {
+    if (method === 'GET') return html(V.settingsPage(s, { msg }));
+    const f = await req.formData(), n = { host: oneLine(f.get('host'), 60), tz: str(f.get('tz'), 60), email: str(f.get('email'), 200), from: str(f.get('from'), 200), alerts: f.get('alerts') ? '1' : '0', keep_days: String(int(f.get('keep_days'), 1, 365)), origin, setup: '1' };
+    const error = !n.host ? 'Add your name.' : !validTz(n.tz) ? "That time zone isn't one I know. Try something like America/Chicago." : (n.email && !EMAIL.test(n.email)) || (n.from && !EMAIL.test(n.from)) ? "One of those email addresses doesn't look right." : '';
+    if (error) return html(V.settingsPage({ ...s, ...n }, { error }), 400);
+    await db.batch(Object.entries(n).map(([k, v]) => db.prepare('INSERT INTO settings VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(k, v)));
+    return go('/host/settings?m=saved');
+  }
+  if (path === '/host/settings/test' && method === 'POST') {
+    try { await deliver(env, s, { email: s.email, subject: 'Your Invitation Engine can send email', body: 'It works. Guests will get their confirmations.' }); return go('/host/settings?m=tested'); }
+    catch (e) { return html(V.settingsPage(s, { error: `Cloudflare wouldn't send it: ${e.code || e.message}` }), 502); }
+  }
+  if (path === '/host/new') {
+    if (method === 'GET') { const from = url.searchParams.get('from') && await load(db, 'slug', url.searchParams.get('from')); const at = !from && url.searchParams.get('place') && await load(db, 'slug', url.searchParams.get('place'));
+      const last = !from && !at && await one(db, "SELECT slug, title FROM events WHERE location <> '' OR details <> '{}' ORDER BY id DESC LIMIT 1");
+      return html(V.editor(from ? { ...from, options: [], chosen: null } : at ? { show_names: 1, location: at.location, hide_location: at.hide_location, details: at.details } : { show_names: 1 }, { action: '/host/new', back: '/host', last })); }
+    const { e, error } = readEvent(await req.formData()); if (error) return html(V.editor(e, { action: '/host/new', error, back: '/host' }), 400);
+    const slug = rid(10), row = await one(db, `INSERT INTO events (slug, tz, created, ${COLS}) VALUES (?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, s.tz, Date.now(), ...COLS.map((k) => col(e, k)));
+    await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(row.id, o.date, o.time)));
+    if (e.options.length === 1) await run(db, 'UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = ?1) WHERE id = ?1', row.id);
+    return go(`/host/e/${slug}?m=created`);
+  }
+  const m = path.match(/^\/host\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove))?$/), ev = m && await load(db, 'slug', m[1]);
+  if (!ev) return missing();
+  const home = `/host/e/${ev.slug}`, act = m[2], again = () => load(db, 'id', ev.id);
+  if (act === 'edit' && !ev.cancelled) {
+    if (method === 'GET') return html(V.editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { action: home + '/edit', editing: true, back: home }));
+    const f = await req.formData(), { e, error } = readEvent(f); if (error) return html(V.editor({ ...e, chosen: ev.chosen }, { action: home + '/edit', editing: true, error, back: home }), 400);
+    const q = [db.prepare(`UPDATE events SET ${COLS.map((k) => k + ' = ?')}, seq = seq + 1, purged = 0 WHERE id = ?`).bind(...COLS.map((k) => col(e, k)), ev.id)];
+    if (ev.final) {
+      const o = e.options[0]; q.push(db.prepare('UPDATE options SET date = ?, time = ? WHERE id = ?').bind(o.date, o.time, ev.final.id));
+      if (o.date !== ev.final.date || o.time !== ev.final.time) q.push(db.prepare('UPDATE guests SET reminded = 0 WHERE event_id = ?').bind(ev.id));
+    } else {
+      // A date keeps its votes only while it's still the same day; a new day is a new question.
+      const keep = new Set();
+      for (const o of e.options) { const was = ev.options.find((x) => x.id === o.id && x.date === o.date) || ev.options.find((x) => x.date === o.date && x.time === o.time);
+        if (was && !keep.has(was.id)) { keep.add(was.id); q.push(db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(o.time, was.id)); } else q.push(db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(ev.id, o.date, o.time)); }
+      for (const x of ev.options) if (!keep.has(x.id)) q.push(db.prepare('DELETE FROM options WHERE id = ?').bind(x.id));
+    }
+    await db.batch(q);
+    if (f.get('notify')) await tellAll(c, await again(), 'changed');
+    return go(home + '?m=saved');
+  }
+  if (!act) return html(V.manage(ev, s, origin, { msg, failed: await all(db, 'SELECT email, error FROM outbox WHERE event_id = ? AND error IS NOT NULL', ev.id) }));
+  if (method !== 'POST') return go(home);
+  const f = await req.formData();
+  if (act === 'delete') { await run(db, 'DELETE FROM events WHERE id = ?', ev.id); return go('/host?m=deleted'); }
+  if (act === 'remove') { await run(db, 'DELETE FROM guests WHERE id = ? AND event_id = ?', int(f.get('guest'), 0, 2 ** 52), ev.id); return go(home + '?m=removed'); }
+  if (ev.cancelled) return go(home);
+  if (act === 'lock') {
+    const o = ev.options.find((x) => x.id === +f.get('option')); if (!o || ev.final) return go(home);
+    const time = TIME.test(f.get('time')) ? f.get('time') : '';
+    // Only the request that actually sets the date sends the emails.
+    const got = await run(db, 'UPDATE events SET chosen = ?, seq = seq + 1 WHERE id = ? AND chosen IS NULL', o.id, ev.id); if (!got.meta.changes) return go(home);
+    const soon = startOf({ date: o.date, time: time || '09:00' }, ev.tz) - Date.now() < 864e5 ? 1 : 0;
+    await db.batch([db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(time, o.id), db.prepare(`UPDATE guests SET reminded = ?, status = COALESCE((SELECT answer FROM votes WHERE guest_id = guests.id AND option_id = ?), 'no') WHERE event_id = ?`).bind(soon, o.id, ev.id)]);
+    await tellAll(c, await again(), 'locked'); return go(home + '?m=locked');
+  }
+  if (act === 'cancel') { await run(db, 'UPDATE events SET cancelled = 1, seq = seq + 1 WHERE id = ?', ev.id); await tellAll(c, await again(), 'cancelled', str(f.get('text'), 1000)); return go(home + '?m=cancelled'); }
+  if (act === 'message') { const t = str(f.get('text'), 3000); if (t) await tellAll(c, ev, 'message', t, (g) => !f.get('skip_no') || g.status !== 'no'); return go(home + '?m=sent'); }
+  return go(home);
+}
+
+/* ---------- clockwork ---------- */
+async function tick(env) {
+  await ensure(env.DB);
+  const db = env.DB, s = await settings(db), origin = s.origin, now = Date.now(); if (!origin) return;
+  const c = { env, s, origin };
+  for (const r of await all(db, 'SELECT id FROM events WHERE purged = 0')) {
+    const ev = await load(db, 'id', r.id);
+    if (ev.last + s.keep_days * 864e5 < now) {
+      await db.batch([db.prepare(`UPDATE guests SET email = NULL, note = '' WHERE event_id = ?`).bind(ev.id), db.prepare('DELETE FROM outbox WHERE event_id = ?').bind(ev.id), db.prepare('UPDATE events SET purged = 1 WHERE id = ?').bind(ev.id)]);
+      continue;
+    }
+    if (!ev.final || ev.cancelled || ev.over || !mailOn(s)) continue;
+    const start = startOf({ ...ev.final, time: ev.final.time || '09:00' }, ev.tz);
+    if (now < start - 864e5 || now > start - 36e5) continue;
+    for (const g of ev.guests) if (!g.reminded && g.status !== 'no' && g.email) {
+      const claim = await run(db, 'UPDATE guests SET reminded = 1 WHERE id = ? AND reminded = 0', g.id);
+      // Someone who only just replied already has the details in front of them.
+      if (claim.meta.changes && g.created < start - 864e5) await queue(env, s, write('reminder', ev, s, origin, g));
+    }
+  }
+  await run(db, `DELETE FROM settings WHERE k LIKE 'link:%' AND CAST(v AS INTEGER) < ?`, now - 864e5);
+  await run(db, 'DELETE FROM outbox WHERE event_id IS NULL AND created < ?', now - 7 * 864e5);
+  for (const i of await all(db, 'SELECT * FROM invites WHERE gone = 0 AND checked < ? ORDER BY checked LIMIT 20', now - 55 * 6e4)) { const inv = invite(i); if (!inv.data.over && !inv.data.cancelled) await refresh(c, inv, true); }
+  await flush(env, s);
+}
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url), path = url.pathname, method = req.method === 'HEAD' ? 'GET' : req.method;
+    try {
+      if ((env.HOST_PASSWORD || '').length < 10) return html(V.simple('Almost there', 'Set a secret called HOST_PASSWORD, at least 10 characters long, on this Worker in Cloudflare (Settings, then Variables and Secrets). Then reload.'), 503);
+      if (path === '/.well-known/invitation-engine') return json({ software: 'invitation-engine', protocol: 1 });
+      if (path === '/') return html(V.simple('Invitation Engine', "If someone sent you an invite, use the link they gave you. There's nothing to see without one."));
+      await ensure(env.DB);
+      const s = await settings(env.DB, req.cf), c = { req, env, s, url, origin: url.origin, secure: url.protocol === 'https:' ? '; Secure' : '' };
+      let res;
+      if (path.startsWith('/api/')) res = await api(c, path, method);
+      else {
+        if (method !== 'GET' && method !== 'POST') return html(V.simple('Not allowed', "That isn't something this page does."), 405);
+        const from = req.headers.get('origin');
+        if (method === 'POST' && (from && from !== 'null' ? from !== url.origin : req.headers.get('sec-fetch-site') !== 'same-origin')) return html(V.simple('That came from somewhere else', 'Go back, reload the page and try again.'), 403);
+        c.host = await signedIn(req, env, s);
+        res = path === '/host' || path.startsWith('/host/') ? await host(c, path, method) : await guest(c, path, method);
+      }
+      if (method !== 'GET') ctx.waitUntil(settings(env.DB).then((n) => flush(env, n)));
+      return res || missing();
+    } catch (e) {
+      console.error(path.replace(/\/r\/\w+/, '/r/…'), e.stack || e);
+      return path.startsWith('/api/') ? json({ error: 'Something broke' }, 500) : html(V.simple('Something broke', 'That one is on us. Try again in a minute.'), 500);
+    }
+  },
+  async scheduled(_, env) { await tick(env); },
+};
