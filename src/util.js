@@ -2,7 +2,8 @@
 export const DETAILS = [
   ['space', 'The space', 'Backyard with a fire going, some chairs, some standing. Dress warm.'],
   ['flow', 'How it goes', 'People drift in from 7. Food around 7:30. Games after that. Winding down by 10.'],
-  ['food', 'Food and drink', "Chili and beer. Something without meat, something without booze."],
+  ['food', 'Food', 'Chili, one pot without meat. Bread. Too many cookies.'],
+  ['drinks', 'Drinks, THC and staying sober', 'Seltzer and NA beer in the fridge, wine on the counter.'],
   ['animals', 'Animals', 'A dog who will want to meet you, and two cats who won\'t.'],
   ['access', 'Bathrooms and access', 'One bathroom on the main floor. Four steps up from the street, no elevator.'],
   ['bring', 'What to bring', 'Just yourself, or a game you want tested.'],
@@ -21,8 +22,13 @@ export const RULES = [
   ['quiet', "There's a quiet spot, and using it isn't rude."],
   ['listen', 'Sitting and listening counts as taking part.'],
   ['circle', 'No icebreakers. No going around the circle.'],
+  ['dry', "Nobody will ask why you're not having one."],
   ['bail', 'Backing out on the day is fine. No excuse needed.'],
 ];
+// Plain safety lines that follow certain answers around, whoever typed them. No jokes in here.
+export const cautions = (d) => { const t = String(d?.drinks || ''); return [
+  /\bpoppers\b/i.test(t.replace(/jalape\S*\s+poppers/gi, '')) && !/\bno poppers\b/i.test(t) && "Never take poppers with Viagra, Cialis or anything like them: together they can drop your blood pressure dangerously. Don't swallow them.",
+  /\bedibles\b/i.test(t) && !/\bno edibles\b/i.test(t) && 'Edibles can take two hours to hit. Wait before having more.'].filter(Boolean); };
 export const rulesOf = (d) => { const on = new Set(String(d?.rules || '').split(',')); return RULES.filter(([k]) => on.has(k)); };
 export const REPEATS = [['', "Doesn't repeat"], ['week', 'Every week'], ['two', 'Every other week'], ['month', 'Every month, same weekday']];
 const add = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);

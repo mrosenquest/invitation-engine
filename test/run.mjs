@@ -43,7 +43,7 @@ try {
   ok('house rules show', r.text.includes('No goodbye lap'));
   ok('html is escaped', !r.text.includes('<b>night') && r.text.includes('Playtest'));
   ok('address hidden before replying', !r.text.includes('123 Secret') && !r.text.includes('Side gate'));
-  ok('vibe and details show, blanks do not', r.text.includes('Low-key &#60;i&#62;') && r.text.includes('Two cats') && !r.text.includes('Food and drink'));
+  ok('vibe and details show, blanks do not', r.text.includes('Low-key &#60;i&#62;') && r.text.includes('Two cats') && !r.text.includes('<dt>Food'));
   r = await A.req(`/e/${slug}`, { name: 'Sam', email: 'Sam@Example.com', [`v_${opts[0]}`]: 'yes', [`v_${opts[2]}`]: 'maybe', plus: '1' }, { jar: anon }); ok('guest votes', /^\/r\/\w{28}/.test(r.to));
   const link = r.to.split('?')[0]; r = await A.req(link, null, { jar: anon }); ok('no directions leak before replying', !/Red Line|1 Main St/.test(await (await fetch(`${A.base}/api/e/${slug}`)).text()));
   ok('transit link is built right', r.text.includes('destination=1%20Main%20St%20%26%20Co') && r.text.includes('travelmode=transit'));
@@ -94,6 +94,10 @@ try {
   ok('picks and typing both show', r.text.includes('Something vegan.\nCake') && r.text.includes('a dog lying by the door') && !r.text.includes('asleep on the floor') && r.text.includes('easels'));
   r = await A.req(`/host/e/${s5}/edit`); ok('editing brings the picks back', /value="Something vegan\." checked/.test(r.text) && />Cake<\/textarea>/.test(r.text));
   const nf = new URLSearchParams({ name: 'Kit', email: 'kit@example.com', status: 'yes', d_note: 'See you' }); nf.append('c_note', 'I might be late.'); await A.req(`/e/${s5}`, nf, { jar: {} }); ok('guest note picks', A.q("SELECT note FROM guests WHERE name = 'Kit'")[0].note === 'I might be late.\nSee you');
+  r = await A.req('/host/new?t=soup'); const top = r.text.slice(r.text.indexOf('Drinks, THC and staying sober')).split('<details')[0];
+  ok('sober and THC options are both up front', ['Good drinks without booze', 'Sober night. No alcohol, no THC', 'THC drinks, clearly labeled', 'Edibles, labeled'].every((x) => top.includes(x)));
+  const { cautions } = await import('../src/util.js');
+  ok('safety lines follow the right answers', cautions({ drinks: "Poppers. Oh, so it's that kind of party." }).length === 1 && cautions({ drinks: 'Edibles, labeled' })[0].includes('two hours') && !cautions({ drinks: 'Beer and wine.', food: 'Jalapeño poppers.' }).length && !cautions({ drinks: 'Jalapeño poppers' }).length);
   // repeating
   r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
   r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('No hard feelings'));

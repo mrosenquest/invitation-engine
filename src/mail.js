@@ -1,7 +1,7 @@
 // Every email goes through a small outbox so a hiccup means a retry, not a lost message.
 // Rows are deleted the moment they're sent.
 import { all, run } from './db.js';
-import { ics, when, until, DETAILS, mapLinks, rulesOf, repeatText } from './util.js';
+import { ics, when, until, DETAILS, mapLinks, rulesOf, repeatText, cautions } from './util.js';
 const b64 = (s) => { let o = ''; for (const b of new TextEncoder().encode(s)) o += String.fromCharCode(b); return btoa(o); };
 export const mailOn = (s) => !!s.from;
 export const place = (ev) => ev.location ? `Where: ${ev.location}\n` : '';
@@ -28,7 +28,7 @@ export async function flush(env, s) {
     catch (e) { await run(env.DB, 'UPDATE outbox SET error = ? WHERE id = ?', String(e.code || e.message || e).slice(0, 200), m.id); }
   }
 }
-const part = (ev, there) => DETAILS.filter(([k, , , p]) => ev.details[k] && !!p === there).map(([k, l]) => `${l}: ${ev.details[k]}\n`).join('');
+const part = (ev, there) => DETAILS.filter(([k, , , p]) => ev.details[k] && !!p === there).map(([k, l]) => `${l}: ${ev.details[k]}\n${k === 'drinks' ? cautions(ev.details).map((t) => t + '\n').join('') : ''}`).join('');
 const know = (ev) => {
   const rules = rulesOf(ev.details).map(([, t]) => `- ${t}\n`).join('');
   const go = part(ev, true) + (ev.details.map ? `Transit directions: ${mapLinks(ev.details.map)[0][1]}\n` : '');

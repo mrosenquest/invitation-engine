@@ -277,7 +277,7 @@ async function host(c, path, method) {
       if (!from && !at && !key) return html(V.chooser());
       const base = fromTemplate(key) || { show_names: 1, t: 'blank' };
       // The house stays the same from one night to the next. The food and the plan don't.
-      if (at) { const { food, flow, bring, rules, scene, ...house } = at.details; base.details = { ...base.details, ...house }; base.location = at.location; base.hide_location = at.hide_location; }
+      if (at) { const { food, drinks, flow, bring, rules, scene, ...house } = at.details; base.details = { ...base.details, ...house }; base.location = at.location; base.hide_location = at.hide_location; }
       return html(V.editor(from ? { ...from, options: [], chosen: null } : base, { action: '/host/new', back: '/host', last })); }
     let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { action: '/host/new', error, back: '/host' }), 400);
     const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, ${COLS}) VALUES (?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), ...COLS.map((k) => col(e, k)));

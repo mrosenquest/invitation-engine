@@ -1,4 +1,4 @@
-import { h, bits, clock, when, until, Raw, DETAILS, mapLinks, RULES, rulesOf, REPEATS, repeatText, endOf } from './util.js';
+import { h, bits, clock, when, until, Raw, DETAILS, mapLinks, RULES, rulesOf, REPEATS, repeatText, endOf, cautions } from './util.js';
 import { plan, numbers, lamp, vignette } from './plan.js';
 import { PICKS, VIBES, NOTES, TEMPLATES, SCENES, split } from './templates.js';
 export const REPO = 'https://github.com/mrosenquest/invitation-engine';
@@ -25,7 +25,7 @@ export function hero(p) {
   ${p.cancelled ? h`<p class="stamp">Cancelled</p>` : f ? h`<p class="when">${when(f)}${until(f, p.hours) && h` <span>until about ${until(f, p.hours)}</span>`}</p>${p.repeat && h`<p class="where">${repeatText(p.repeat, f.date)}</p>`}` : h`<p class="when">${n(p.options.filter((o) => !gone(o, p)).length, 'possible date')}. Help pick one.</p>`}
   ${p.location ? h`<p class="where">${p.location}</p>` : p.locationHidden && h`<p class="where">Address shown once you reply</p>`}`;
 }
-const list = (d, there) => { const num = numbers(d), r = DETAILS.filter(([k, , , p]) => d[k] && !!p === there); return r.length > 0 && h`<dl class="know">${r.map(([k, l]) => h`<div${!num[k] && h` class="plain"`}><dt>${num[k] && h`<i class="num">${num[k]}</i>`}${l}</dt><dd class="pre">${d[k]}</dd></div>`)}</dl>`; };
+const list = (d, there) => { const num = numbers(d), r = DETAILS.filter(([k, , , p]) => d[k] && !!p === there); return r.length > 0 && h`<dl class="know">${r.map(([k, l]) => h`<div${!num[k] && h` class="plain"`}><dt>${num[k] && h`<i class="num">${num[k]}</i>`}${l}</dt><dd class="pre">${d[k]}</dd>${k === 'drinks' && cautions(d).map((t) => h`<dd class="care">${t}</dd>`)}</div>`)}</dl>`; };
 const know = (d = {}) => {
   const go = list(d, true);
   return Object.keys(d).length > 0 && h`${list(d, false)}${rulesOf(d).length > 0 && h`<h2>House rules</h2><ul class="rules">${rulesOf(d).map(([, t]) => h`<li>${t}</li>`)}</ul>`}${(go || d.map) && h`<h2>Getting there</h2>${d.map && h`<p class="lead">${d.map}</p><p class="row left">${mapLinks(d.map).map(([n, u]) => h`<a class="btn" href="${u}" target="_blank" rel="noopener noreferrer">Transit in ${n}</a>`)}</p>`}${go}`}`;
@@ -97,7 +97,7 @@ const times = (v = '') => { const opt = (t) => h`<option value="${t}"${t === v &
   return h`<select name="time"><option value="">Not sure</option>${v && !HALVES.includes(v) && opt(v)}${group('Evening', '17:00', '24:00')}${group('Afternoon', '12:00', '17:00')}${group('Morning', '06:00', '12:00')}${group('Small hours', '00:00', '06:00')}</select>`; };
 const dateRow = (o = {}) => h`<li class="daterow"><input type="hidden" name="oid" value="${o.id}"><label>Date<input type="date" name="date" data-min required value="${o.date}"></label><label>Start${times(o.time)}</label><button type="button" class="x" data-remove aria-label="Remove this date">×</button></li>`;
 const check = (name, on, t) => h`<label class="check"><input type="checkbox" name="${name}" value="1"${on && new Raw(' checked')}><span>${t}</span></label>`;
-const boxes = (e, there) => DETAILS.filter((d) => !!d[3] === there).map(([k, l, eg]) => PICKS[k] ? picks(k, l, e.details?.[k], [...new Set([...lined(e.more?.[k]), ...lined(TEMPLATES[e.t]?.d[k]), ...PICKS[k]])], { eg }) : h`<label>${l}<textarea name="d_${k}" rows="2" maxlength="500" placeholder="${eg}">${e.details?.[k]}</textarea></label>`);
+const boxes = (e, there) => DETAILS.filter((d) => !!d[3] === there).map(([k, l, eg]) => PICKS[k] ? picks(k, l, e.details?.[k], [...new Set([...lined(e.more?.[k]), ...lined(TEMPLATES[e.t]?.d[k]), ...PICKS[k]])], k === 'drinks' ? { eg, show: 8, hint: "Worth saying either way. People like to know before they arrive." } : { eg }) : h`<label>${l}<textarea name="d_${k}" rows="2" maxlength="500" placeholder="${eg}">${e.details?.[k]}</textarea></label>`);
 const lined = (x) => x || [];
 const num = (name, v, opts) => h`<select name="${name}">${!opts.some(([k]) => +k === +v) && h`<option value="${v}" selected>${v}</option>`}${opts.map(([k, t]) => h`<option value="${k}"${+k === +v && new Raw(' selected')}>${t}</option>`)}</select>`;
 const HOURS = [[1, 'An hour'], [1.5, 'An hour and a half'], [2, 'Two hours'], [2.5, 'Two and a half hours'], [3, 'Three hours'], [4, 'Four hours'], [5, 'Five hours'], [8, 'Most of a day']];
