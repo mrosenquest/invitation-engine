@@ -1,5 +1,5 @@
 import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate, webLink, selfServe, hostBuys, toUtc } from './util.js';
-import { ensure, settings, setting, load, publicView, askView, openTo, replyView, all, one, run, makeNext, isRepeat } from './db.js';
+import { ensure, settings, setting, load, publicView, askView, openTo, replyView, all, one, run, makeNext, isRepeat, bySoon } from './db.js';
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, askMail } from './mail.js';
 import * as V from './views.js';
 import { demo } from './demo.js';
@@ -18,7 +18,7 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event cancelled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back. No harm done.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back. No harm done.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
 
 /* ---------- replies: one path for people and for other engines ---------- */
 function readReply(b, ev) {
@@ -213,7 +213,7 @@ async function openEvents(c, path, method, phone) {
 /* ---------- friends who host ----------
    They get the same pages as the site's owner, for their own events only, and only with a link from the last day. */
 const MOST = 10;
-const owned = async (db, email) => { const out = []; for (const r of await all(db, 'SELECT id FROM events WHERE owner = ? ORDER BY id DESC LIMIT 60', email)) out.push(await load(db, 'id', r.id)); return out.sort((a, b) => a.last - b.last); };
+const owned = async (db, email) => { const out = []; for (const r of await all(db, 'SELECT id FROM events WHERE owner = ? ORDER BY id DESC LIMIT 60', email)) out.push(await load(db, 'id', r.id)); return out.sort(bySoon); };
 async function friend(c, path, method, phone) {
   const db = c.env.DB, h = phone && await one(db, 'SELECT * FROM hosts WHERE email = ?', phone.email);
   if (!phone) return go('/mine');
@@ -272,7 +272,7 @@ async function guest(c, path, method) {
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
       return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, open: c.host, token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')], fresh: url.searchParams.get('m') === 'yes' });
     const b = fromForm(await req.formData()), r = await changeReply(c, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${m[1]}?m=saved`);
@@ -341,7 +341,7 @@ async function refresh(c, inv, tell) {
   if (tell && s.email && p.next && !inv.data.next) await queue(env, s, { to: s.email, subject: `Next one: ${p.title}`, text: `${p.host} has a date for the next ${p.title}.\n\nReply from your engine:\n${origin}/host/invites/add?url=${encodeURIComponent(p.next)}` });
   else if (tell && s.email && key(p) !== key(inv.data)) {
     const f = p.options.find((o) => o.id === p.chosen);
-    await queue(env, s, { to: s.email, subject: `${p.cancelled ? 'Cancelled' : f && !inv.data.chosen ? "It's on" : 'Updated'}: ${p.title}`, text: `${p.host}'s invite changed.\n\n${p.cancelled ? 'It was cancelled.' : f ? `When: ${when(f)}${p.location ? `\nWhere: ${p.location}` : ''}` : 'The date options are different now.'}\n\n${origin}/host/invites/${inv.id}` });
+    await queue(env, s, { to: s.email, subject: `${p.cancelled ? 'Canceled' : f && !inv.data.chosen ? "It's on" : 'Updated'}: ${p.title}`, text: `${p.host}'s invite changed.\n\n${p.cancelled ? 'It was canceled.' : f ? `When: ${when(f)}${p.location ? `\nWhere: ${p.location}` : ''}` : 'The date options are different now.'}\n\n${origin}/host/invites/${inv.id}` });
   }
   await run(env.DB, 'UPDATE invites SET data = ?, reply = ?, checked = ?, gone = 0 WHERE id = ?', JSON.stringify(p), JSON.stringify(reply), Date.now(), inv.id);
   return { ...inv, data: p, reply, gone: 0 };
@@ -429,7 +429,7 @@ async function host(c, path, method) {
   if (path === '/host/settings/hosts' && method === 'POST') return hosts(c);
   if (path === '/host') {
     const evs = []; for (const r of await all(db, 'SELECT id FROM events ORDER BY id DESC LIMIT 60')) evs.push(await load(db, 'id', r.id));
-    evs.sort((a, b) => a.last - b.last);
+    evs.sort(bySoon);
     return html(V.dashboard(evs, (await all(db, 'SELECT * FROM invites ORDER BY id DESC')).map(invite), s, { msg }));
   }
   if (path === '/host/settings') {

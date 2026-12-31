@@ -26,6 +26,10 @@ Each template changes what's in the middle of the room: a card table, easels in 
 - Name the thing people are quietly worried about, then remove it. "Steering assist carries no shame."
 - New ones go in `src/templates.js`, and new furniture in `src/plan.js`.
 
+## Quick and everything
+
+Long pages fold. A closed part shows its name and what's inside, in the host's own words, so closed is a summary and never a mystery. One switch opens or closes the lot. The host's form asks for a name, a date and a place, then offers Create. Everything after that is a bonus.
+
 ## Going out
 
 An outing gets a map instead of a floor plan: the place in the middle, a street lamp for the lamp, where to meet, and a dotted path to whatever comes after. Indoor places have walls. Open-air ones have a dotted edge.
@@ -42,6 +46,7 @@ Blank boxes make people freeze, so offer answers.
 - Useful first, funny second. Stairs, allergies, alcohol, THC and nudity are always said plainly.
 - Sober options come first in their list and never sound like the lesser choice.
 - Some answers carry a safety line guests see underneath, like edibles. Those live in `cautions` in `src/util.js` and are never funny.
+- Offer only what could be true. Nobody needs earplugs for brunch. Outing answers that don't fit everywhere are listed in `ONLY` in `src/templates.js`, but access and allergies are always offered.
 - About six on show, the rest under "more", and always a box for your own words.
 
 ## Rooms

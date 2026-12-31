@@ -1,7 +1,7 @@
 // The demo: both sides of the site, with made-up people. It uses the real pages, so it can't fall behind them,
 // and it never touches the database. Whatever a visitor does is carried along in the page's address and nowhere else.
 import { h, endOf, startOf } from './util.js';
-import { tally, publicView, askView, replyView } from './db.js';
+import { tally, bySoon, publicView, askView, replyView } from './db.js';
 import { fromTemplate, TEMPLATES } from './templates.js';
 import * as V from './views.js';
 
@@ -24,7 +24,7 @@ function world(tz, did) {
   const make = (id, key, slug, dates, guests, more = {}) => {
     const t = fromTemplate(key), { details = {}, asks = [], ...rest } = more;
     const options = dates.map(([n, time], i) => ({ id: id * 100 + i, date: day(n), time }));
-    const ev = { ...t, id, slug, tz, options, location: '12 Example St', hide_location: 0, repeat: '', series: slug, next_slug: null, owner: null, owner_name: null, cancelled: +did.has('c' + id), seq: 0, open: '', area: '', shareable: 0, ...rest, details: { ...t.details, map: '12 Example St', ...details } };
+    const ev = { ...t, id, slug, tz, options, location: '12 Example St', hide_location: 0, repeat: '', series: slug, next_slug: null, owner: null, owner_name: null, cancelled: +did.has('c' + id), seq: 0, open: '', area: '', shareable: 0, ...rest, details: { ...t.details, map: rest.location || '12 Example St', ...details } };
     ev.guests = guests.map(([n, name, said, x = {}]) => ({ id: id * 100 + n, token: `t${id * 100 + n}`, name, email: `${name.toLowerCase()}@example.com`, engine: 0, plus_ones: 0, note: '', ticket: 0, listed: 1, via: null, created: 0, ...x,
       ...(Array.isArray(said) ? { status: null, votes: Object.fromEntries(options.map((o, i) => [o.id, said[i]])) } : { status: said, votes: {} }) }));
     // The visitor is always guest 0. Where they start out uninvited or unanswered, they turn up once they've replied.
@@ -56,7 +56,7 @@ function world(tz, did) {
 function priya(tz, did) {
   if (did.has('w')) return [];
   const t = fromTemplate('dinner'), date = new Date(Date.now() + 23 * 864e5).toLocaleDateString('en-CA', { timeZone: tz }), reply = { name: HOST, status: did.get('p') || 'yes', plusOnes: 0, note: '', votes: {}, listed: true };
-  const ev = tally({ ...t, id: 9, slug: 'dinnerout2', tz, location: 'The corner place', hide_location: 0, repeat: '', open: '', cancelled: 0, options: [{ id: 900, date, time: '18:30' }], chosen: 900, asks: [], guests: [{ id: 901, name: HOST, status: reply.status, plus_ones: 0, votes: {}, listed: 1 }, { id: 902, name: 'Ash', status: 'yes', plus_ones: 0, votes: {}, listed: 1 }] });
+  const ev = tally({ ...t, title: 'Dinner out', description: "A small table somewhere we can hear each other.", id: 9, slug: 'dinnerout2', tz, location: 'The corner place', hide_location: 0, repeat: '', open: '', cancelled: 0, options: [{ id: 900, date, time: '18:30' }], chosen: 900, asks: [], guests: [{ id: 901, name: HOST, status: reply.status, plus_ones: 0, votes: {}, listed: 1 }, { id: 902, name: 'Ash', status: 'yes', plus_ones: 0, votes: {}, listed: 1 }] });
   return [{ id: 1, gone: 0, url: 'https://priya.example.com/e/dinnerout2', data: { ...publicView(ev, { host: 'Priya' }, 'https://priya.example.com', true) }, reply }];
 }
 
@@ -79,8 +79,8 @@ export const TIPS = {
   'host/settings': [['<h2 id="hosts">Friends who can host</h2>', "What's a set of keys?", 'Add a friend here and they can make events on your site, in their own name, from their own page. No password, nothing to install. You can take the keys back any time.']],
   'new': [
     ['<h2>When</h2>', "Don't know the date yet?", 'Add a few. Guests mark which ones work, and you pick later.'],
-    ['<h2>Good to know</h2>', 'Do I have to fill all this in?', "No. Pick a kind of night and a date, and you could stop there. Whatever's blank doesn't show. Each answer is one less thing for somebody to wonder about on the way over."],
-    ['<h2>Who</h2>', 'Who ends up seeing this?', 'Whoever you send the link to. It\'s never listed anywhere. You can let past guests ask to come, or let guests pass it along, and both start off.'],
+    ['<h2 id="rest">Already written for you</h2>', 'Do I have to go through all this?', "No. A date is enough, and you could stop there. Whatever's blank doesn't show. Each answer is one less thing for somebody to wonder about on the way over."],
+    ['<div id="f-who">', 'Who ends up seeing this?', 'Whoever you send the link to. It\'s never listed anywhere. You can let past guests ask to come, or let guests pass it along, and both start off.'],
   ],
   'guest': [
     ['<h2>Things you can ask to come to</h2>', "Why can I see something I wasn't invited to?", `You said you'd like to, and ${HOST} left this one open to past guests. You can see roughly where it is, not the address or who's going. ${HOST} won't know you looked, only if you ask.`],
@@ -144,7 +144,7 @@ export async function demo(c, path, method, kit) {
   if (path === '/demo/reply') return post ? show(V.demoReply(HOST), 'host', '') : go('/demo');
 
   /* hosting */
-  if (path === '/demo/host') return show(V.dashboard([...evs].sort((a, b) => a.last - b.last), priya(tz, did), s, { msg }), 'host', 'host', { intro: V.demoIntro(`You're ${HOST}, and these are your events. Tap around. Everyone in here is made up.`) });
+  if (path === '/demo/host') return show(V.dashboard([...evs].sort(bySoon), priya(tz, did), s, { msg }), 'host', 'host', { intro: V.demoIntro(`You're ${HOST}, and these are your events. Tap around. Everyone in here is made up.`) });
   if (path === '/demo/host/settings') return post ? then('/demo/host/settings', 'kept') : show(V.settingsPage(s, { msg, hosts: [{ name: 'Wren', email: 'wren@example.com', n: 1 }] }), 'host', 'host/settings');
   if (path.startsWith('/demo/host/settings/')) return post ? then('/demo/host/settings', 'kept') : go('/demo/host/settings');
   if (path.startsWith('/demo/host/invites')) {

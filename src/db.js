@@ -71,8 +71,11 @@ export function tally(ev) {
   ev.spots = +ev.details.spots || 0; ev.left = ev.spots && ev.final ? Math.max(0, ev.spots - ev.going) : null;
   ev.last = ev.final ? endOf(ev.final, ev.tz, ev.hours) : Math.max(...ev.options.map((x) => endOf(x, ev.tz, ev.hours)));
   ev.over = Date.now() > ev.last;
+  // The date to show and sort by: the one that's set, or the next one still possible.
+  ev.soon = ev.final || ev.options.find((x) => endOf(x, ev.tz, ev.hours) >= Date.now()) || ev.options[0];
   return ev;
 }
+export const bySoon = (a, b) => startOf(a.soon, a.tz) - startOf(b.soon, b.tz);
 export async function load(db, where, val) {
   const ev = await one(db, `SELECT * FROM events WHERE ${where === 'id' ? 'id' : 'slug'} = ?`, val);
   if (!ev) return null;
@@ -123,6 +126,6 @@ export async function openTo(db, email, s, id) {
     AND NOT EXISTS (SELECT 1 FROM guests g WHERE g.event_id = e.id AND g.email = ?1)
     AND NOT EXISTS (SELECT 1 FROM asks a WHERE a.event_id = e.id AND a.email = ?1 AND a.status IN ('yes', 'no')) AND (?3 = 0 OR e.id = ?3) ORDER BY e.id DESC LIMIT 40`, email, (s.email || '').toLowerCase(), id || 0);
   const out = []; for (const r of rows) { const ev = await load(db, 'id', r.id), ask = ev.asks.find((a) => a.email === email); if (!ev.over && !(ev.final && startOf({ ...ev.final, time: ev.final.time || '23:59' }, ev.tz) < Date.now()) && (ask || ev.left !== 0)) out.push({ ev, ask }); }
-  return out.sort((a, b) => a.ev.last - b.ev.last);
+  return out.sort((a, b) => bySoon(a.ev, b.ev));
 }
 export const replyView = (g) => ({ name: g.name, status: g.status, plusOnes: g.plus_ones, note: g.note, votes: g.votes, ticket: !!g.ticket, listed: !!g.listed });

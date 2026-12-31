@@ -115,7 +115,7 @@ No is a good answer and gets the warmest reply. No countdowns, no "Are you sure?
 
 Templates do the writing. Options have character, and there's always room for your own words. Blanks don't show.
 
-- Checked by: `every template is offered`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`
+- Checked by: `every template is offered`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
 - By eye: A new question has ready answers, and is easy to skip.
 
 ### 9. Safety, health and money are said plainly
@@ -184,6 +184,13 @@ A host can let past guests ask to come. The ones who said they'd like to see tho
 
 - Checked by: `nobody is signed up for open events by default`, `open events show, closed ones never do`, `and only to people who asked to see them`, `one host's guests don't see another's unless it's open to everyone here`, `guests are told when an event is open`, `asking can be taken back`, `the choice about other hosts waits until there are some`, `but not on the list until they say so`, `someone taken off the list is not offered it again`, `nobody is left waiting on a canceled event`
 - By eye: A no reads as kind, and nothing hints at who else asked or who's going.
+
+### 19. Quick or thorough, their pick
+
+Every long page works both ways. Quick shows what matters and says what's folded away. Everything opens it all. Hosts start on Quick, since the template has done the writing. Guests start on Everything, so nobody misses the stairs, and a button at the top goes straight to answering. Quick never hides a date, a price or a safety line.
+
+- Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `after replying, the form waits to be asked`
+- By eye: The line under each closed part is enough to decide whether to open it.
 
 ## What it isn't
 

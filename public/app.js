@@ -27,6 +27,8 @@ document.addEventListener('click', async (e) => {
     const el = document.querySelector(b.dataset.copy), was = b.textContent;
     try { await navigator.clipboard.writeText(el.textContent); b.textContent = live.textContent = 'Copied'; setTimeout(() => { b.textContent = was; live.textContent = ''; }, 1600); }
     catch { getSelection().selectAllChildren(el); }
+  } else if (b.dataset.depth) {
+    folds().forEach((d) => { d.open = b.dataset.depth === 'all'; });
   } else if (b.dataset.add) {
     const last = rows.lastElementChild, row = document.getElementById('row').content.firstElementChild.cloneNode(true), d = last?.querySelector('[name=date]').value;
     if (d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + +b.dataset.add); row.querySelector('[name=date]').value = x.toISOString().slice(0, 10); row.querySelector('[name=time]').value = last.querySelector('[name=time]').value; }
@@ -34,3 +36,11 @@ document.addEventListener('click', async (e) => {
     rows.append(row); row.querySelector('[name=date]').focus();
   } else if ('remove' in b.dataset && rows.children.length > 1) { b.closest('li').remove(); live.textContent = 'Date removed'; rows.lastElementChild.querySelector('[name=date]').focus(); }
 });
+
+// Quick or everything: opens or closes every fold at once, and shows which one you're looking at.
+const folds = () => [...document.querySelectorAll('.fold:not(.own)')];
+const mark = () => document.querySelectorAll('[data-depth]').forEach((b) => b.setAttribute('aria-pressed', folds().every((d) => d.open === (b.dataset.depth === 'all'))));
+document.querySelectorAll('.depth').forEach((d) => { d.hidden = false; }); mark();
+document.addEventListener('toggle', mark, true);
+// A mistake inside a closed fold opens it, so the browser can point at it.
+document.addEventListener('invalid', (e) => { for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }, true);

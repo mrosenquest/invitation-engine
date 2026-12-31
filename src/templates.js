@@ -29,6 +29,17 @@ const OUT = {
   home: ['Trains run all night.', "Check the last train, it's early.", 'Rides get pricey right after. Wait ten minutes.', "I'll walk you to the train."],
 };
 export const TIX = ["Can't swing the price? Tell me quietly.", 'General admission, so no assigned seats.', 'Assigned seats. Tell me first and we\'ll sit together.', 'The cheap seats are fine seats.', 'The site adds fees at the end.', 'No refunds.', 'Refunds are easy.', "It'll probably sell out.", "It won't sell out. Take your time.", 'Free if you\'re a member.'];
+// Some answers only make sense at certain outings, named here by what's in the middle of the map. Anything not listed is
+// offered everywhere. Leave access and allergies off this list: those are always worth offering.
+const SHOWS = 'stage rows', TICKETED = 'stage rows gallery diamond stalls lanes', NOT_A_MEAL = 'stage rows gallery gogo diamond trail stalls lanes board';
+export const ONLY = {
+  "There's an intermission.": SHOWS, 'No talking during, plenty after.': SHOWS, 'Earplugs.': 'stage gogo', 'Loud. Earplugs are normal.': 'stage gogo', 'Your ticket, on your phone.': 'stage rows gallery diamond stalls',
+  'Dark, with seats.': 'stage rows gogo', 'Standing the whole time.': 'stage gallery gogo stalls', 'Outside, whatever the weather does.': 'stage rows diamond trail stalls dinner', 'Crowded, but we can hang at the edges.': 'stage gallery gogo stalls diamond', 'Small bag only, they check.': 'stage rows gallery diamond',
+  'Eat before you come.': NOT_A_MEAL, 'We eat first, then go.': NOT_A_MEAL, 'We eat after.': NOT_A_MEAL, "There's food there.": NOT_A_MEAL, 'Outside snacks are allowed.': NOT_A_MEAL, 'Food nearby, for anyone with words left.': NOT_A_MEAL,
+  'General admission, so no assigned seats.': 'stage rows diamond', "Assigned seats. Tell me first and we'll sit together.": 'stage rows diamond', 'The cheap seats are fine seats.': 'stage rows diamond', 'The site adds fees at the end.': TICKETED, 'No refunds.': TICKETED, 'Refunds are easy.': TICKETED, "It'll probably sell out.": TICKETED, "It won't sell out. Take your time.": TICKETED, "Free if you're a member.": TICKETED,
+};
+// An answer that's already been picked is always offered back, wherever it came from.
+export const suits = (options, scene, saved = '') => options.filter((o) => !scene || !ONLY[o] || ONLY[o].split(' ').includes(scene) || saved.split('\n').includes(o));
 export const picksFor = (k, out) => (out && OUT[k]) || PICKS[k];
 export const NOTES_OUT = ["I don't know anyone. Be nice.", "I'll meet you inside.", 'Can we ride over together?', "I'll skip the part after.", "I'll leave early, nothing personal.", 'I need an aisle seat.', "I'll mostly listen.", "I don't drink.", "I don't eat meat."];
 export const NOTES = ["I don't know anyone. Be nice.", 'I might be late.', "I'll leave early, nothing personal.", "I'll mostly listen.", "I don't drink.", "I don't eat meat.", "I'm allergic to cats.", "I'm bringing something.", 'I need a chair with a back.'];
@@ -94,9 +105,9 @@ export const TEMPLATES = {
   gamecafe: { out: 1, name: 'Board game café', line: "Someone else's games. Someone else's dishes.", vibe: 'Loud laughing, low-key', theme: 'marigold', scene: 'board', hours: 3, min: 3, rules: 'leave,listen,circle,cost',
     about: "A table, a wall of games, and staff who explain the rules so none of us have to.",
     d: { space: ['Quiet enough to talk.'], flow: ['Go in whenever. Find me inside.', 'Short games first.'], food: ["There's food there.", 'Separate checks.'], bring: ['Just yourself.'], meet: ['The table is under my name.'] }, more: { flow: ['We have the table for three hours.'] } },
-  dinner: { out: 1, name: 'Dinner out', line: 'A small table, reserved, away from the speaker.', vibe: 'Talkative, low-key', theme: 'tomato', scene: 'dinner', hours: 2, min: 2, rules: 'listen,circle,after,cost',
-    about: "A small table somewhere we can hear each other. The menu's worth a look ahead of time, if you're someone who likes to decide early.",
-    d: { space: ['Quiet enough to talk.'], flow: ["There's a reservation, so no hovering by the door."], food: ['Separate checks.', 'Something without meat on the menu.'], bring: ['Just yourself.'], meet: ['The table is under my name.'] }, more: { flow: ['We order a lot and share.', 'Everyone orders their own.'] } },
+  dinner: { out: 1, name: 'A meal out', line: 'Breakfast, lunch or dinner, away from the speaker.', vibe: 'Talkative, low-key', theme: 'tomato', scene: 'dinner', hours: 2, min: 2, rules: 'listen,circle,after,cost',
+    about: "Brunch, lunch, dinner, or pie at four in the afternoon. A small table somewhere we can hear each other. The menu's worth a look ahead of time, if you're someone who likes to decide early.",
+    d: { space: ['Quiet enough to talk.'], flow: ["There's a reservation, so no hovering by the door."], food: ['Separate checks.', 'Something without meat on the menu.'], bring: ['Just yourself.'], meet: ['The table is under my name.'] }, more: { flow: ['We order a lot and share.', 'Everyone orders their own.'], food: ['Prix fixe: a set menu at a set price.', 'Small plates, meant for sharing.', 'Order at the counter, then find a table.', 'Cash only.', 'The tip is already included.', 'They need the table back at a set time.', 'They charge for no-shows, so tell me if plans change.'] } },
   walk: { out: 1, name: 'A walk somewhere green', line: "Side by side, so there's no eye contact.", vibe: 'Quiet on purpose, low-key', theme: 'fern', scene: 'trail', hours: 2, min: 2, rules: 'leave,listen,wander',
     about: "An easy walk with trees in it. Conversation comes and goes, and nobody minds when it goes.",
     d: { space: ['Outside, whatever the weather does.'], flow: ['The slowest person sets the pace.', 'We turn back whenever.'], bring: ['Comfortable shoes.', 'Water.'], meet: ["I'll be early, so you won't stand there alone."] }, more: { flow: ['Flat the whole way.', 'One real hill.', 'Dogs are welcome.', 'Heavy rain moves it to a café.'] } },

@@ -89,6 +89,9 @@ try {
   pages['host, someone asking'] = await req(`/host/e/${openSlugs[1]}`); pages['host, open editor'] = await req(`/host/e/${openSlugs[1]}/edit`); pages['invite, open'] = await req(`/e/${openSlugs[0]}`, null, {}); pages['/mine'] = await req('/mine', null, {});
   const passer = (await req(`/e/${openSlugs[0]}`, { name: 'Passer', email: 'passer@example.com', status: 'yes' }, {})).to.split('?')[0]; pages['reply, can pass it along'] = await req(passer, null, {});
   const passed = `/e/${openSlugs[0]}?from=${pages['reply, can pass it along'].text.match(/\?from=([\w-]+)/)?.[1]}`; pages['invite, passed along'] = await req(passed, null, {}); await req(`/e/${openSlugs[0]}`, { name: 'Passed to', email: 'to@example.com', status: 'yes', via: passed.split('=')[1] }, {}); pages['host, who invited whom'] = await req(`/host/e/${openSlugs[0]}`);
+  const off = slugOf(await req('/host/new', { title: 'Called off', hours: '2', oid: '', date: day(16), time: '19:00' })), offReply = (await req(`/e/${off}`, { name: 'Regular', email: 'regular@example.com', status: 'yes' }, {})).to.split('?')[0]; await req(`/host/e/${off}/cancel`, {});
+  for (const [k, u, j] of [['host', `/host/e/${off}?m=cancelled`], ['host list', '/host'], ['invite', `/e/${off}`, {}], ['reply', offReply, {}], ['guest list', '/mine', reg]]) pages[`canceled: ${k}`] = await req(u, null, j);
+  const risky = slugOf(await req('/host/new', { title: 'Plain words', hours: '2', oid: '', date: day(17), time: '19:00', d_drinks: 'Edibles, labeled' }));
   const all = Object.entries(pages), down = all.filter(([, r]) => r.status !== 200).map(([k, r]) => `${k} gave ${r.status}`);
   check('every page opens', down.join(', '));
   const outside = all.flatMap(([k, r]) => [...r.text.matchAll(/<(?:script|img|iframe|video|audio|source|embed|object)[^>]* (?:src|data)="([^"]*)"|<link[^>]* href="([^"]*)"/g)].map((m) => m[1] ?? m[2]).filter((u) => /^(https?:)?\/\//.test(u)).map((u) => `${k} loads ${u}`));
@@ -99,7 +102,7 @@ try {
   check('an invite is light enough for a bad signal', size > 160e3 && `${Math.round(size / 1e3)} KB, the most is 160`);
 
   // 5. Accessibility, in a real browser: every room, light and dark, with everything opened up.
-  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard'];
+  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard', 'a host can stop within two screens', 'quick and everything both work', 'a safety line shows even when its part is closed', "a mistake opens the part it's in"];
   let browser; try { const { chromium } = await import('playwright-core'), own = chromium.executablePath(); browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : existsSync(own) ? {} : { channel: 'chrome' }); } catch {}
   if (!browser) { skipped.push(...CHECKS); console.log('  skipped accessibility: no Chrome found. Install it, or put its path in CHROME.'); }
   else {
@@ -124,7 +127,12 @@ try {
       await K.keyboard.press('Tab'); const at = await K.evaluate(() => { const e = document.activeElement; return e.name === 'status' ? 'status' : e.name || (e.matches('.go') ? 'go' : ''); });
       if (at === 'status') await K.keyboard.press('Space'); else if (at === 'name') await K.keyboard.type('Keys Only'); else if (at === 'email') await K.keyboard.type('keys@example.com'); else if (at === 'go') { await K.keyboard.press('Enter'); await K.waitForURL('**/r/**', { timeout: 5000 }).catch(() => {}); break; }
     }
-    check(CHECKS[4], !K.url().includes('/r/') && 'could not get from the top of the invite to a sent reply'); await browser.close();
+    check(CHECKS[4], !K.url().includes('/r/') && 'could not get from the top of the invite to a sent reply');
+    await H.setViewportSize(view); await H.goto(`${base}/host/new?t=concert`); const low = await H.evaluate(() => document.querySelector('.go').getBoundingClientRect().bottom + scrollY); check(CHECKS[5], low > view.height * 2 && `Create is ${Math.round(low)}px down`);
+    const opened = (p) => p.evaluate(() => { const x = [...document.querySelectorAll('.fold:not(.own)')]; return `${x.filter((d) => d.open).length}/${x.length} ${[...document.querySelectorAll('[aria-pressed=true]')].map((b) => b.textContent)}`; }), a0 = await opened(H); await H.getByRole('button', { name: 'Everything', exact: true }).click(); await wait(100); const a1 = await opened(H);
+    await G.setViewportSize(view); await G.goto(`${base}/e/${risky}`); const b0 = await opened(G), care0 = await G.locator('.closed').isVisible(); await G.getByRole('button', { name: 'Quick', exact: true }).click(); await wait(100); const b1 = await opened(G), care1 = await G.locator('.closed').isVisible();
+    check(CHECKS[6], (a0 !== '0/8 Quick' || a1 !== '8/8 Everything' || b0 !== '1/1 Everything' || b1 !== '0/1 Quick') && [a0, a1, b0, b1].join(', ')); check(CHECKS[7], (care0 || !care1) && 'the edibles line is missing, or doubled');
+    await H.goto(`${base}/host/new?t=concert`); await H.fill('[name=date]', day(9)); await H.evaluate(() => { document.querySelector('[name=buyby]').value = '2020-01-01'; }); await H.locator('.go').first().click(); await wait(300); check(CHECKS[8], !(await H.evaluate(() => document.querySelector('[name=buyby]').closest('details').open)) && 'the ticket part stayed closed'); await browser.close();
   }
 
   // 6. Tone, on everything a person would read, emails included.

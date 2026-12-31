@@ -127,6 +127,21 @@ try {
   await A.req(`/mine/${nt}/phones`, {}, { jar: {} }); ok('forget every phone', !(await A.req('/mine', null, { jar: ph })).text.includes('Second thing'));
   await A.req(`/mine/${nt}/delete`, {}, { jar: {} });
   ok('delete all removes only theirs', !A.q("SELECT * FROM guests WHERE email = 'kit@example.com'").length && !A.q('SELECT * FROM passes').length && A.q("SELECT * FROM guests WHERE email = 'other@example.com'").length === 1);
+  // quick, or everything
+  { const f = (await A.req('/host/new?t=dinner')).text, stop = f.indexOf('Create invite</button>'), folded = f.indexOf('<details class="fold"');
+    ok('the form asks for a date, then offers to stop', stop > f.indexOf('name="date"') && stop < folded && f.indexOf('name="location"') < stop);
+    ok("closed parts say what's in them", f.includes('<small>Quiet enough to talk. There&#39;s a reservation') && f.includes('Invite only. No limit. Guests see who&#39;s coming.'));
+    ok('a meal out covers any meal, and its surprises', f.includes('Prix fixe: a set menu') && f.includes('Brunch, lunch, dinner'));
+    const seats = ["There's an intermission.", 'Earplugs.', 'No refunds.', 'The cheap seats are fine seats.'].map((x) => `value="${x.replace(/'/g, '&#39;')}"`), show = (await A.req('/host/new?t=concert')).text, all = [...T.TIX, ...['space', 'flow', 'food', 'drinks', 'access', 'bring', 'meet', 'after'].flatMap((k) => T.picksFor(k, true))];
+    ok('options suit the outing', seats.every((x) => !f.includes(x) && show.includes(x)) && Object.keys(T.ONLY).every((k) => all.includes(k)) && Object.values(T.ONLY).join(' ').split(' ').every((k) => T.SCENES.some((x) => x[0] === k)) && T.suits(['No refunds.'], 'dinner', 'No refunds.').length === 1);
+    const at = async (title, days) => { const b = new URLSearchParams({ title, hours: '2', min_people: '2', spots: '6' }); for (const x of days) { b.append('oid', ''); b.append('date', day(x)); b.append('time', '19:00'); } return (await A.req('/host/new', b)).to.match(/e\/(\w{10})/)[1]; };
+    await at('Sooner poll', [20, 40]); const mid = await at('Middle one', [30]), list = (await A.req('/host')).text; ok("a host's list runs in date order", list.indexOf('Sooner poll') > 0 && list.indexOf('Sooner poll') < list.indexOf('Middle one'));
+    let g = (await A.req(`/e/${mid}`, null, { jar: {} })).text; ok('answering is one tap from the top', g.includes('href="#reply"') && g.includes('<form id="reply"') && g.includes('Needs at least 2 people'));
+    const rep = (await A.req(`/e/${mid}`, { name: 'One', email: 'one@example.com', status: 'yes' }, { jar: {} })).to.split('?')[0]; g = (await A.req(rep, null, { jar: {} })).text;
+    ok('after replying, the form waits to be asked', /<details class="fold own"><summary><h3>Change my answer/.test(g) && /<details class="fold own" open>/.test((await A.req(rep, { name: '', status: 'yes' }, { jar: {} })).text) && /<details class="fold own" open>/.test((await A.req(rep)).text));
+    ok('the head count reads clearly', (await A.req(`/host/e/${mid}`)).text.includes('1 going. 5 spots left. You wanted at least 2.')); await A.req(`/e/${mid}`, { name: 'Two', email: 'two@example.com', status: 'yes' }, { jar: {} });
+    ok('and stops asking once there are enough', !(await A.req(`/e/${mid}`, null, { jar: {} })).text.includes('Needs at least') && !(await A.req(`/host/e/${mid}`)).text.includes('You wanted'));
+    d = A.db(); d.exec("DELETE FROM events WHERE title IN ('Sooner poll', 'Middle one')"); d.close(); }
   // outings and tickets
   const night = (o) => ({ title: 'The band', hours: '3', oid: '', date: day(8), time: '20:00', out: '1', scene: 'stage', location: 'The Venue', ...o });
   r = await A.req('/host/new?t=concert'); ok('an outing asks outing questions', r.text.includes('Meeting up') && r.text.includes('Tickets and cost') && !r.text.includes('Finding the door') && !r.text.includes('>Animals<') && !r.text.includes('Same place as'));
