@@ -599,7 +599,7 @@ const outsider = (req, url) => { const from = req.headers.get('origin'); return 
 async function signed(res, req, env) {
   if (!/^text\/html/.test(res.headers.get('content-type') || '')) return res;
   let by = ''; try { await ensure(env.DB); by = V.signature(await settings(env.DB, req.cf)); } catch { /* unsigned */ }
-  return new Response((await res.text()).replaceAll(V.SIGNED, () => by), res);
+  const t = (await res.text()).replaceAll(V.SIGNED, () => by); return new Response(env.BETA ? V.beta(t) : t, res);
 }
 export default {
   async fetch(req, env, ctx) { return signed(await answer(req, env, ctx), req, env); },

@@ -13,6 +13,8 @@ const n = (x, s, p = s + 's') => `${x} ${x === 1 ? s : p}`;
 export const SIGNED = '<!--signed-->';
 const MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H16L20 13H4ZM12 13V21M8 21H16"/></svg>';
 export const signature = (s) => s?.contact ? String(h`<span>Run by ${s.host}, <a href="mailto:${s.contact}">${s.contact}</a></span>`) : '';
+// The test copy says so on every page, in the tab, and on the card a texted link shows.
+export const beta = (t) => t.replace('<title>', '<title>Test: ').replace('property="og:title" content="', '$&Test: ').replace(/<body class="[^"]*">/, '$&<p class="beta">Test copy. Things here may change or disappear.</p>');
 export const page = ({ title, theme: t = 'fern', hero, body, host, og, art }) => '<!doctype html>' + h`<html lang="en-US"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title><meta name="robots" content="noindex">${og && h`<meta property="og:title" content="${og.title}"><meta property="og:description" content="${og.text}">${og.origin && h`<meta property="og:image" content="${og.origin}/cards/${theme(t)}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="A lamp, and the words: You're invited."><meta name="twitter:card" content="summary_large_image">`}`}
 <link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>

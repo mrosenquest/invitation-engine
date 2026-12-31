@@ -345,6 +345,11 @@ try {
     ok('an odd contact email is refused', (await A.req('/host/settings', { ...S0, contact: 'nope' })).status === 400); await A.req('/host/settings', { ...S0, contact: 'hello@example.com' });
     const after = await Promise.all(['/', '/about', '/demo', '/demo/host', '/mine', '/e/nothinghere'].map(look)); ok('and shows everywhere once they do', after.every((t) => t.includes('Run by Michael, <a href="mailto:hello@example.com">')) && !after.some((t) => t.includes('michael@example.com')));
     await A.req('/host/settings', S0); }
+  { // The test copy
+    const { beta } = await import('../src/views.js'), { deliver } = await import('../src/mail.js'), real = (await A.req(`/e/${slug}`, null, { jar: {} })).text, t = beta(real), sent = [], mail = (env) => deliver({ ...env, EMAIL: { send: async (m) => sent.push(m.subject) } }, { from: 'a@example.com', host: 'A' }, { email: 'b@example.com', subject: 'Soup', body: '' });
+    await mail({ BETA: '1' }); await mail({});
+    ok("the test copy says it's a test", t.includes('<title>Test: ') && t.includes('og:title" content="Test: ') && t.includes('<p class="beta">') && sent[0] === 'Test: Soup');
+    ok('the real one never does', !real.includes('Test: ') && !real.includes('class="beta"') && sent[1] === 'Soup'); }
   ok('about page', (await A.req('/about', null, { jar: {} })).text.includes('Get your own'));
   r = await A.req('/setup.txt', null, { jar: {} }); ok('setup guide is readable as plain text', r.status === 200 && /^text\/plain/.test(r.h.get('content-type')) && r.text.includes('HOST_PASSWORD'));
   await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);

@@ -16,4 +16,5 @@ Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime d
 - The demo in `src/demo.js` reuses the real pages with made-up data, and slots tips in after exact bits of their HTML. Change a heading and the tests will say which tip lost its place.
 - Run `npm test` as you go. It runs two engines side by side.
 - Before you call anything done, run `npm run preflight`, then go through the list it prints by looking at real pages. A new feature adds its checks to `docs/PRODUCT.md`.
-- A push to `main` goes live. Ask the owner first, every time.
+- New ideas go on the `beta` branch, which has its own site and database. `main` is what real guests see. Never deploy `beta` without `--env beta`.
+- A push to `main` goes live. Ask the owner first, every time, for either branch.

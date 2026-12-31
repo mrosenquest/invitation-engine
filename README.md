@@ -85,6 +85,8 @@ A reply is JSON: `{"name", "note", "plusOnes", "status", "votes", "listed"}`. Se
 
 `npm install`, copy `.dev.vars.example` to `.dev.vars` and set a password, then `npm run dev`. `npm test` runs two engines side by side and checks every flow, including replies between them (Node 22.13 or later). There are no runtime dependencies.
 
+**Trying things out first.** `npx wrangler deploy --env beta` makes a second copy called `invitation-engine-beta`, with its own database and password. Every page and email from it says it's a test. Work on a `beta` branch, and merge to `main` when it's ready.
+
 What it is, what it promises and what it won't become is in [docs/PRODUCT.md](docs/PRODUCT.md). `npm run preflight` checks a build against it, including an upgrade from the version you have live. How it should look and sound is in [docs/HOUSE-STYLE.md](docs/HOUSE-STYLE.md).
 
 MIT licensed. The typefaces are Corben and Bricolage Grotesque, under the SIL Open Font License.

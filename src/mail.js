@@ -13,7 +13,7 @@ export async function queue(env, s, m) {
 }
 export async function deliver(env, s, m) {
   await env.EMAIL.send({
-    to: m.email, from: { email: s.from, name: m.sender || s.host }, ...(m.reply || s.email ? { replyTo: m.reply || s.email } : {}), subject: m.subject, text: m.body,
+    to: m.email, from: { email: s.from, name: m.sender || s.host }, ...(m.reply || s.email ? { replyTo: m.reply || s.email } : {}), subject: (env.BETA ? 'Test: ' : '') + m.subject, text: m.body,
     ...(m.ics ? { attachments: [{ content: b64(m.ics), filename: 'invite.ics', type: 'text/calendar', disposition: 'attachment' }] } : {}),
   });
 }

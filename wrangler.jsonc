@@ -10,5 +10,15 @@
   "d1_databases": [{ "binding": "DB", "database_name": "invitation-engine" }],
   "send_email": [{ "name": "EMAIL" }],
   "triggers": { "crons": ["*/15 * * * *"] },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // A second copy for trying things out, with its own database, password and address. Optional.
+  // Only "wrangler deploy --env beta" touches it. A plain deploy never does.
+  "env": {
+    "beta": {
+      "name": "invitation-engine-beta",
+      "vars": { "BETA": "1" },
+      "d1_databases": [{ "binding": "DB", "database_name": "invitation-engine-beta" }],
+      "send_email": [{ "name": "EMAIL" }]
+    }
+  }
 }

@@ -142,7 +142,7 @@ One engine can read and answer another's invites. Nobody can push anything at an
 
 Free to run without email, about $5 a month plus a domain with it. Set up from a browser. Updates never lose an event or a reply. Nothing in the code belongs to one particular host.
 
-- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello shows once and gets out of the way`
+- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `the test copy says it's a test`, `the real one never does`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello shows once and gets out of the way`
 - By eye: No real person's name, address, domain or neighborhood in the code, the docs or the examples. The demo shows new features too, with a tip where one needs explaining. New features are off, or harmless, until someone turns them on. Prices quoted on the About page are still right.
 
 ### 13. It works on the phone in your hand
