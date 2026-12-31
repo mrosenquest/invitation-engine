@@ -274,6 +274,22 @@ try {
   const bd = B.db(); bd.exec('UPDATE invites SET checked = 0'); bd.close(); await B.cron(); await wait(); ok("Adam's engine learns of the next one", B.q('SELECT data FROM invites').some((x) => JSON.parse(x.data).next.endsWith(nx[0].slug)));
   const st3 = A.q('SELECT token FROM followers')[0].token; ok('stop link asks first', (await A.req(`/stop/${st3}`, null, { jar: {} })).text.includes('Yes, stop') && A.q('SELECT * FROM followers').length === 1);
   await A.req(`/stop/${st3}`, {}, { jar: {} }); ok('stop link works', A.q('SELECT * FROM followers').length === 0);
+  // passing it along
+  { const mkS = async (o) => (await A.req('/host/new', { title: 'Pass it on', hours: '2', oid: '', date: day(8), time: '19:00', show_names: '1', ...o })).to.match(/e\/(\w{10})/)[1], join_ = (path, name, more) => A.req(path, { name, email: `${name.toLowerCase()}@example.com`, status: 'yes', names: '1', ...more }, { jar: {} }), codeIn = (t) => t.match(/\?from=([a-z0-9]+-[0-9a-f]{12})/)?.[1];
+    const off = await mkS({}), no1 = (await join_(`/e/${off}`, 'Plain')).to.split('?')[0]; ok('nothing to pass along unless the host says so', !codeIn((await A.req(no1, null, { jar: {} })).text));
+    const on = await mkS({ shareable: '1' }), l1 = (await join_(`/e/${on}`, 'Inviter')).to.split('?')[0], t1 = (await A.req(l1, null, { jar: {} })).text, code = codeIn(t1);
+    ok('each guest gets their own link', !!code && !l1.includes(code.split('-')[1])); const landing = await A.req(`/e/${on}?from=${code}`, null, { jar: {} });
+    ok('both people are told the host can see it', t1.includes('Michael sees that you invited them') && landing.text.includes('A guest passed this along to you. Michael will see which one') && !landing.text.includes('Inviter'));
+    ok('the usual link says nothing about it', !(await A.req(`/e/${on}`, null, { jar: {} })).text.includes('passed this along'));
+    A.log = ''; const l2 = (await join_(`/e/${on}`, 'Friendly', { via: code })).to.split('?')[0]; await wait(1000); const hp = (await A.req(`/host/e/${on}`)).text; ok('host sees who invited whom', hp.includes('Invited by Inviter') && (hp.match(/Invited by/g) || []).length === 1);
+    ok('other guests never see who invited whom', !(await A.req(l2, null, { jar: {} })).text.includes('Invited by') && !/via|Invited/.test(JSON.stringify(await (await fetch(A.base + l2.replace('/r/', '/api/r/'))).json())));
+    const c2 = codeIn((await A.req(l2, null, { jar: {} })).text), forged = `${c2.split('-')[0]}-${code.split('-')[1]}`; await join_(`/e/${on}`, 'Forger', { via: forged }); const other = await mkS({ title: 'Elsewhere', shareable: '1' }); await join_(`/e/${other}`, 'Wrongdoor', { via: code });
+    ok('made-up links say nothing', A.q("SELECT via FROM guests WHERE name IN ('Forger', 'Wrongdoor')").every((x) => x.via === null) && (await A.req(`/e/${on}?from=zz-<b>`, null, { jar: {} })).status === 200);
+    const bad = await A.req(`/e/${on}`, { name: '', email: 'x@example.com', via: code }, { jar: {} }); ok('a mistake on the form keeps the link', bad.status === 400 && bad.text.includes(`name="via" value="${code}"`));
+    await A.req(l2, { name: 'Friendly', status: 'maybe' }, { jar: {} }); ok('changing an answer keeps who invited them', A.q("SELECT via FROM guests WHERE name = 'Friendly'")[0].via !== null);
+    await A.req(l1, { name: 'Inviter', status: 'no' }, { jar: {} }); ok('a no has nothing to pass along', !codeIn((await A.req(l1, null, { jar: {} })).text));
+    await A.req(l1 + '/delete', {}, { jar: {} }); ok('deleting your reply takes your name off who you invited', A.q("SELECT via FROM guests WHERE name = 'Friendly'")[0].via === null && !(await A.req(`/host/e/${on}`)).text.includes('Invited by') && !(await A.req(`/e/${on}?from=${code}`, null, { jar: {} })).text.includes('passed this along'));
+    d = A.db(); d.exec("DELETE FROM events WHERE title IN ('Pass it on', 'Elsewhere')"); d.close(); }
   // the demo
   { const count_ = () => ['events', 'options', 'guests', 'outbox', 'known', 'asks'].map((t) => A.q(`SELECT COUNT(*) n FROM ${t}`)[0].n).join(), was = count_(), anyone = { jar: {} };
     const ch = await A.req('/demo', null, anyone), kinds = [...new Set([...ch.text.matchAll(/\/demo\/new\?t=(\w+)/g)].map((m) => m[1]))]; ok('anyone can open the demo', ch.status === 200 && kinds.length > 20 && !ch.text.includes('/host'));

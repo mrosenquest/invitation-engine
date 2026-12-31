@@ -32,10 +32,17 @@ const gone = (o, ev) => endOf(o, ev.tz, ev.hours) < Date.now();
 // Spots, when the host only has so many. Checked again inside the write, so two people can't take the last one.
 const full = (ev, s) => `${ev.left ? `There ${ev.left === 1 ? 'is one spot' : `are ${ev.left} spots`} left.` : 'Every spot is taken.'} Say maybe, and ${ev.owner_name || s.host} will know you'd like in if one opens up.`;
 const ROOM = "(SELECT COALESCE(SUM(1 + plus_ones), 0) FROM guests WHERE event_id = ? AND status = 'yes' AND id <> ?) + ? <= ?";
-const fromForm = (f) => ({ listed: f.has('names') ? !f.get('unlisted') : undefined, ticket: f.has('tix') ? !!f.get('ticket') : undefined, follow: !!f.get('follow'), open: !!f.get('openok'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
+const fromForm = (f) => ({ via: f.get('via') || '', listed: f.has('names') ? !f.get('unlisted') : undefined, ticket: f.has('tix') ? !!f.get('ticket') : undefined, follow: !!f.get('follow'), open: !!f.get('openok'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
 const votes = (db, id, ev, r) => ev.final ? [] : ev.options.map((o) => db.prepare('INSERT INTO votes VALUES (?1,?2,?3) ON CONFLICT DO UPDATE SET answer = ?3').bind(id, o.id, r.votes[o.id]));
 const shut = (ev) => ev.cancelled ? 'This event was canceled.' : ev.over ? 'This event is over.' : '';
 
+// A guest's own link to pass along. It says whose it is without giving away their private one.
+const shareCode = async (s, g) => `${g.id.toString(36)}-${(await hmac(s.secret, 'share:' + g.token)).slice(0, 12)}`;
+const shareLink = async ({ s, origin }, ev, g) => ev.shareable && !ev.cancelled && !ev.over && g.status !== 'no' ? `${origin}/e/${ev.slug}?from=${await shareCode(s, g)}` : '';
+async function sharedBy(s, ev, code) {
+  const g = ev.shareable && typeof code === 'string' && /^[a-z0-9]{1,11}-[0-9a-f]{12}$/.test(code) && ev.guests.find((x) => x.id === parseInt(code, 36));
+  return g && same(code, await shareCode(s, g)) ? g : null;
+}
 async function addReply(c, ev, b, engine) {
   const { env, s, origin } = c, r = readReply(b, ev), email = engine ? null : str(b.email, 200).toLowerCase();
   if (shut(ev)) return { error: shut(ev) };
@@ -49,16 +56,16 @@ async function addReply(c, ev, b, engine) {
     return { error: 'That email has already replied. We sent the private link to it again, so you can change your answer from there.' };
   }
   if (ev.guests.length >= 300 || ev.guests.filter((g) => g.created > Date.now() - 6e5).length >= 40) return { error: 'Too many replies at once. Try again in a few minutes.' };
-  const token = rid(28), need = r.status === 'yes' && ev.spots ? 1 + r.plus : 0;
+  const by = await sharedBy(s, ev, b.via), token = rid(28), need = r.status === 'yes' && ev.spots ? 1 + r.plus : 0;
   let g;
-  try { g = await one(env.DB, 'INSERT INTO guests (event_id, token, name, email, engine, status, plus_ones, note, created, ticket, listed) SELECT ?,?,?,?,?,?,?,?,?,?,?' + (need ? ` WHERE ${ROOM}` : '') + ' RETURNING *', ev.id, token, r.name, email, engine ? 1 : 0, r.status, r.plus, r.note, Date.now(), r.ticket || 0, r.listed || 0, ...(need ? [ev.id, 0, need, ev.spots] : [])); }
+  try { g = await one(env.DB, 'INSERT INTO guests (event_id, token, name, email, engine, status, plus_ones, note, created, ticket, listed, via) SELECT ?,?,?,?,?,?,?,?,?,?,?,?' + (need ? ` WHERE ${ROOM}` : '') + ' RETURNING *', ev.id, token, r.name, email, engine ? 1 : 0, r.status, r.plus, r.note, Date.now(), r.ticket || 0, r.listed || 0, by ? by.id : null, ...(need ? [ev.id, 0, need, ev.spots] : [])); }
   catch (e) { if (/UNIQUE/.test(e.message)) return { error: 'That email has already replied.' }; throw e; }
   if (!g) return { error: full(await load(env.DB, 'id', ev.id), s) };
   const v = votes(env.DB, g.id, ev, r); if (v.length) await env.DB.batch(v);
   if (email) { await run(env.DB, 'DELETE FROM asks WHERE event_id = ? AND email = ?', ev.id, email); if (mailOn(s)) await meet(env.DB, ev, email, r.name, b.open === true); }
   await queue(env, s, write('confirm', ev, s, origin, g));
   if (b.follow && email && ev.repeat) await run(env.DB, 'INSERT INTO followers (series, email, name, token) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', ev.series || ev.slug, email, r.name, rid(28));
-  await alertHost(c, ev, g, r, 'replied');
+  await alertHost(c, ev, g, r, 'replied', by);
   return { token, status: r.status };
 }
 // Remembers whose guest someone is, but only if they've asked to see open events, now or before.
@@ -78,10 +85,10 @@ async function inbox({ env, s }, ev) {
   const h = ev.owner && await one(env.DB, 'SELECT * FROM hosts WHERE email = ?', ev.owner);
   return ev.owner ? h && h.alerts && h.email : s.alerts === '1' && s.email;
 }
-async function alertHost(c, ev, g, r, did) {
+async function alertHost(c, ev, g, r, did, by) {
   const { env, s, origin } = c, to = await inbox(c, ev); if (!to) return;
   const a = ev.final ? { yes: 'Going', maybe: 'Maybe', no: "Can't make it" }[r.status] : ev.options.filter((o) => r.votes[o.id] !== 'no').map((o) => `${when(o)}${r.votes[o.id] === 'maybe' ? ' (if need be)' : ''}`).join('\n') || 'None of the dates work';
-  await queue(env, s, { event: ev.id, to, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
+  await queue(env, s, { event: ev.id, to, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${by ? `\nInvited by ${by.name}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
 }
 async function byToken(db, token) {
   const g = await one(db, 'SELECT event_id FROM guests WHERE token = ?', token);
@@ -135,7 +142,7 @@ async function mine(c, path, method) {
     const row = await one(db, 'SELECT id, event_id FROM guests WHERE id = ? AND email = ?', +m[1], phone.email); if (!row) return missing();
     const ev = await load(db, 'id', row.event_id), g = ev.guests.find((x) => x.id === row.id);
     if (m[2]) return ev.final ? calendar(ev, origin) : missing();
-    const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
     const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : go(`/mine/e/${g.id}?m=saved`);
@@ -237,19 +244,20 @@ async function guest(c, path, method) {
       const g = t && !url.searchParams.has('new') && ev.guests.find((x) => x.token === t);
       // With email on, coming back on the same phone shows the reply without handing over its private link.
       if (g) return go(mailOn(s) && g.email ? `/e/${ev.slug}/me` : `/r/${t}`);
+      const from = url.searchParams.get('from'); if (await sharedBy(s, ev, from)) base.via = from;
       return html(V.invitePage(p, base));
     }
     const f = await req.formData(), b = fromForm(f);
     if (f.get('website')) return go(`/e/${ev.slug}`);
     const r = await addReply(c, ev, b, false);
-    if (r.error) return html(V.invitePage(p, { ...base, error: r.error, values: b }), 400);
+    if (r.error) return html(V.invitePage(p, { ...base, via: await sharedBy(s, ev, b.via) ? b.via : '', error: r.error, values: b }), 400);
     return go(`/r/${r.token}?m=${r.status || 'replied'}`, { 'set-cookie': `r_${ev.slug}=${r.token}; Path=/e/${ev.slug}; Max-Age=31536000; HttpOnly; SameSite=Lax${c.secure}` });
   }
   if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics)?$/))) {
     const ev = await load(env.DB, 'slug', m[1]), t = cookie(req, 'r_' + m[1]), g = ev && t && ev.guests.find((x) => x.token === t);
     if (!g) return ev ? go(`/e/${m[1]}`) : missing();
     if (m[2]) return ev.final ? calendar(ev, origin) : missing();
-    const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { base: `/e/${ev.slug}/me`, phone: true, me: true, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, base: `/e/${ev.slug}/me`, phone: true, me: true, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
     const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : go(`/e/${ev.slug}/me?m=saved`);
@@ -263,7 +271,7 @@ async function guest(c, path, method) {
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
       return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
-    const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')], fresh: url.searchParams.get('m') === 'yes' });
     const b = fromForm(await req.formData()), r = await changeReply(c, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${m[1]}?m=saved`);
@@ -384,7 +392,7 @@ async function signedIn(req, env, s) {
   return !!sig && +exp > Date.now() && same(sig, await sign(env, s, exp));
 }
 function readEvent(f) {
-  const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(join(f.getAll('c_vibe'), f.get('d_vibe') ?? f.get('vibe'), ', '), 160), t: TEMPLATES[f.get('t')] ? f.get('t') : '', details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, k === 'scene' ? (SCENES.some(([x]) => x === f.get('scene')) ? f.get('scene') : '') : k === 'map' ? oneLine(f.get('d_map'), 200) : k === 'rules' ? RULES.filter(([r]) => f.get('rule_' + r)).map(([r]) => r).join(',')   : str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'), open: ['known', 'all'].includes(f.get('open')) ? f.get('open') : '', area: oneLine(f.get('area'), 80),
+  const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(join(f.getAll('c_vibe'), f.get('d_vibe') ?? f.get('vibe'), ', '), 160), t: TEMPLATES[f.get('t')] ? f.get('t') : '', details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, k === 'scene' ? (SCENES.some(([x]) => x === f.get('scene')) ? f.get('scene') : '') : k === 'map' ? oneLine(f.get('d_map'), 200) : k === 'rules' ? RULES.filter(([r]) => f.get('rule_' + r)).map(([r]) => r).join(',')   : str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'), open: ['known', 'all'].includes(f.get('open')) ? f.get('open') : '', area: oneLine(f.get('area'), 80), shareable: +!!f.get('shareable'),
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
   const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
@@ -398,7 +406,7 @@ function readEvent(f) {
   e.options = e.options.filter((o) => !seen.has(o.date + o.time) && seen.add(o.date + o.time)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
   return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : typed && !link ? "That ticket link doesn't look right. Copy the whole address from the ticket page." : e.details.buyby && e.options.every((o) => e.details.buyby > o.date) ? 'The ticket deadline is after the event. Pick an earlier day.' : '' };
 }
-const COLS = ['title', 'description', 'location', 'hide_location', 'show_names', 'plus_ones', 'min_people', 'hours', 'theme', 'vibe', 'details', 'repeat', 'open', 'area'];
+const COLS = ['title', 'description', 'location', 'hide_location', 'show_names', 'plus_ones', 'min_people', 'hours', 'theme', 'vibe', 'details', 'repeat', 'open', 'area', 'shareable'];
 const PAST = "One of those dates has already gone by. Nobody's that late.";
 const col = (e, k) => k === 'details' ? JSON.stringify(e.details) : e[k];
 

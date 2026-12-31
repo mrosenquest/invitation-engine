@@ -148,9 +148,9 @@ US spelling, words, dates and clock: "canceled", "check the box", "Friday, Janua
 
 The sensibility above, kept as a promise. Nobody is presumed to be straight, coupled, a drinker, a parent, or any particular gender, and nothing asks.
 
-Being seen is the guest's call. Before they answer, they're told whether other guests will see their name, and they can stay off the list. A host who changes their mind later can't reveal anyone who wasn't told.
+Being seen is the guest's call. Before they answer, they're told whether other guests will see their name, and they can stay off the list. A host who changes their mind later can't reveal anyone who wasn't told. The same goes for passing an invite along: whoever shares a link, and whoever uses one, is told the host can see it. Other guests can't. It's never counted, ranked or rewarded.
 
-- Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`, `guests are told who sees their name`, `a name can stay off the list`, `turning the list on later reveals nobody`, `an engine that can't say it told them lists nobody`
+- Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`, `guests are told who sees their name`, `a name can stay off the list`, `turning the list on later reveals nobody`, `an engine that can't say it told them lists nobody`, `both people are told the host can see it`, `other guests never see who invited whom`, `made-up links say nothing`, `deleting your reply takes your name off who you invited`
 - By eye: Anything new that shows a guest to other people says so before they reply, and can be turned down.
 
 ### 18. Open means you can ask

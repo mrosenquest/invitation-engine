@@ -33,7 +33,9 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   // listed: they were told other guests can see names, and didn't opt out. Anyone who wasn't told stays off the list.
   ['guests', 'listed', 'INTEGER NOT NULL DEFAULT 0'],
   // open: '' for only who's invited, 'known' for this host's past guests, 'all' for anyone invited to something here. area: roughly where.
-  ['events', 'open', "TEXT NOT NULL DEFAULT ''"], ['events', 'area', "TEXT NOT NULL DEFAULT ''"]];
+  ['events', 'open', "TEXT NOT NULL DEFAULT ''"], ['events', 'area', "TEXT NOT NULL DEFAULT ''"],
+  // shareable: guests get their own link to pass along. via: the guest whose link this person used. Gone if that guest deletes their reply.
+  ['events', 'shareable', 'INTEGER NOT NULL DEFAULT 0'], ['guests', 'via', 'INTEGER REFERENCES guests(id) ON DELETE SET NULL']];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   const tables = [...new Set(ADDED.map(([t]) => t))], cols = await Promise.all(tables.map(async (t) => (await db.prepare(`PRAGMA table_info(${t})`).all()).results.map((x) => x.name)));
@@ -84,7 +86,7 @@ export async function load(db, where, val) {
 }
 // Makes the next one in a repeating series. One transaction, and only if it hasn't been made already.
 export async function makeNext(db, ev, date) {
-  const slug = rid(10), cols = 'title, description, location, hide_location, show_names, plus_ones, min_people, hours, tz, theme, vibe, details, repeat, owner, owner_name, open, area';
+  const slug = rid(10), cols = 'title, description, location, hide_location, show_names, plus_ones, min_people, hours, tz, theme, vibe, details, repeat, owner, owner_name, open, area, shareable';
   const r = await db.batch([
     db.prepare(`INSERT INTO events (slug, series, created, ${cols}) SELECT ?1, COALESCE(series, slug), ?2, ${cols} FROM events WHERE id = ?3 AND next_slug IS NULL AND repeat <> ''`).bind(slug, Date.now(), ev.id),
     db.prepare('INSERT INTO options (event_id, date, time) SELECT id, ?2, ?3 FROM events WHERE slug = ?1').bind(slug, date, ev.final.time),
