@@ -276,7 +276,7 @@ export const askPage = (p, o) => page({ title: p.title, theme: p.theme, art: pla
 export const stopPage = (action) => page({ title: 'Stop these emails', art: lamp(), hero: h`<h1>Stop hearing about these?</h1>`, body: h`<p class="lead">You'll be taken off the list and your address deleted from it.</p><form method="post" action="${action}"><button class="go">Yes, stop</button></form>` });
 const sample = { details: {}, going: 5, replies: 5, chosen: 1 };
 export const home = () => page({ title: 'Invitation Engine', art: plan(sample, { on: true, bare: true }), hero: h`<h1>Parties for introverts</h1><p class="vibe">Everything you'd wonder about, answered before you leave the house.</p>`,
-  body: h`<p class="lead">If someone sent you an invite, use the link they gave you. This page is only the front step.</p><p><a class="btn" href="/about">What this is, and how to get your own</a></p>` });
+  body: h`<p class="lead">If someone sent you an invite, use the link they gave you. This page is only the front step.</p><p><a class="btn" href="/demo">Try it, with pretend people</a></p>` });
 const DEPLOY = `https://deploy.workers.cloudflare.com/?url=${REPO}`;
 export const aboutPage = (origin) => page({ title: 'How Invitation Engine works', art: plan(sample, { on: true, bare: true }), hero: h`<h1>How this works</h1><p class="vibe">For people who read the manual first.</p>`,
   og: { title: 'Invitation Engine', text: 'Parties for introverts. How it works, and how to run your own.' },

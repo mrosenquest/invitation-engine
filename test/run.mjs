@@ -313,6 +313,7 @@ try {
     d = A.db(); d.exec("DELETE FROM events WHERE title IN ('Pass it on', 'Elsewhere')"); d.close(); }
   // the demo
   { const count_ = () => ['events', 'options', 'guests', 'outbox', 'known', 'asks'].map((t) => A.q(`SELECT COUNT(*) n FROM ${t}`)[0].n).join(), was = count_(), anyone = { jar: {} };
+    ok('the front page leads to the demo', (await A.req('/', null, anyone)).text.includes('<a class="btn" href="/demo">'));
     const front = await A.req('/demo', null, anyone); ok('the demo asks who you are', front.status === 200 && front.text.includes('href="/demo/host"') && front.text.includes('href="/demo/guest"'));
     const ch = await A.req('/demo/new', null, anyone), kinds = [...new Set([...ch.text.matchAll(/\/demo\/new\?t=(\w+)/g)].map((m) => m[1]))]; ok('anyone can open the demo', ch.status === 200 && kinds.length > 20);
     const hi = await B.req('/demo', null, { jar: {} }); ok("the hello is only on the maker's own site", !front.text.includes('<dialog') && hi.text.includes("Hi, I'm Robin &#60;Maker&#62;.") && !(await B.req('/demo/host', null, { jar: {} })).text.includes('<dialog'));
