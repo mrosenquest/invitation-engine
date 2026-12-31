@@ -49,22 +49,22 @@ No account, no password, no app, no phone number. Everything else is optional.
 
 ### 2. Never spam
 
-Guests hear about what they said yes, maybe or no to, and nothing else: a confirmation, news from the host, one reminder, and one more if there's a ticket they still need. They hear about the next one in a series only if they ask to. Nothing promotional, ever, including for this project.
+Guests hear about what they said yes, maybe or no to, and nothing else: a confirmation, news from the host, one reminder, and one more if there's a ticket they still need. They hear about the next one in a series only if they ask to. Someone who asks to come to an open event gets one answer. Open events themselves are never announced by email. Nothing promotional, ever, including for this project.
 
-- Checked by: `confirmation went out and left no copy`, `reminder sent once`, `one email about tickets, only to who needs it`, `asking twice sends one link`, `stop link works`
+- Checked by: `confirmation went out and left no copy`, `reminder sent once`, `one email about tickets, only to who needs it`, `asking twice sends one link`, `stop link works`, `asking emails the host once`, `a pass is kind, and already written`
 - By eye: Any new email is on the list above. If it isn't, the list, the README, the About page and the note under the reply button change too, or the email doesn't ship.
 
 ### 3. Guests' details stay with the host
 
 Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No analytics, no trackers, nothing loaded from anyone else.
 
-- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`
+- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `an open event keeps the address, the names and the link back`
 
 ### 4. It forgets
 
-Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Guests can delete themselves sooner.
+Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Guests can delete themselves sooner. The one exception is a guest's own choice: ask to see open events, and the site keeps their name, email and whose guest they were until they turn it off.
 
-- Checked by: `emails deleted after 30 days`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`
+- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`
 
 ### 5. Changing your mind is easy, and doing damage isn't
 
@@ -153,12 +153,19 @@ Being seen is the guest's call. Before they answer, they're told whether other g
 - Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`, `guests are told who sees their name`, `a name can stay off the list`, `turning the list on later reveals nobody`, `an engine that can't say it told them lists nobody`
 - By eye: Anything new that shows a guest to other people says so before they reply, and can be turned down.
 
+### 18. Open means you can ask
+
+A host can leave an event open to asks. Past guests who said they'd like to see those can find it on their own invites page, and ask. The host answers every time, and nobody has to write their own no. Invited guests are told it's open. It starts closed, and it's never public.
+
+- Checked by: `nobody is signed up for open events by default`, `open events show, closed ones never do`, `and only to people who asked to see them`, `one host's guests don't see another's unless it's open to everyone here`, `guests are told when an event is open`, `asking can be taken back`, `but not on the list until they say so`, `someone taken off the list is not offered it again`, `nobody is left waiting on a canceled event`
+- By eye: A no reads as kind, and nothing hints at who else asked or who's going.
+
 ## What it isn't
 
 Good ideas for some other product:
 
 - A way to sell tickets, take payments or split bills
-- A public listing of events, or a way to find strangers
+- A public listing of events, or a way to find strangers. Open events are only for people who've already been a guest here
 - A social network: no feeds, profiles, follower counts or chat
 - A mailing list or marketing tool
 - An app to install, or a service one company runs for everybody

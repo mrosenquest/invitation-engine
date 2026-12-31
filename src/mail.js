@@ -39,7 +39,7 @@ const know = (ev) => {
 // A friend's event speaks in the friend's name, and replies go to them.
 const voice = (s, ev) => ev.owner_name ? { ...s, host: ev.owner_name, site: s.host } : s;
 const sent = (ev) => ev.owner_name ? { sender: ev.owner_name, reply: ev.owner.includes('@') ? ev.owner : null } : {};
-const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over.${s.site ? ` This invite is on ${s.site}'s site, so ${s.site} can see replies too.` : ''}`;
+const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over, unless you asked to see open events here.${s.site ? ` This invite is on ${s.site}'s site, so ${s.site} can see replies too.` : ''}`;
 const Q = { yes: "You're in", maybe: "You're a maybe", no: "You can't make it" };
 
 export function write(kind, ev, s0, origin, g, extra = '') {
@@ -50,6 +50,7 @@ export function write(kind, ev, s0, origin, g, extra = '') {
   if (kind === 'confirm') return ev.final
     ? { ...m, subject: `${Q[g.status]}: ${ev.title}`, text: `Hi ${g.name},\n\n${g.status === 'no' ? `Noted, and no hard feelings. If that changes, the link below still works.` : `${Q[g.status]}.\n\n${at}`}${f}`, ics: g.status === 'no' ? null : file }
     : { ...m, subject: `Got your dates: ${ev.title}`, text: `Hi ${g.name},\n\nThanks, your dates are in. You'll get one email when ${s.host} picks a day.${f}` };
+  if (kind === 'welcome') return { ...m, subject: `${ev.final ? "You're in" : 'Come along'}: ${ev.title}`, ics: file, text: `Hi ${g.name},\n\nYou asked, and ${s.host} said yes. ${ev.final ? `You're down as coming.\n\n${at}` : `There's no date yet. Mark the ones that work for you:\n${origin}/r/${g.token}\n`}${ev.show_names ? "\nGuests who've replied can see each other's names. Yours is off that list unless you add it, from the link below." : ''}${f}` };
   if (kind === 'link') return { ...m, subject: `Your link: ${ev.title}`, text: `Hi ${g.name},\n\nYou'd already replied to this one, so here's your private link again.${f}` };
   if (kind === 'locked') return { ...m, subject: `It's on: ${ev.title}, ${when(ev.final)}`, ics: g.status === 'no' ? null : file,
     text: `Hi ${g.name},\n\n${ev.title} has a date.\n\n${at}\n${{ yes: "You said this one works, so you're on the list.", maybe: 'You said this one works if need be, so you\'re down as a maybe.', no: "You hadn't marked this one as working, so you're down as a no. If that's changed, use the link below." }[g.status]}${f}` };
@@ -59,6 +60,9 @@ export function write(kind, ev, s0, origin, g, extra = '') {
   if (kind === 'reminder') return { ...m, subject: `Coming up: ${ev.title}`, text: `Hi ${g.name},\n\nA reminder that ${ev.title} is nearly here. ${g.status === 'maybe' ? "You're down as a maybe. If you know now, a quick yes or no helps." : 'See you there.'}\n\n${at}${f}` };
   if (kind === 'message') return { ...m, subject: `About ${ev.title}`, text: `Hi ${g.name},\n\n${extra}\n\n${s.host}${f}` };
 }
+// For someone who asked to come. Nobody is left wondering, and nobody has to write the no themselves.
+export const askMail = (kind, ev, s0, origin, a, s = voice(s0, ev)) => ({ event: ev.id, to: a.email, ...sent(ev), subject: `About ${ev.title}`,
+  text: `Hi ${a.name},\n\n${{ no: `Thanks for asking about ${ev.title}. It isn't going to work out this time. There's nothing to read into that, and no need to write back.`, full: `Thanks for asking about ${ev.title}. This one's full up. It was good of you to ask, and asking about another one is always fine.`, cancelled: `You asked about ${ev.title}. It's canceled, so there's nothing left to decide. Thanks for asking.` }[kind]}\n\n${s.host}\n\nYou only get an answer like this when you've asked to come to something. To stop seeing open events, or look at the rest:\n${origin}/mine` });
 // For people who asked to hear about each one of a repeating event.
 export const nextUp = (ev, s0, origin, x, s = voice(s0, ev)) => ({ event: ev.id, to: x.email, ...sent(ev), subject: `Next one: ${ev.title}, ${when(ev.final)}`,
   text: `Hi ${x.name},\n\n${ev.title} is happening again.\n\nWhen: ${when(ev.final)}\n${ev.hide_location ? '' : place(ev)}\nSay if you're coming (or don't, that's allowed):\n${origin}/e/${ev.slug}\n\n${repeatText(ev.repeat, ev.final.date)}. You asked ${s.host} to tell you about each one. To stop:\n${origin}/stop/${x.token}` });

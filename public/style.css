@@ -107,7 +107,7 @@ code{font:.9em ui-monospace,Menlo,monospace;background:var(--line);padding:.1em 
 h3{font-size:1.125rem;font-weight:700;line-height:1.35;margin:2rem 0 .4rem}
 .cost{margin:0 0 1.5rem}.cost div{display:flex;justify-content:space-between;gap:1.5rem;padding:.85rem 0;border-top:1px solid var(--line)}.cost div:last-child{border-bottom:1px solid var(--line)}.cost dt{flex:1}.cost dd{margin:0;font-weight:700;text-align:right;flex:1}
 .know .care{margin-top:.4rem;font-weight:600}
-.cards .under{display:inline-block;margin:0 0 .9rem 5rem;font-size:.9375rem}.follow{display:flex;justify-content:space-between;gap:1rem;padding:.85rem 0;border-top:1px solid var(--line)}
+.cards .under{display:inline-flex;align-items:center;min-height:2.75rem;margin:0 0 .4rem 5rem;font-size:.9375rem}.follow{display:flex;justify-content:space-between;gap:1rem;padding:.85rem 0;border-top:1px solid var(--line)}
 .last{margin-top:2.5rem}
 .tix{border:1.5px solid var(--edge);border-radius:1rem;padding:1.15rem 1.2rem .35rem;margin:1.5rem 0 1.75rem}.tix h2{margin:0 0 .6rem}.tix p{margin-bottom:.7rem}.cash h2{margin-top:.75rem}
 .guests .row form{margin:0}
@@ -115,3 +115,6 @@ h3{font-size:1.125rem;font-weight:700;line-height:1.35;margin:2rem 0 .4rem}
 .names-note{margin:1.5rem 0 .25rem}
 /* very narrow screens, or very big text */
 @media(max-width:22rem){.wrap{width:min(100% - 1.75rem,38rem)}.dates li,.tallies li{gap:.7rem}.leaf{width:3.4rem}.dates .pick span{padding-inline:.35rem;white-space:normal}}
+/* open to asks */
+.asks{border:0;padding:0;margin:0 0 1.6rem;min-width:0}.asks legend{font-weight:600;padding:0;margin-bottom:.2rem}.asks .more{margin-top:.6rem}.asks:has([value=""]:checked) .more{display:none}.asks .check input{border-radius:50%}
+.answers{margin-top:.75rem}.plainlist li{padding-left:0}.plainlist li::before{display:none}

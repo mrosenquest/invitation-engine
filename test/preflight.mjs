@@ -1,9 +1,10 @@
 // Checks a build against docs/PRODUCT.md. Usage: npm run preflight [git ref of the live version, default origin/main]
 import { spawn, execFileSync } from 'node:child_process';
-import { readFileSync, rmSync, symlinkSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, rmSync, symlinkSync, existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { write } from '../src/mail.js';
+import { DatabaseSync } from 'node:sqlite';
+import { write, askMail } from '../src/mail.js';
 const root = resolve(import.meta.dirname, '..'), read = (p) => readFileSync(resolve(root, p), 'utf8'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 process.on('SIGTERM', () => process.exit(1)); process.on('SIGINT', () => process.exit(1));
 const passed = new Set(), failed = [], skipped = [];
@@ -76,6 +77,15 @@ try {
   check('an invite only insists on a name and an email', (!ask && 'there is no reply form') || needs.filter((n) => n !== 'name' && n !== 'email').join(', ') || (bare.status !== 303 && 'a name, an email and a yes was not enough'));
   for (const p of ['/', '/about', '/mine', '/host', '/host/settings']) pages[p] = await req(p);
   pages.reply = await req(bare.to, null, {}); await req(bare.to.split('?')[0], { name: 'Just this', status: 'no' }, {}); pages.no = await req(bare.to.split('?')[0] + '?m=no', null, {});
+  // Open events need email switched on, and someone who has asked to see them.
+  await req('/host/settings', { host: 'Host', tz: 'America/Chicago', email: 'host@example.com', from: 'invites@example.com', keep_days: '30' });
+  await req(`/e/${made}`, { name: 'Regular', email: 'regular@example.com', status: 'yes', openok: '1' }, {});
+  const openSlugs = []; for (const title of ['Open house', 'Asked already']) openSlugs.push(slugOf(await req('/host/new', { title, hours: '3', oid: '', date: day(14), time: '18:00', open: 'known', area: 'North side', d_food: 'Soup', d_access: 'One step.', theme: 'lake' })));
+  await req('/mine', { email: 'regular@example.com' }, {});
+  const dir = resolve(state, 'v3/d1/miniflare-D1DatabaseObject'), data = new DatabaseSync(resolve(dir, readdirSync(dir).find((f) => f.endsWith('.sqlite') && !f.startsWith('metadata')))), pass = data.prepare("SELECT token FROM passes WHERE email = 'regular@example.com'").get().token, ids = openSlugs.map((x) => data.prepare('SELECT id FROM events WHERE slug = ?').get(x).id); data.close();
+  const reg = {}; pages['/mine with open events'] = await req(`/mine/${pass}`, null, reg); await req(`/mine/open/${ids[1]}`, { note: 'I make good soup' }, reg);
+  pages['/mine, asked'] = await req('/mine', null, reg); for (const i of ids) pages[`/mine/open/${i}`] = await req(`/mine/open/${i}`, null, reg);
+  pages['host, someone asking'] = await req(`/host/e/${openSlugs[1]}`); pages['host, open editor'] = await req(`/host/e/${openSlugs[1]}/edit`); pages['invite, open'] = await req(`/e/${openSlugs[0]}`, null, {}); pages['/mine'] = await req('/mine', null, {});
   const all = Object.entries(pages), down = all.filter(([, r]) => r.status !== 200).map(([k, r]) => `${k} gave ${r.status}`);
   check('every page opens', down.join(', '));
   const outside = all.flatMap(([k, r]) => [...r.text.matchAll(/<(?:script|img|iframe|video|audio|source|embed|object)[^>]* (?:src|data)="([^"]*)"|<link[^>]* href="([^"]*)"/g)].map((m) => m[1] ?? m[2]).filter((u) => /^(https?:)?\/\//.test(u)).map((u) => `${k} loads ${u}`));
@@ -91,12 +101,12 @@ try {
   if (!browser) { skipped.push(...CHECKS); console.log('  skipped accessibility: no Chrome found. Install it, or put its path in CHROME.'); }
   else {
     const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), poll = slugOf(await req('/host/new', [['title', 'Which night?'], ['hours', '2'], ['oid', ''], ['date', day(12)], ['time', '19:00'], ['oid', ''], ['date', day(13)], ['time', '']]));
-    const urls = [['/'], ['/about'], ['/mine'], ['/host/login'], ['/e/nothinghere'], ...Object.entries(pages).filter(([k]) => k.startsWith('invite: ')).map(([, r]) => [r.path]), [`/e/${poll}`], [bare.to.split('?')[0]], ['/host', 1], ['/host/settings', 1], ['/host/new', 1], ['/host/new?t=concert', 1], ['/host/new?t=book', 1], [`/host/e/${made}`, 1], [`/host/e/${poll}`, 1], [`/host/e/${made}/edit`, 1]];
+    const urls = [['/'], ['/about'], ['/mine'], ['/host/login'], ['/e/nothinghere'], ...Object.entries(pages).filter(([k]) => k.startsWith('invite: ')).map(([, r]) => [r.path]), [`/e/${poll}`], [bare.to.split('?')[0]], ['/host', 1], ['/host/settings', 1], ['/host/new', 1], ['/host/new?t=concert', 1], ['/host/new?t=book', 1], [`/host/e/${made}`, 1], [`/host/e/${poll}`, 1], [`/host/e/${made}/edit`, 1], [`/e/${openSlugs[0]}`], [`/host/e/${openSlugs[1]}`, 1], [`/host/e/${openSlugs[1]}/edit`, 1], ['/mine', 2], ...ids.map((i) => [`/mine/open/${i}`, 2])];
     const found = { AA: new Set(), AAA: new Set(), small: new Set(), wide: new Set() }, view = { width: 390, height: 844 };
     const guest = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }), owner = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }); await owner.addCookies(Object.entries(jar).filter(([k]) => k === 'host').map(([name, value]) => ({ name, value, url: base })));
-    const G = await guest.newPage(), H = await owner.newPage();
+    const G = await guest.newPage(), H = await owner.newPage(), regular = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }); await regular.addCookies([{ name: 'mine', value: reg.mine, url: base + '/mine' }]); const R = await regular.newPage();
     for (const [u, asHost] of urls) for (const colorScheme of ['light', 'dark']) {
-      const p = asHost ? H : G; await p.emulateMedia({ colorScheme, reducedMotion: 'reduce' }); await p.setViewportSize(view); await p.goto(base + u); await p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })); await p.evaluate(axe);
+      const p = asHost === 2 ? R : asHost ? H : G; await p.emulateMedia({ colorScheme, reducedMotion: 'reduce' }); await p.setViewportSize(view); await p.goto(base + u); await p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })); await p.evaluate(axe);
       const bad = await p.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'wcag2aaa'], resultTypes: ['violations'] })).violations.map((v) => [v.tags.includes('wcag2aaa') ? 'AAA' : 'AA', v.id, `${v.nodes[0].html.slice(0, 70)} ${v.nodes[0].any[0]?.message?.match(/contrast of [\d.]+/)?.[0] || ''}`]));
       for (const [level, id, html] of bad) found[level].add(`${u} ${colorScheme}: ${id} ${html}`);
       if (colorScheme === 'dark') continue;
@@ -116,7 +126,8 @@ try {
 
   // 6. Tone, on everything a person would read, emails included.
   const ev = (d) => ({ id: 1, title: 'T', slug: 's', seq: 0, tz: 'America/New_York', hours: 2, description: '', vibe: '', location: '', repeat: '', final: { id: 1, date: day(9), time: '19:00' }, options: [], details: d });
-  const mails = ['confirm', 'link', 'locked', 'changed', 'cancelled', 'reminder', 'tickets', 'message'].flatMap((k) => ['yes', 'maybe', 'no'].flatMap((status) => [{}, { out: '1', tickets: 'own', price: '$5', buyby: day(5) }].map((d) => { const m = write(k, ev(d), { host: 'Host', from: 'a@example.com', email: 'b@example.com', keep_days: '30' }, base, { id: 1, name: 'G', email: 'g@example.com', status, token: 't' }); return [`email: ${k}`, `${m.subject}\n${m.text}`]; })));
+  const mails = ['confirm', 'welcome', 'link', 'locked', 'changed', 'cancelled', 'reminder', 'tickets', 'message'].flatMap((k) => ['yes', 'maybe', 'no'].flatMap((status) => [{}, { out: '1', tickets: 'own', price: '$5', buyby: day(5) }].map((d) => { const m = write(k, ev(d), { host: 'Host', from: 'a@example.com', email: 'b@example.com', keep_days: '30' }, base, { id: 1, name: 'G', email: 'g@example.com', status, token: 't' }); return [`email: ${k}`, `${m.subject}\n${m.text}`]; })));
+  for (const k of ['no', 'full', 'cancelled']) { const m = askMail(k, ev({}), { host: 'Host', from: 'a@example.com' }, base, { name: 'G', email: 'g@example.com' }); mails.push([`email: ask ${k}`, `${m.subject}\n${m.text}`]); }
   const words = [...all.map(([k, r]) => [k, unescape(r.text.replace(/<!doctype[^>]*>/i, '').replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/ (?:placeholder|aria-label|title)="([^"]*)"/g, '>$1<x').replace(/<[^>]*>/g, ' '))]), ...mails];
   const rude = [[/!/, 'an exclamation mark'], [/\p{Extended_Pictographic}/u, 'an emoji'], [/are you sure|don't miss|hurry|last chance|act now|only \d+ left/i, 'pressure']];
   check('nobody is shouted at or hurried', [...new Set(words.flatMap(([k, t]) => rude.filter(([re]) => re.test(t)).map(([re, what]) => `${k} has ${what} ("${t.slice(Math.max(0, t.search(re) - 25), t.search(re) + 12).replace(/\s+/g, ' ').trim()}")`)))].slice(0, 5).join(', '));

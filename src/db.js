@@ -1,5 +1,5 @@
 // Schema creates itself on first use, so a fresh clone needs no setup commands.
-import { rid, validTz, endOf, details, DETAILS, REPEATS, validDate } from './util.js';
+import { rid, validTz, startOf, endOf, details, DETAILS, REPEATS, validDate } from './util.js';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, location TEXT NOT NULL,
@@ -14,6 +14,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS followers (id INTEGER PRIMARY KEY, series TEXT NOT NULL, email TEXT NOT NULL, name TEXT NOT NULL, token TEXT UNIQUE NOT NULL, UNIQUE(series, email))`,
   `CREATE TABLE IF NOT EXISTS passes (token TEXT PRIMARY KEY, email TEXT NOT NULL, created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS hosts (email TEXT PRIMARY KEY, name TEXT NOT NULL, alerts INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`,
+  // Guests who asked to see open events. owner is whose guest they were: '' for the site's owner, or a friend's email.
+  `CREATE TABLE IF NOT EXISTS known (email TEXT NOT NULL, owner TEXT NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY (email, owner))`,
+  // Asking to come. status: new, yes, no, or undone if they thought better of it.
+  `CREATE TABLE IF NOT EXISTS asks (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created INTEGER NOT NULL, UNIQUE(event_id, email))`,
   `CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, reply TEXT NOT NULL, checked INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)`,
 ];
 const PRIVATE = new Set(['map', 'link', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
@@ -27,7 +31,9 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   // ticket: they've bought it, or paid the host back. nudged: they've had the one email about it.
   ['guests', 'ticket', 'INTEGER NOT NULL DEFAULT 0'], ['guests', 'nudged', 'INTEGER NOT NULL DEFAULT 0'],
   // listed: they were told other guests can see names, and didn't opt out. Anyone who wasn't told stays off the list.
-  ['guests', 'listed', 'INTEGER NOT NULL DEFAULT 0']];
+  ['guests', 'listed', 'INTEGER NOT NULL DEFAULT 0'],
+  // open: '' for only who's invited, 'known' for this host's past guests, 'all' for anyone invited to something here. area: roughly where.
+  ['events', 'open', "TEXT NOT NULL DEFAULT ''"], ['events', 'area', "TEXT NOT NULL DEFAULT ''"]];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   for (const [t, col, type] of ADDED) {
@@ -55,12 +61,13 @@ export const setting = (db, k, v) => run(db, 'INSERT INTO settings VALUES (?1, ?
 export async function load(db, where, val) {
   const ev = await one(db, `SELECT * FROM events WHERE ${where === 'id' ? 'id' : 'slug'} = ?`, val);
   if (!ev) return null;
-  const [o, g, v] = await db.batch([
+  const [o, g, v, k] = await db.batch([
     db.prepare('SELECT * FROM options WHERE event_id = ? ORDER BY date, time').bind(ev.id),
     db.prepare('SELECT * FROM guests WHERE event_id = ? ORDER BY created').bind(ev.id),
-    db.prepare('SELECT v.* FROM votes v JOIN guests g ON g.id = v.guest_id WHERE g.event_id = ?').bind(ev.id)]);
+    db.prepare('SELECT v.* FROM votes v JOIN guests g ON g.id = v.guest_id WHERE g.event_id = ?').bind(ev.id),
+    db.prepare("SELECT * FROM asks WHERE event_id = ? AND status = 'new' ORDER BY created").bind(ev.id)]);
   try { ev.details = details(JSON.parse(ev.details)); } catch { ev.details = {}; }
-  ev.options = o.results; ev.guests = g.results;
+  ev.options = o.results; ev.guests = g.results; ev.asks = k.results;
   for (const x of ev.guests) x.votes = {};
   const by = Object.fromEntries(ev.guests.map((x) => [x.id, x]));
   for (const x of v.results) by[x.guest_id].votes[x.option_id] = x.answer;
@@ -75,7 +82,7 @@ export async function load(db, where, val) {
 }
 // Makes the next one in a repeating series. One transaction, and only if it hasn't been made already.
 export async function makeNext(db, ev, date) {
-  const slug = rid(10), cols = 'title, description, location, hide_location, show_names, plus_ones, min_people, hours, tz, theme, vibe, details, repeat, owner, owner_name';
+  const slug = rid(10), cols = 'title, description, location, hide_location, show_names, plus_ones, min_people, hours, tz, theme, vibe, details, repeat, owner, owner_name, open, area';
   const r = await db.batch([
     db.prepare(`INSERT INTO events (slug, series, created, ${cols}) SELECT ?1, COALESCE(series, slug), ?2, ${cols} FROM events WHERE id = ?3 AND next_slug IS NULL AND repeat <> ''`).bind(slug, Date.now(), ev.id),
     db.prepare('INSERT INTO options (event_id, date, time) SELECT id, ?2, ?3 FROM events WHERE slug = ?1').bind(slug, date, ev.final.time),
@@ -93,9 +100,21 @@ export function publicView(ev, s, origin, replied) {
     protocol: 1, url: `${origin}/e/${ev.slug}`, title: ev.title, description: ev.description, vibe: ev.vibe, host: ev.owner_name || s.host, site: ev.owner_name ? s.host : '', theme: ev.theme, tz: ev.tz, hours: ev.hours,
     details: Object.fromEntries(Object.entries(ev.details).filter(([k]) => replied || (k !== 'pay' && (!ev.hide_location || !PRIVATE.has(k))))),
     location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
-    plusOnes: !!ev.plus_ones, minPeople: ev.min_people, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
+    plusOnes: !!ev.plus_ones, minPeople: ev.min_people, open: ev.open, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, yes, maybe }) => ({ id, date, time, yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
     showNames: !!ev.show_names, names: replied && ev.show_names ? ev.guests.filter((g) => g.listed).filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
+}
+// What someone who wasn't invited sees of an open event. No link, address, directions, head count or names, and not
+// the host's own description, since that was written for people who were invited.
+export const askView = (ev, s) => ({ ...publicView({ ...ev, hide_location: 1 }, s, '', false), url: '', next: '', description: '', location: ev.area, locationHidden: false, going: 0, maybes: 0, replies: 0, spots: 0, left: null, minPeople: 0, open: '', names: [], options: ev.options.map((o) => ({ ...o, yes: 0, maybe: 0 })) });
+// Open events this person may ask about. Being on somebody's list comes from replying to them, and from saying yes to seeing these.
+export async function openTo(db, email, s, id) {
+  const rows = await all(db, `SELECT e.id FROM events e WHERE e.open <> '' AND e.cancelled = 0 AND e.purged = 0 AND COALESCE(e.owner, ?2) <> ?1
+    AND EXISTS (SELECT 1 FROM known k WHERE k.email = ?1 AND (e.open = 'all' OR k.owner = COALESCE(e.owner, '')))
+    AND NOT EXISTS (SELECT 1 FROM guests g WHERE g.event_id = e.id AND g.email = ?1)
+    AND NOT EXISTS (SELECT 1 FROM asks a WHERE a.event_id = e.id AND a.email = ?1 AND a.status IN ('yes', 'no')) AND (?3 = 0 OR e.id = ?3) ORDER BY e.id DESC LIMIT 40`, email, (s.email || '').toLowerCase(), id || 0);
+  const out = []; for (const r of rows) { const ev = await load(db, 'id', r.id), ask = ev.asks.find((a) => a.email === email); if (!ev.over && !(ev.final && startOf({ ...ev.final, time: ev.final.time || '23:59' }, ev.tz) < Date.now()) && (ask || ev.left !== 0)) out.push({ ev, ask }); }
+  return out.sort((a, b) => a.ev.last - b.ev.last);
 }
 export const replyView = (g) => ({ name: g.name, status: g.status, plusOnes: g.plus_ones, note: g.note, votes: g.votes, ticket: !!g.ticket, listed: !!g.listed });
