@@ -142,6 +142,12 @@ try {
     ok('the head count reads clearly', (await A.req(`/host/e/${mid}`)).text.includes('1 going. 5 spots left. You wanted at least 2.')); await A.req(`/e/${mid}`, { name: 'Two', email: 'two@example.com', status: 'yes' }, { jar: {} });
     ok('and stops asking once there are enough', !(await A.req(`/e/${mid}`, null, { jar: {} })).text.includes('Needs at least') && !(await A.req(`/host/e/${mid}`)).text.includes('You wanted'));
     d = A.db(); d.exec("DELETE FROM events WHERE title IN ('Sooner poll', 'Middle one')"); d.close(); }
+  // texting it
+  { const s = (await A.req('/host/new', { title: 'Tea & toast', hours: '2', oid: '', date: day(9), time: '19:00', shareable: '1', theme: 'plum' })).to.match(/e\/(\w{10})/)[1], body = (t) => decodeURIComponent((t.match(/href="sms:\?&amp;body=([^"]*)"/) || [])[1] || '');
+    const says = body((await A.req(`/host/e/${s}`)).text); ok('texting an invite fills in the message', says.startsWith('Tea & toast, ') && says.endsWith(`Can you make it? ${A.base}/e/${s}`));
+    const mine = (await A.req(`/e/${s}`, { name: 'Texter', email: 'texter@example.com', status: 'yes' }, { jar: {} })).to.split('?')[0]; ok('a guest texts their own link', /Want to come\? http\S+\?from=\w+-\w{12}$/.test(body((await A.req(mine, null, { jar: {} })).text)));
+    const pic = (await A.req(`/e/${s}`, null, { jar: {} })).text.match(/og:image" content="([^"]*)"/)[1], got = await fetch(pic); ok('a texted link has a picture', pic === `${A.base}/cards/plum.jpg` && got.status === 200 && got.headers.get('content-type') === "image/jpeg" && (await got.arrayBuffer()).byteLength < 150e3);
+    d = A.db(); d.exec("DELETE FROM events WHERE title = 'Tea & toast'"); d.close(); }
   // outings and tickets
   const night = (o) => ({ title: 'The band', hours: '3', oid: '', date: day(8), time: '20:00', out: '1', scene: 'stage', location: 'The Venue', ...o });
   r = await A.req('/host/new?t=concert'); ok('an outing asks outing questions', r.text.includes('Meeting up') && r.text.includes('Tickets and cost') && !r.text.includes('Finding the door') && !r.text.includes('>Animals<') && !r.text.includes('Same place as'));

@@ -27,6 +27,8 @@ document.addEventListener('click', async (e) => {
     const el = document.querySelector(b.dataset.copy), was = b.textContent;
     try { await navigator.clipboard.writeText(el.textContent); b.textContent = live.textContent = 'Copied'; setTimeout(() => { b.textContent = was; live.textContent = ''; }, 1600); }
     catch { getSelection().selectAllChildren(el); }
+  } else if (b.dataset.share) {
+    navigator.share({ text: document.querySelector(b.dataset.share).textContent }).catch(() => {});
   } else if (b.dataset.depth) {
     folds().forEach((d) => { d.open = b.dataset.depth === 'all'; });
   } else if (b.dataset.add) {
@@ -36,6 +38,9 @@ document.addEventListener('click', async (e) => {
     rows.append(row); row.querySelector('[name=date]').focus();
   } else if ('remove' in b.dataset && rows.children.length > 1) { b.closest('li').remove(); live.textContent = 'Date removed'; rows.lastElementChild.querySelector('[name=date]').focus(); }
 });
+
+// The share menu, where there is one. Closing it without sending is fine.
+if (navigator.share) document.querySelectorAll('[data-share]').forEach((b) => { b.hidden = false; });
 
 // Quick or everything: opens or closes every fold at once, and shows which one you're looking at.
 const folds = () => [...document.querySelectorAll('.fold:not(.own)')];

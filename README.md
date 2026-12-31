@@ -10,6 +10,7 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Going out, too.** Eleven outings, from concerts and ballgames to a walk somewhere green. Each has where to meet, what happens afterward, and a map instead of a floor plan.
 - **Tickets, without the group chat.** Say who's buying, what it costs, where and by when. Guests check off that they've got theirs, or you check off who's paid you back. Set how many spots there are. The site never sells tickets or touches money.
 - **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
+- **Text it from your own phone.** One button opens Messages with the invite written. It comes from you, not a strange number, and the link shows up with a picture.
 - **Quick or thorough.** Hosts can pick a date and stop, or open everything and fuss. Guests can read it all, or skip to answering.
 - **Say what it's like.** Add a one-line vibe, plus the space, food, drinks, animals, bathrooms and access, and what to bring. Leave any blank and it won't show.
 - **Transit first.** Spell out the train, the bus, the bike, the parking, the door and the way home. Add a street address and guests get one-tap transit directions. All of it can stay hidden until they reply.

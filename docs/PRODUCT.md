@@ -147,9 +147,9 @@ Free to run without email, about $5 a month plus a domain with it. Set up from a
 
 ### 13. It works on the phone in your hand
 
-Small, quick and readable in the dark. Replying works even with scripts turned off.
+Small, quick and readable in the dark. Replying works even with scripts turned off. Invites travel by text, from the host's own phone, so the link looks like an invitation when it lands. The site never texts anyone itself.
 
-- Checked by: `one dropped visit can't break the site for the next person`, `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`
+- Checked by: `texting an invite fills in the message`, `a guest texts their own link`, `a texted link has a picture`, `one dropped visit can't break the site for the next person`, `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`
 - By eye: Look at every changed page at 390 pixels wide, light and dark. Date and time boxes behave on an iPhone.
 
 ### 14. The host's side is locked
@@ -189,7 +189,7 @@ A host can let past guests ask to come. The ones who said they'd like to see tho
 
 Every long page works both ways. Quick shows what matters and says what's folded away. Everything opens it all. Hosts start on Quick, since the template has done the writing. Guests start on Everything, so nobody misses the stairs, and a button at the top goes straight to answering. Quick never hides a date, a price or a safety line.
 
-- Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `after replying, the form waits to be asked`
+- Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `nothing sticks out of a part that closes`, `after replying, the form waits to be asked`
 - By eye: The line under each closed part is enough to decide whether to open it.
 
 ## What it isn't

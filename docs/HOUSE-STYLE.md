@@ -68,6 +68,10 @@ The page under the plan is mixed from the wall color, light or dark to match the
 
 A small lamp and the words "Invitation Engine" at the foot of every page, in the same quiet color as the small print. If the host wants to be reachable, their name and email sit beside it. Never bigger, never at the top of an invite, and never in an email.
 
+## The picture on a texted link
+
+One per room, in `public/cards`: the wall, the lamp turned on, and "You're invited". It's the same for every event in that room, so it never promises a cat that isn't there. The title and date come from the event.
+
 ## Type
 
 - **Corben Bold** for titles and headings. It looks upholstered. Sentence case, never all caps.

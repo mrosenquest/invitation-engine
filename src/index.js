@@ -236,7 +236,7 @@ async function guest(c, path, method) {
   let m;
   if ((m = path.match(/^\/e\/([a-z0-9]{10})$/))) {
     const ev = await load(env.DB, 'slug', m[1]); if (!ev) return missing();
-    const base = { action: `/e/${ev.slug}`, mail: mailOn(s), offer: mailOn(s), keep: s.keep_days, og: { title: ev.title, text: `${ev.final ? `${when(ev.final)}.` : 'Help pick a date.'}${ev.vibe ? ` ${ev.vibe}` : ''}` } };
+    const base = { action: `/e/${ev.slug}`, mail: mailOn(s), offer: mailOn(s), keep: s.keep_days, og: { origin, title: ev.title, text: `${ev.final ? `${when(ev.final)}.` : 'Help pick a date.'}${ev.vibe ? ` ${ev.vibe}` : ''}` } };
     const p = publicView(ev, s, origin, false);
     // One link for the whole series: once a date has gone by, it opens the next one.
     if (method === 'GET' && ev.over && ev.next_slug) return go(`/e/${ev.next_slug}`);
