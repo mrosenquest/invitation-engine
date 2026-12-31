@@ -57,7 +57,7 @@ In Cloudflare, open the Worker, then **Settings > Domains & Routes > Add > Custo
 - Emails go out for a confirmation, changes, one reminder the day before, one about tickets if they still need theirs, and messages you write about that event. Guests hear about the next one in a series only if they ask.
 - Guest emails and notes are deleted 30 days after the event. You can change the number.
 - No analytics, tracking pixels or third-party scripts. Cookies only remember a guest's own replies, on their own phone.
-- Other guests can see names if you allow it, never emails.
+- Other guests can see names if you allow it, never emails. People are told before they answer, and anyone can keep their name off the list.
 - Cloudflare hosts the site and sends the mail, so it handles that data on your behalf.
 - Anyone with a guest's private link can change that guest's reply.
 
@@ -74,7 +74,7 @@ Nothing is ever pushed. An engine can only answer when asked, so knowing your ad
 | `POST /api/e/{event}` | Reply. Returns a private `token` |
 | `GET`, `PUT`, `DELETE /api/r/{token}` | Read, change or withdraw that reply |
 
-A reply is JSON: `{"name", "note", "plusOnes", "status", "votes"}`. Use `status` (`yes`, `maybe`, `no`) once a date is set, and `votes` (`{"optionId": "yes"}`) while there are several.
+A reply is JSON: `{"name", "note", "plusOnes", "status", "votes", "listed"}`. Send `listed: true` only if you told them other guests can see their name. Without it, the name stays off the list. Use `status` (`yes`, `maybe`, `no`) once a date is set, and `votes` (`{"optionId": "yes"}`) while there are several.
 
 ## Working on it
 

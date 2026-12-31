@@ -21,7 +21,7 @@ const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The
 
 /* ---------- replies: one path for people and for other engines ---------- */
 function readReply(b, ev) {
-  const r = { name: oneLine(b.name, 60), note: str(b.note, 500), plus: ev.plus_ones ? int(b.plusOnes, 0, 5) : 0, status: null, votes: {}, ticket: selfServe(ev.details) && typeof b.ticket === 'boolean' ? +b.ticket : null };
+  const r = { name: oneLine(b.name, 60), note: str(b.note, 500), plus: ev.plus_ones ? int(b.plusOnes, 0, 5) : 0, status: null, votes: {}, ticket: selfServe(ev.details) && typeof b.ticket === 'boolean' ? +b.ticket : null, listed: ev.show_names && typeof b.listed === 'boolean' ? +b.listed : null };
   if (!r.name) return { error: 'Add your name so the host knows who you are.' };
   const ok = (x) => ['yes', 'maybe', 'no'].includes(x);
   if (ev.final) { if (!ok(b.status)) return { error: "Pick whether you're in, a maybe, or can't make it." }; r.status = b.status; }
@@ -32,7 +32,7 @@ const gone = (o, ev) => endOf(o, ev.tz, ev.hours) < Date.now();
 // Spots, when the host only has so many. Checked again inside the write, so two people can't take the last one.
 const full = (ev, s) => `${ev.left ? `There ${ev.left === 1 ? 'is one spot' : `are ${ev.left} spots`} left.` : 'Every spot is taken.'} Say maybe, and ${ev.owner_name || s.host} will know you'd like in if one opens up.`;
 const ROOM = "(SELECT COALESCE(SUM(1 + plus_ones), 0) FROM guests WHERE event_id = ? AND status = 'yes' AND id <> ?) + ? <= ?";
-const fromForm = (f) => ({ ticket: f.has('tix') ? !!f.get('ticket') : undefined, follow: !!f.get('follow'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
+const fromForm = (f) => ({ listed: f.has('names') ? !f.get('unlisted') : undefined, ticket: f.has('tix') ? !!f.get('ticket') : undefined, follow: !!f.get('follow'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
 const votes = (db, id, ev, r) => ev.final ? [] : ev.options.map((o) => db.prepare('INSERT INTO votes VALUES (?1,?2,?3) ON CONFLICT DO UPDATE SET answer = ?3').bind(id, o.id, r.votes[o.id]));
 const shut = (ev) => ev.cancelled ? 'This event was canceled.' : ev.over ? 'This event is over.' : '';
 
@@ -51,7 +51,7 @@ async function addReply(c, ev, b, engine) {
   if (ev.guests.length >= 300 || ev.guests.filter((g) => g.created > Date.now() - 6e5).length >= 40) return { error: 'Too many replies at once. Try again in a few minutes.' };
   const token = rid(28), need = r.status === 'yes' && ev.spots ? 1 + r.plus : 0;
   let g;
-  try { g = await one(env.DB, 'INSERT INTO guests (event_id, token, name, email, engine, status, plus_ones, note, created, ticket) SELECT ?,?,?,?,?,?,?,?,?,?' + (need ? ` WHERE ${ROOM}` : '') + ' RETURNING *', ev.id, token, r.name, email, engine ? 1 : 0, r.status, r.plus, r.note, Date.now(), r.ticket || 0, ...(need ? [ev.id, 0, need, ev.spots] : [])); }
+  try { g = await one(env.DB, 'INSERT INTO guests (event_id, token, name, email, engine, status, plus_ones, note, created, ticket, listed) SELECT ?,?,?,?,?,?,?,?,?,?,?' + (need ? ` WHERE ${ROOM}` : '') + ' RETURNING *', ev.id, token, r.name, email, engine ? 1 : 0, r.status, r.plus, r.note, Date.now(), r.ticket || 0, r.listed || 0, ...(need ? [ev.id, 0, need, ev.spots] : [])); }
   catch (e) { if (/UNIQUE/.test(e.message)) return { error: 'That email has already replied.' }; throw e; }
   if (!g) return { error: full(await load(env.DB, 'id', ev.id), s) };
   const v = votes(env.DB, g.id, ev, r); if (v.length) await env.DB.batch(v);
@@ -66,7 +66,7 @@ async function changeReply(c, ev, g, b) {
   if (r.error) return r;
   // Someone who's already in keeps their spot, and the host can always squeeze one more in.
   const need = r.status === 'yes' && ev.spots && !c.host && 1 + r.plus > (g.status === 'yes' ? 1 + g.plus_ones : 0) ? 1 + r.plus : 0;
-  const [u] = await env.DB.batch([env.DB.prepare(`UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ?, ticket = COALESCE(?, ticket) WHERE id = ?${need ? ` AND ${ROOM}` : ''}`).bind(r.name, r.note, r.plus, r.status, r.ticket, g.id, ...(need ? [ev.id, g.id, need, ev.spots] : [])), ...votes(env.DB, g.id, ev, r)]);
+  const [u] = await env.DB.batch([env.DB.prepare(`UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ?, ticket = COALESCE(?, ticket), listed = COALESCE(?, listed) WHERE id = ?${need ? ` AND ${ROOM}` : ''}`).bind(r.name, r.note, r.plus, r.status, r.ticket, r.listed, g.id, ...(need ? [ev.id, g.id, need, ev.spots] : [])), ...votes(env.DB, g.id, ev, r)]);
   if (!u.meta.changes) return { error: full(await load(env.DB, 'id', ev.id), c.s) };
   if (!c.host) await alertHost(c, ev, { ...g, name: r.name }, r, 'changed their reply');
   return {};
@@ -270,9 +270,9 @@ function clean(p, url) {
   if (!options.length) return null;
   return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
     plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), spots: int(p.spots, 0, 999), left: Number.isInteger(p.left) && int(p.spots, 0, 999) ? int(p.left, 0, 999) : null, cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
-    names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
+    showNames: typeof p.showNames === 'boolean' ? p.showNames : null, names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
 }
-const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), ticket: r?.ticket === true, votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
+const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), ticket: r?.ticket === true, listed: typeof r?.listed === 'boolean' ? r.listed : undefined, votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
 const invite = (r) => r && { ...r, data: JSON.parse(r.data), reply: JSON.parse(r.reply) };
 
 async function refresh(c, inv, tell) {

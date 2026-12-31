@@ -162,6 +162,21 @@ try {
   d = A.db(); d.exec(`UPDATE options SET date = '${day(-1)}' WHERE event_id = (SELECT id FROM events WHERE slug = '${s11}'); UPDATE events SET details = replace(details, '${day(6)}', '${day(-3)}') WHERE slug = '${s11}'`); d.close(); await A.cron(); await wait();
   ok('the ticket deadline moves with a repeat', JSON.parse(A.q("SELECT details FROM events WHERE title = 'Secret show' ORDER BY id DESC LIMIT 1")[0].details).buyby === day(4));
   d = A.db(); d.exec("DELETE FROM events WHERE title IN ('The band', 'Seats', 'Secret show')"); d.close();
+  // being seen is the guest's call
+  const open_ = (o) => ({ title: 'Seen', hours: '2', oid: '', date: day(8), time: '19:00', ...o });
+  r = await A.req('/host/new', open_({ show_names: '1' })); const sN = r.to.match(/e\/(\w{10})/)[1]; r = await A.req(`/e/${sN}`, null, { jar: {} });
+  ok('guests are told who sees their name', r.text.includes("can see each other's names") && r.text.includes('Keep my name off the list'));
+  const say = (s, name, more) => A.req(`/e/${s}`, { name, email: `${name.toLowerCase()}@example.com`, status: 'yes', ...more }, { jar: {} });
+  await say(sN, 'Loudandproud', { names: '1' }); const shy = (await say(sN, 'Shyone', { names: '1', unlisted: '1' })).to.split('?')[0]; const third = (await say(sN, 'Thirdone', { names: '1' })).to.split('?')[0];
+  const peek = async (u) => (await A.req(u, null, { jar: {} })).text, seen = await peek(third);
+  ok('a name can stay off the list', seen.includes('Loudandproud') && !seen.includes('Shyone') && !JSON.stringify(await (await fetch(A.base + third.replace('/r/', '/api/r/'))).json()).includes('Shyone') && (await A.req(`/host/e/${sN}`)).text.includes('Not on the guest list'));
+  r = await A.req(shy, null, { jar: {} }); ok('the box stays checked', /name="unlisted" value="1" checked/.test(r.text)); await A.req(shy, { name: 'Shyone', status: 'yes', names: '1' }, { jar: {} }); ok('and can be unchecked later', (await peek(third)).includes('Shyone'));
+  r = await A.req('/host/new', open_({ title: 'Later' })); const sL = r.to.match(/e\/(\w{10})/)[1], oL = A.q('SELECT o.id FROM options o JOIN events e ON e.id = o.event_id WHERE e.slug = ?', sL)[0].id; r = await A.req(`/e/${sL}`, null, { jar: {} }); const promised = r.text.includes('Other guests won&#39;t see your name');
+  await say(sL, 'Earlybird'); await A.req(`/host/e/${sL}/edit`, open_({ title: 'Later', oid: String(oL), show_names: '1' })); const late = (await say(sL, 'Latecomer', { names: '1' })).to.split('?')[0], after = await peek(late);
+  ok('turning the list on later reveals nobody', promised && after.includes('Latecomer') && !after.includes('Earlybird'));
+  await fetch(`${A.base}/api/e/${sN}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Oldengine', status: 'yes' }) }); ok("an engine that can't say it told them lists nobody", A.q("SELECT listed FROM guests WHERE name = 'Oldengine'")[0].listed === 0 && !(await peek(third)).includes('Oldengine'));
+  r = await B.req(`/host/invites/add?url=${encodeURIComponent(`${A.base}/e/${sN}`)}`); ok('another engine passes the choice along', r.text.includes('Keep my name off the list'));
+  d = A.db(); d.exec("DELETE FROM events WHERE title IN ('Seen', 'Later')"); d.close();
   // friends who host
   const mineEv = await A.req('/host/new', { title: 'Private to me', hours: '2', oid: '', date: day(9), time: '19:00', location: '9 Hidden Ln', hide_location: '1', d_door: 'Key under the frog' }), s7 = mineEv.to.match(/e\/(\w{10})/)[1], id7 = A.q('SELECT id FROM events WHERE slug = ?', s7)[0].id;
   r = await A.req('/host/settings/hosts', { name: 'Priya', email: 'Priya@Example.com' }); ok('owner hands out keys', r.to.includes('welcomed') && A.q('SELECT email FROM hosts')[0].email === 'priya@example.com');

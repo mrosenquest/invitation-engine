@@ -111,5 +111,7 @@ h3{font-size:1.125rem;font-weight:700;line-height:1.35;margin:2rem 0 .4rem}
 .last{margin-top:2.5rem}
 .tix{border:1.5px solid var(--edge);border-radius:1rem;padding:1.15rem 1.2rem .35rem;margin:1.5rem 0 1.75rem}.tix h2{margin:0 0 .6rem}.tix p{margin-bottom:.7rem}.cash h2{margin-top:.75rem}
 .guests .row form{margin:0}
+/* who sees your name */
+.names-note{margin:1.5rem 0 .25rem}
 /* very narrow screens, or very big text */
 @media(max-width:22rem){.wrap{width:min(100% - 1.75rem,38rem)}.dates li,.tallies li{gap:.7rem}.leaf{width:3.4rem}.dates .pick span{padding-inline:.35rem;white-space:normal}}

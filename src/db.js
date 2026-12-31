@@ -25,7 +25,9 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   // An event with no owner belongs to whoever runs the site. A friend's event carries their email and name.
   ['events', 'owner', 'TEXT'], ['events', 'owner_name', 'TEXT'], ['outbox', 'sender', 'TEXT'], ['outbox', 'reply', 'TEXT'],
   // ticket: they've bought it, or paid the host back. nudged: they've had the one email about it.
-  ['guests', 'ticket', 'INTEGER NOT NULL DEFAULT 0'], ['guests', 'nudged', 'INTEGER NOT NULL DEFAULT 0']];
+  ['guests', 'ticket', 'INTEGER NOT NULL DEFAULT 0'], ['guests', 'nudged', 'INTEGER NOT NULL DEFAULT 0'],
+  // listed: they were told other guests can see names, and didn't opt out. Anyone who wasn't told stays off the list.
+  ['guests', 'listed', 'INTEGER NOT NULL DEFAULT 0']];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   for (const [t, col, type] of ADDED) {
@@ -93,7 +95,7 @@ export function publicView(ev, s, origin, replied) {
     location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
     plusOnes: !!ev.plus_ones, minPeople: ev.min_people, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, yes, maybe }) => ({ id, date, time, yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
-    names: replied && ev.show_names ? ev.guests.filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
+    showNames: !!ev.show_names, names: replied && ev.show_names ? ev.guests.filter((g) => g.listed).filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
 }
-export const replyView = (g) => ({ name: g.name, status: g.status, plusOnes: g.plus_ones, note: g.note, votes: g.votes, ticket: !!g.ticket });
+export const replyView = (g) => ({ name: g.name, status: g.status, plusOnes: g.plus_ones, note: g.note, votes: g.votes, ticket: !!g.ticket, listed: !!g.listed });
