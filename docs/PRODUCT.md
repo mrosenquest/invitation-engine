@@ -6,6 +6,31 @@ What Invitation Engine is, what it promises, and what it won't become. Every cha
 
 Parties for introverts: an event invite site you run yourself, that asks nothing of a guest except an email address it will never spam.
 
+## Telling someone about it
+
+Use these as they are, or say them in your own words. The facts underneath have to stay true either way.
+
+**In one breath**
+
+> Invitation Engine is a free, open source event invite site you run yourself. Guests need an email address and nothing else: no app, no account, no phone number.
+
+**To a friend, with the demo**
+
+> Everything for inviting people to events is kind of terrible, so this exists.
+>
+> It's free. Guests need an email address, and that's all: no account, no app. Anyone can run their own copy, and if we both have one, we can answer each other's invites from our own sites.
+>
+> Here's a demo where you can play host or guest: [your site]/demo. The people and events are made up and nothing you do is saved. Everything else is the real thing.
+>
+> I'd love to know what you think. Where did you slow down? What did you skip? What's missing?
+
+**Facts to keep straight**
+
+- **What it costs:** free to run without email. With email and an address of your own, $5 a month plus about $10 a year for a domain, so about $70 a year. If the About page's price changes, this changes too.
+- **"No account"** is about guests. Someone setting up their own copy needs free accounts at Cloudflare and GitHub.
+- **Copies talk one invite at a time.** Someone pastes in a friend's link and answers from their own site. Nothing links up by itself.
+- **The demo** uses the real pages with made-up people. It saves nothing and sends no email.
+
 ## Who it's for
 
 - **Guests** who think too much, as if paid by the hour, and would like to unwind. They want to know what they're walking into, and they want an easy way out.
