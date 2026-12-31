@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 rmSync('.test-state', { recursive: true, force: true });
 const PW = 'correct horse battery', procs = [];
 const kill = () => procs.forEach((p) => { try { process.kill(-p.pid); } catch {} }); process.on('exit', kill);
-async function engine(port, pw = PW) {
-  const p = spawn('npx', ['wrangler', 'dev', '--port', port, '--inspector-port', port + 1000, '--persist-to', `.test-state/${port}`, '--test-scheduled', '--var', 'DEV:1', '--var', `HOST_PASSWORD:${pw}`], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+async function engine(port, pw = PW, ...more) {
+  const p = spawn('npx', ['wrangler', 'dev', '--port', port, '--inspector-port', port + 1000, '--persist-to', `.test-state/${port}`, '--test-scheduled', '--var', 'DEV:1', '--var', `HOST_PASSWORD:${pw}`, ...more], { detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
   procs.push(p); const e = { port, base: `http://localhost:${port}`, log: '', jar: {} };
   p.stdout.on('data', (d) => { e.log += d; }); p.stderr.on('data', (d) => { e.log += d; });
   for (let i = 0; i < 90; i++) { try { if ((await fetch(e.base + '/')).status < 600) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
@@ -25,7 +25,7 @@ async function engine(port, pw = PW) {
 let count = 0; const ok = (name, v) => { assert.ok(v, name); count++; console.log('  ok', name); };
 const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
 const wait = (ms = 700) => new Promise((r) => setTimeout(r, ms));
-const A = await engine(8801), B = await engine(8802);
+const A = await engine(8801), B = await engine(8802, PW, '--var', 'MADE_BY:Robin <Maker>');
 try {
   let r = await A.req('/host'); ok('host pages need a password', r.status === 303 && r.to === '/host/login');
   r = await A.req('/host/login', { password: 'nope' }); ok('wrong password refused', r.status === 401);
@@ -315,6 +315,7 @@ try {
   { const count_ = () => ['events', 'options', 'guests', 'outbox', 'known', 'asks'].map((t) => A.q(`SELECT COUNT(*) n FROM ${t}`)[0].n).join(), was = count_(), anyone = { jar: {} };
     const front = await A.req('/demo', null, anyone); ok('the demo asks who you are', front.status === 200 && front.text.includes('href="/demo/host"') && front.text.includes('href="/demo/guest"'));
     const ch = await A.req('/demo/new', null, anyone), kinds = [...new Set([...ch.text.matchAll(/\/demo\/new\?t=(\w+)/g)].map((m) => m[1]))]; ok('anyone can open the demo', ch.status === 200 && kinds.length > 20);
+    const hi = await B.req('/demo', null, { jar: {} }); ok("the hello is only on the maker's own site", !front.text.includes('<dialog') && hi.text.includes("Hi, I'm Robin &#60;Maker&#62;.") && !(await B.req('/demo/host', null, { jar: {} })).text.includes('<dialog'));
     for (const k of kinds) assert.equal((await A.req('/demo/new?t=' + k, null, anyone)).status, 200, k);
     const typed = { t: 'book', title: 'Try <i>it</i>', hours: '2', oid: '', date: day(5), time: '19:00', open: 'known', area: 'Nearby', d_food: 'Toast' }; r = await A.req('/demo/new', typed, anyone);
     ok('the demo shows the invite it would make', r.status === 200 && r.text.includes('Sam is inviting you') && r.text.includes('Toast') && !r.text.includes('<i>it') && !r.text.includes('Michael'));

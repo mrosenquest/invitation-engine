@@ -29,6 +29,8 @@ document.addEventListener('click', async (e) => {
     catch { getSelection().selectAllChildren(el); }
   } else if (b.dataset.share) {
     navigator.share({ text: document.querySelector(b.dataset.share).textContent }).catch(() => {});
+  } else if ('hello' in b.dataset) {
+    hello.showModal();
   } else if (b.dataset.depth) {
     folds().forEach((d) => { d.open = b.dataset.depth === 'all'; });
   } else if (b.dataset.add) {
@@ -49,3 +51,12 @@ document.querySelectorAll('.depth').forEach((d) => { d.hidden = false; }); mark(
 document.addEventListener('toggle', mark, true);
 // A mistake inside a closed fold opens it, so the browser can point at it.
 document.addEventListener('invalid', (e) => { for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }, true);
+
+// The hello on the demo's front page. It opens by itself once, and this browser remembers. After that it waits to be asked.
+const hello = document.getElementById('hello');
+if (hello) {
+  document.querySelector('[data-hello]').hidden = false;
+  hello.addEventListener('click', (e) => { if (e.target === hello) hello.close(); });
+  let met = false; try { met = localStorage.getItem('met'); localStorage.setItem('met', '1'); } catch { /* storage is off, so it says hello again next time */ }
+  if (!met) hello.showModal();
+}

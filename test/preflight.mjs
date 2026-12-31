@@ -29,7 +29,7 @@ let proc, log = ''; const jar = {};
 const stop = async () => { if (proc) { try { process.kill(-proc.pid); } catch {} proc = null; await wait(1500); } };
 process.on('exit', () => { if (proc) try { process.kill(-proc.pid); } catch {} });
 const start = async (cwd) => {
-  proc = spawn('npx', ['wrangler', 'dev', '--port', PORT, '--inspector-port', PORT + 1000, '--persist-to', state, '--var', 'DEV:1', '--var', `HOST_PASSWORD:${PW}`], { cwd, detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+  proc = spawn('npx', ['wrangler', 'dev', '--port', PORT, '--inspector-port', PORT + 1000, '--persist-to', state, '--var', 'DEV:1', '--var', `HOST_PASSWORD:${PW}`, '--var', 'MADE_BY:Robin'], { cwd, detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
   proc.stdout.on('data', (d) => { log += d; }); proc.stderr.on('data', (d) => { log += d; });
   for (let i = 0; i < 90; i++) { try { if ((await fetch(base + '/about')).ok) return; } catch {} await wait(500); } throw new Error('the site did not start');
 };
@@ -102,7 +102,7 @@ try {
   check('an invite is light enough for a bad signal', size > 160e3 && `${Math.round(size / 1e3)} KB, the most is 160`);
 
   // 5. Accessibility, in a real browser: every room, light and dark, with everything opened up.
-  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard', 'a host can stop within two screens', 'quick and everything both work', 'a safety line shows even when its part is closed', "a mistake opens the part it's in", 'nothing sticks out of a part that closes'];
+  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard', 'a host can stop within two screens', 'quick and everything both work', 'a safety line shows even when its part is closed', "a mistake opens the part it's in", 'nothing sticks out of a part that closes', 'the hello shows once and gets out of the way'];
   let browser; try { const { chromium } = await import('playwright-core'), own = chromium.executablePath(); browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : existsSync(own) ? {} : { channel: 'chrome' }); } catch {}
   if (!browser) { skipped.push(...CHECKS); console.log('  skipped accessibility: no Chrome found. Install it, or put its path in CHROME.'); }
   else {
@@ -133,7 +133,15 @@ try {
     await G.setViewportSize(view); await G.goto(`${base}/e/${risky}`); const b0 = await opened(G), care0 = await G.locator('.closed').isVisible(); await G.getByRole('button', { name: 'Quick', exact: true }).click(); await wait(100); const b1 = await opened(G), care1 = await G.locator('.closed').isVisible();
     check(CHECKS[6], (a0 !== '0/8 Quick' || a1 !== '8/8 Everything' || b0 !== '1/1 Everything' || b1 !== '0/1 Quick') && [a0, a1, b0, b1].join(', ')); check(CHECKS[7], (care0 || !care1) && 'the edibles line is missing, or doubled');
     await H.goto(`${base}/host/new?t=concert`); await H.fill('[name=date]', day(9)); await H.evaluate(() => { document.querySelector('[name=buyby]').value = '2020-01-01'; }); await H.locator('.go').first().click(); await wait(300); check(CHECKS[8], !(await H.evaluate(() => document.querySelector('[name=buyby]').closest('details').open)) && 'the ticket part stayed closed');
-    await H.goto(`${base}/host/new?t=concert`); await H.getByRole('button', { name: 'Everything', exact: true }).click(); check(CHECKS[9], await H.evaluate(() => [...document.querySelectorAll('.fold')].flatMap((d) => { const box = d.getBoundingClientRect(); return [...d.querySelectorAll('.swatches span,.chips span,.pick span,input:not([type=hidden]),select,textarea,button,a')].filter((e) => { const x = e.getBoundingClientRect(); return x.width > 2 && !e.closest('.sr') && (x.left - 5 < box.left - 0.5 || x.right + 5 > box.right + 0.5); }).map((e) => e.outerHTML.slice(0, 60)); }).slice(0, 3).join(', '))); await browser.close();
+    await H.goto(`${base}/host/new?t=concert`); await H.getByRole('button', { name: 'Everything', exact: true }).click(); check(CHECKS[9], await H.evaluate(() => [...document.querySelectorAll('.fold')].flatMap((d) => { const box = d.getBoundingClientRect(); return [...d.querySelectorAll('.swatches span,.chips span,.pick span,input:not([type=hidden]),select,textarea,button,a')].filter((e) => { const x = e.getBoundingClientRect(); return x.width > 2 && !e.closest('.sr') && (x.left - 5 < box.left - 0.5 || x.right + 5 > box.right + 0.5); }).map((e) => e.outerHTML.slice(0, 60)); }).slice(0, 3).join(', ')));
+    { const M = await (await browser.newContext({ viewport: view })).newPage(), up = () => M.locator('#hello').isVisible(), wrong = []; await M.goto(`${base}/demo`); if (!await up()) wrong.push('it did not open');
+      for (const colorScheme of ['light', 'dark']) { await M.emulateMedia({ colorScheme }); await M.evaluate(axe); wrong.push(...await M.evaluate(async () => (await window.axe.run('#hello', { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'wcag2aaa'] })).violations.map((v) => v.id))); }
+      if (await M.evaluate(() => [...document.querySelectorAll('#hello a,#hello button')].some((e) => e.getBoundingClientRect().height < 43.5))) wrong.push('small buttons');
+      await M.keyboard.press('Escape'); if (await up()) wrong.push('Escape did not close it'); await M.reload(); if (await up()) wrong.push('it came back');
+      const again = M.getByRole('button', { name: 'Who made this?' }); await again.click(); if (!await up()) wrong.push('it could not be reopened'); await M.mouse.click(5, 5); if (await up()) wrong.push('a tap outside did not close it');
+      await again.click(); await M.getByRole('button', { name: 'Look around' }).click(); if (await up()) wrong.push('its button did not close it');
+      await M.setViewportSize({ width: 320, height: 400 }); await again.click(); if (await M.evaluate(() => { const d = document.getElementById('hello'), r = d.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || d.scrollWidth > d.clientWidth; })) wrong.push('it does not fit a small screen'); check(CHECKS[10], wrong.join(', ')); }
+    await browser.close();
   }
 
   // 6. Tone, on everything a person would read, emails included.
