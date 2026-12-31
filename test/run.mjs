@@ -18,7 +18,7 @@ async function engine(port, pw = PW) {
     for (const c of r.headers.getSetCookie()) { const [k, ...v] = c.split(';')[0].split('='); jar[k] = v.join('='); }
     return { status: r.status, to: r.headers.get('location'), text: await r.text(), h: r.headers };
   };
-  e.db = () => { const d = `.test-state/${port}/v3/d1/miniflare-D1DatabaseObject`; return new DatabaseSync(`${d}/${readdirSync(d).find((f) => f.endsWith('.sqlite') && !f.startsWith('metadata'))}`); };
+  e.db = () => { const d = `.test-state/${port}/v3/d1/miniflare-D1DatabaseObject`; const x = new DatabaseSync(`${d}/${readdirSync(d).find((f) => f.endsWith('.sqlite') && !f.startsWith('metadata'))}`); x.exec('PRAGMA busy_timeout = 5000'); return x; }; // The server may be mid-write. Wait for it.
   e.q = (s, ...a) => { const d = e.db(); try { return d.prepare(s).all(...a); } finally { d.close(); } };
   e.cron = () => fetch(e.base + '/__scheduled?cron=*'); return e;
 }

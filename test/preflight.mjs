@@ -14,7 +14,7 @@ const check = (name, problem) => { if (problem) { failed.push(`${name}: ${proble
 console.log('Running the tests. A minute or two.');
 const tests = await new Promise((done) => { let out = ''; const p = spawn(process.execPath, ['test/run.mjs'], { cwd: root }); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => done({ code, out })); });
 for (const m of tests.out.matchAll(/^ {2}ok (.+)$/gm)) passed.add(m[1]);
-if (tests.code) { failed.push('npm test failed, run it on its own to see why'); console.log(tests.out.slice(-1500)); } else console.log(' ', tests.out.match(/All \d+ checks passed/)?.[0]);
+if (tests.code) { failed.push('npm test failed, run it on its own to see why'); console.log(tests.out.split('--- A')[0].slice(-600), '\n', tests.out.slice(-900)); } else console.log(' ', tests.out.match(/All \d+ checks passed/)?.[0]);
 
 // 2. Things you can tell by reading.
 check('nothing extra to install', Object.keys(JSON.parse(read('package.json')).dependencies || {}).join(', '));

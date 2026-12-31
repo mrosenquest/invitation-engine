@@ -84,6 +84,10 @@ export const TEMPLATES = {
   museum: { out: 1, name: 'Museum, slowly', line: 'Look at things. Read every little sign.', vibe: 'Quiet on purpose, slightly nerdy', theme: 'lake', scene: 'gallery', hours: 2, min: 2, rules: 'leave,wander,after,cost', tickets: 'book',
     about: "A couple of rooms, not the whole building. Split up, read every sign, and meet at the café to report back.",
     d: { space: ['Quiet enough to talk.'], flow: ['We split up and meet at the café.', 'We stop when the first person is tired.'], bring: ['Comfortable shoes.'], access: ['Places to sit along the way.'], meet: ['Inside, by the entrance.'] }, more: { flow: ['We each pick one thing to show the others.', 'Gift shop is part of it.'] } },
+  gogo: { out: 1, name: 'Figure drawing at a go-go bar', line: 'Oddly specific. Please tip the model.', vibe: 'Loud, but nobody has to talk', theme: 'ink', scene: 'gogo', hours: 2, min: 3, rules: 'leave,after,cost,dry',
+    about: "One dancer will model for the group. A few 5-minute poses, a few 10-minute poses, and a final 25-minute pose with some breaks in between. Please buy a drink and tip the model.",
+    d: { space: ['A hole-in-the-wall gay bar. Dim, and slightly sticky.'], flow: ['All levels, including none.', 'The model wears very little.', 'No photos, of anyone.', "Look and draw. Don't touch."], drinks: ["There's a bar, with good options without booze.", '21 and over. Bring ID.'], bring: ['A small sketchbook and a pencil.', 'Small bills, for tips.'], meet: ["I'll be early, so you won't stand there alone."], after: ['Food nearby, for anyone with words left.'] },
+    more: { space: ['We have a corner to ourselves.'], flow: ['The model is nude.', 'We start early, before it fills up.', 'Stay after and watch the show.', 'Nobody looks at your page unless you offer it.'], bring: ['I have spare pencils and paper.', "A clip light, if you can't draw in the dark."] } },
   ballgame: { out: 1, name: 'A ballgame', line: 'Three hours of sitting outside, with snacks.', vibe: 'Low-key, talkative', theme: 'fern', scene: 'diamond', hours: 4, min: 2, rules: 'leave,listen,wander,cost', tickets: 'buy',
     about: "You don't have to know the rules, or care who wins. It's mostly sitting outside with a pretzel.",
     d: { space: ['Outside, whatever the weather does.'], flow: ['You can leave partway through.', 'Someone always explains the rules.'], food: ["There's food there."], bring: ['A layer.', 'Small bag only, they check.'], meet: ["I'll text you where I'm standing."] }, more: { space: ['Seats in the shade.'], flow: ['We leave before the crowd does.'] } },
@@ -106,7 +110,7 @@ export const TEMPLATES = {
 // The third part says where it belongs: at home, out, or either.
 export const sceneFits = (x, out) => x[2] === 'both' || (x[2] === 'out') === !!out;
 export const SCENES = [['cards', 'Card table'], ['board', 'Board game', 'both'], ['pairs', 'Two small tables'], ['console', 'Screen and controllers'], ['film', 'Screen, lights down'], ['easels', 'Easels'], ['circle', 'Chairs in a circle'], ['cafe', 'Café tables'], ['craft', 'Work table'], ['reading', 'Scattered chairs'], ['dinner', 'Dinner table', 'both'],
-  ['stage', 'A stage', 'out'], ['rows', 'Rows of seats', 'out'], ['gallery', 'Pictures on the walls', 'out'], ['diamond', 'A ball field', 'out'], ['trail', 'A path through trees', 'out'], ['stalls', 'Market stalls', 'out'], ['lanes', 'Bowling lanes', 'out']];
+  ['stage', 'A stage', 'out'], ['rows', 'Rows of seats', 'out'], ['gallery', 'Pictures on the walls', 'out'], ['gogo', 'A go-go box', 'out'], ['diamond', 'A ball field', 'out'], ['trail', 'A path through trees', 'out'], ['stalls', 'Market stalls', 'out'], ['lanes', 'Bowling lanes', 'out']];
 const lines = (a) => (a || []).join('\n');
 export function fromTemplate(key) {
   const t = TEMPLATES[key]; if (!t) return null;
