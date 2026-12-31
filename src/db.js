@@ -21,7 +21,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, reply TEXT NOT NULL, checked INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)`,
 ];
 const PRIVATE = new Set(['map', 'link', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
-let ready;
+let ready = false;
 // Columns added after 1.0, so an engine that's already running picks them up on its next visit.
 const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"],
   ['events', 'repeat', "TEXT NOT NULL DEFAULT ''"], ['events', 'series', 'TEXT'], ['events', 'next_slug', 'TEXT'],
@@ -36,12 +36,14 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   ['events', 'open', "TEXT NOT NULL DEFAULT ''"], ['events', 'area', "TEXT NOT NULL DEFAULT ''"]];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
+  const tables = [...new Set(ADDED.map(([t]) => t))], cols = await Promise.all(tables.map(async (t) => (await db.prepare(`PRAGMA table_info(${t})`).all()).results.map((x) => x.name)));
   for (const [t, col, type] of ADDED) {
-    const has = (await db.prepare(`PRAGMA table_info(${t})`).all()).results.some((x) => x.name === col);
-    if (!has) await db.prepare(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`).run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
+    if (!cols[tables.indexOf(t)].includes(col)) await db.prepare(`ALTER TABLE ${t} ADD COLUMN ${col} ${type}`).run().catch((e) => { if (!/duplicate column/i.test(e.message)) throw e; });
   }
 }
-export const ensure = (db) => ready ??= build(db).catch((e) => { ready = null; throw e; });
+// Only remembers that setup finished, never the setup in progress. On Cloudflare, work started for one visitor stops if they
+// leave, and anyone else waiting on it would get an error. Running it twice does no harm.
+export const ensure = async (db) => { if (!ready) { await build(db); ready = true; } };
 export const all = async (db, q, ...a) => (await db.prepare(q).bind(...a).all()).results;
 export const one = (db, q, ...a) => db.prepare(q).bind(...a).first();
 export const run = (db, q, ...a) => db.prepare(q).bind(...a).run();

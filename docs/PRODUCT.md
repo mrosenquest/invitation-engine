@@ -124,7 +124,7 @@ Free to run without email, about $5 a month plus a domain with it. Set up from a
 
 Small, quick and readable in the dark. Replying works even with scripts turned off.
 
-- Checked by: `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`
+- Checked by: `one dropped visit can't break the site for the next person`, `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`
 - By eye: Look at every changed page at 390 pixels wide, light and dark. Date and time boxes behave on an iPhone.
 
 ### 14. The host's side is locked

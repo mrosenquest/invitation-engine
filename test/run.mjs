@@ -288,6 +288,10 @@ try {
   await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);
   const { nextDate, clock, until } = await import('../src/util.js');
   ok('monthly keeps the weekday', nextDate('2027-01-12', 'month') === '2027-02-09' && nextDate('2027-01-29', 'month') === '2027-02-26' && nextDate('2027-02-26', 'month') === '2027-03-26' && nextDate('2026-12-31', 'month') === '2027-01-28');
+  { // A visitor who leaves mid-load, on a server that's just woken up. Their half-finished setup must not hold up anyone else.
+    const { ensure } = await import('../src/db.js'), stuck = new Promise(() => {}), stmt = (all) => ({ prepare: () => ({ all, run: all, bind() { return this; } }), batch: all });
+    ensure(stmt(() => stuck)); const next = await Promise.race([ensure(stmt(async () => ({ results: [] }))).then(() => 'fine'), wait(1500).then(() => 'stuck')]);
+    ok("one dropped visit can't break the site for the next person", next === 'fine'); }
   ok('times read plainly', clock('12:00') === 'noon' && until({ time: '19:00' }, 3) === '10 pm');
   await B.req('/host/invites/1'); ok("Adam's engine sees it's gone", B.q('SELECT gone FROM invites')[0].gone === 1);
   for (let i = 0; i < 10; i++) await A.req('/host/login', { password: 'guess' }, { jar: {} });
