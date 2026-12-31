@@ -1,0 +1,173 @@
+# Product definition
+
+What Invitation Engine is, what it promises, and what it won't become. Every change is checked against this page before it ships.
+
+## In one line
+
+Parties for introverts: an event invite site you run yourself, that asks nothing of a guest except an email address it will never spam.
+
+## Who it's for
+
+- **Guests** who think too much, as if paid by the hour, and would like to unwind. They want to know what they're walking into, and they want an easy way out.
+- **Hosts** who have people over, or take people out, and don't want to do it through an ad company or a group chat.
+- **Friends of hosts** who'd like to host now and then without running a website.
+- **Anyone who wants their own copy.** Assume they've never opened a terminal and never will.
+
+When those pull in different directions, the guest wins.
+
+## Whose sensibility it is
+
+Queer elder millennial. That's the point of view behind the words and the choices. It isn't a door policy.
+
+- **Family is whoever shows up.** Never assume anyone's gender, who they're with, whether they're with anyone, or whether they have kids. A plus one is a person.
+- **People are who they say they are.** One name box, filled in however they like. Never ask for a legal name, a title or a gender.
+- **Being seen is personal.** An invite can tell people things about a guest. Say who can see what, and lean private.
+- **Quiet, sober and home by 10 are the good version of a night.** Knees and backs have opinions.
+- **It remembers the web before the feed.** A link, a page a person made, nothing to join. Send the address, don't make anyone call.
+- **Dry, and it means it.** Irony is the wrapping, kindness is what's inside. Full sentences. No borrowed slang, no baby talk, no brand trying to be a pal.
+- **It doesn't announce itself.** No rainbow stuck on in June. You can tell from how you're treated.
+- **References are a bonus.** If someone has never seen the thing, the sentence still has to work.
+
+## The test for any new idea
+
+1. Does it remove something a guest would have wondered about on the way over?
+2. Can a host ignore it completely and still send a good invite?
+3. Does it ask guests for anything new? If so, it had better be worth it.
+4. Would it work for a stranger's copy, not just this one?
+5. Does it break a promise below?
+
+## Promises
+
+`Checked by` names checks that `npm run preflight` runs. If one goes missing or fails, so does the preflight. `By eye` needs a person, or an AI that has looked at the actual pages.
+
+### 1. A guest needs a name, an email address and an answer
+
+No account, no password, no app, no phone number. Everything else is optional.
+
+- Checked by: `single-date reply`, `guest votes`, `bad email refused`, `an invite only insists on a name and an email`
+- By eye: The invite explains itself to someone who has never seen one of these.
+
+### 2. Never spam
+
+Guests hear about what they said yes, maybe or no to, and nothing else: a confirmation, news from the host, one reminder, and one more if there's a ticket they still need. They hear about the next one in a series only if they ask to. Nothing promotional, ever, including for this project.
+
+- Checked by: `confirmation went out and left no copy`, `reminder sent once`, `one email about tickets, only to who needs it`, `asking twice sends one link`, `stop link works`
+- By eye: Any new email is on the list above. If it isn't, the list, the README, the About page and the note under the reply button change too, or the email doesn't ship.
+
+### 3. Guests' details stay with the host
+
+Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No analytics, no trackers, nothing loaded from anyone else.
+
+- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`
+
+### 4. It forgets
+
+Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Guests can delete themselves sooner.
+
+- Checked by: `emails deleted after 30 days`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`
+
+### 5. Changing your mind is easy, and doing damage isn't
+
+A private link or a remembered phone can change an answer. Deleting things, stopping emails or hosting takes a fresh link.
+
+- Checked by: `the phone remembers`, `a remembered phone can change an answer`, `but holds no keys`, `a day-old link can look but not delete`, `a remembered phone needs a fresh link to host`, `same email cannot overwrite`, `guessing gets nowhere`
+
+### 6. The invite answers the worry first
+
+Where to go, how to get there, what it's like, what there is to eat and drink, what it costs, how to leave. The picture shows only what the host said is true.
+
+- Checked by: `vibe and details show, blanks do not`, `floor plan draws only what is there`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`
+- By eye: The numbers on the picture match the list, and nothing overlaps or gets cut off.
+
+### 7. No pressure, in any direction
+
+No is a good answer and gets the warmest reply. No countdowns, no "Are you sure?", no exclamation marks, no emoji. It sounds like [the house style](HOUSE-STYLE.md).
+
+- Checked by: `a no is met kindly`, `maybe still works when full`, `nobody is shouted at or hurried`
+- By eye: New words sound like a dry, considerate host. Read them out loud.
+
+### 8. A host can pick a kind of night, pick a date and stop
+
+Templates do the writing. Options have character, and there's always room for your own words. Blanks don't show.
+
+- Checked by: `every template is offered`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`
+- By eye: A new question has ready answers, and is easy to skip.
+
+### 9. Safety, health and money are said plainly
+
+Sober options come first and never look like the lesser choice. Allergies, alcohol, THC, stairs and nudity get plain words. The site says who buys a ticket and what it costs. It never sells one or touches the money.
+
+- Checked by: `sober and THC options are both up front`, `safety lines follow the right answers`, `guests see who buys, the cost and where the button goes`, `odd ticket links refused`, `guests can't mark themselves paid`, `two spots, five people at once, two get in`
+- By eye: No jokes in a safety line, a price or a deadline.
+
+### 10. Friends who host get a room, not the house
+
+They see and change only their own events. Everyone involved is told who runs the site and that they can see replies. The site's owner can step in, or take the keys back.
+
+- Checked by: `friend can't reach the owner's event`, `or copy its address and details`, `friends can't reach each other's`, `invite is in their name, and honest about whose site it is`, `email is from them, replies go to them`, `keys come back, and events cancel if asked`
+
+### 11. Engines talk, but only when asked
+
+One engine can read and answer another's invites. Nobody can push anything at anyone. Whatever arrives from another engine is treated as untrusted, and older engines keep working.
+
+- Checked by: `Adam replies from his engine`, `Adam changes his answer remotely`, `Adam's engine noticed the date`, `junk link refused`, `an older engine that knows nothing of tickets leaves it alone`
+- By eye: Fields in `/api` were added, not renamed or removed.
+
+### 12. Anyone can have one, and it stays theirs
+
+Free to run without email, about $5 a month plus a domain with it. Set up from a browser. Updates never lose an event or a reply. Nothing in the code belongs to one particular host.
+
+- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`
+- By eye: No real person's name, address, domain or neighborhood in the code, the docs or the examples. New features are off, or harmless, until someone turns them on. Prices quoted on the About page are still right.
+
+### 13. It works on the phone in your hand
+
+Small, quick and readable in the dark. Replying works even with scripts turned off.
+
+- Checked by: `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`
+- By eye: Look at every changed page at 390 pixels wide, light and dark. Date and time boxes behave on an iPhone.
+
+### 14. The host's side is locked
+
+- Checked by: `host pages need a password`, `password guessing gets blocked`, `posts from other sites refused`, `html is escaped`
+
+### 15. Everyone can use it
+
+Accessibility is held to the gold star: all of WCAG 2.2 AA with no exceptions, and AAA wherever it can apply. That means 7 to 1 contrast in every room, light and dark, targets at least 44 pixels across, and everything doable from a keyboard. Pictures say in words what they show. Nothing depends on color, motion, sound or being quick. If a design can't meet it, the design changes.
+
+- Checked by: `passes WCAG AA`, `passes WCAG AAA where a machine can tell`, `every room is readable`, `everything you tap is thumb-sized`, `nothing scrolls sideways on a narrow screen`, `a guest can reply with only a keyboard`
+- By eye: Machines catch less than half of it. For anything new, listen to it with a screen reader, zoom to 200%, and tab through it. Link and button names make sense read on their own, and errors say what to do next.
+
+### 16. It speaks US English
+
+US spelling, words, dates and clock: "canceled", "check the box", "Friday, January 8, 7 pm". Plain enough for someone reading in their second language.
+
+- Checked by: `it reads as US English`, `times read plainly`
+
+### 17. Nobody has to explain themselves
+
+The sensibility above, kept as a promise. Nobody is presumed to be straight, coupled, a drinker, a parent, or any particular gender, and nothing asks.
+
+- Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`
+- By eye: Anything that shows a guest to other people says so before they reply.
+
+## What it isn't
+
+Good ideas for some other product:
+
+- A way to sell tickets, take payments or split bills
+- A public listing of events, or a way to find strangers
+- A social network: no feeds, profiles, follower counts or chat
+- A mailing list or marketing tool
+- An app to install, or a service one company runs for everybody
+- Anything that scores, ranks or nags guests
+
+## Preflight
+
+1. Run `npm run preflight`. It runs every test, checks the promises above, and rehearses the upgrade from the version that's live.
+2. Go through the `By eye` list it prints. Look at real pages.
+3. Read the five questions at the top again, now that the thing exists.
+4. If something here is no longer true, stop. Either the build is wrong or this page is, and changing this page is the owner's decision.
+5. Say what was checked, what wasn't, and any promise it bends. Then ask the owner before pushing, every time, because a push goes live.
+
+A new feature adds its own checks here. A promise nobody checks is a wish.

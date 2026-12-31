@@ -7,8 +7,8 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **One date or several.** Give an invite one date and people reply. Give it a few and they mark which ones work, then you pick.
 - **Loose is fine.** Leave the time blank until you know it. Set the fewest people that make it worthwhile and see which dates clear the bar.
 - **Twelve kinds of night.** Playtests, couples games, Mario Kart, figure drawing, book club, language club, silent reading and more. Each comes mostly written, with its own floor plan.
-- **Going out, too.** Ten outings, from concerts and ballgames to a walk somewhere green. Each has where to meet, what happens afterwards, and a map instead of a floor plan.
-- **Tickets, without the group chat.** Say who's buying, what it costs, where and by when. Guests tick off that they've got theirs, or you tick off who's paid you back. Set how many spots there are. The site never sells tickets or touches money.
+- **Going out, too.** Ten outings, from concerts and ballgames to a walk somewhere green. Each has where to meet, what happens afterward, and a map instead of a floor plan.
+- **Tickets, without the group chat.** Say who's buying, what it costs, where and by when. Guests check off that they've got theirs, or you check off who's paid you back. Set how many spots there are. The site never sells tickets or touches money.
 - **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
 - **Say what it's like.** Add a one-line vibe, plus the space, food, drinks, animals, bathrooms and access, and what to bring. Leave any blank and it won't show.
 - **Transit first.** Spell out the train, the bus, the bike, the parking, the door and the way home. Add a street address and guests get one-tap transit directions. All of it can stay hidden until they reply.
@@ -54,7 +54,7 @@ In Cloudflare, open the Worker, then **Settings > Domains & Routes > Add > Custo
 
 ## What it does with people's information
 
-- Emails go out for a confirmation, changes, one reminder the day before, and messages you write about that event.
+- Emails go out for a confirmation, changes, one reminder the day before, one about tickets if they still need theirs, and messages you write about that event. Guests hear about the next one in a series only if they ask.
 - Guest emails and notes are deleted 30 days after the event. You can change the number.
 - No analytics, tracking pixels or third-party scripts. Cookies only remember a guest's own replies, on their own phone.
 - Other guests can see names if you allow it, never emails.
@@ -80,6 +80,6 @@ A reply is JSON: `{"name", "note", "plusOnes", "status", "votes"}`. Use `status`
 
 `npm install`, copy `.dev.vars.example` to `.dev.vars` and set a password, then `npm run dev`. `npm test` runs two engines side by side and checks every flow, including replies between them (Node 22.13 or later). There are no runtime dependencies.
 
-How it should look and sound is in [docs/HOUSE-STYLE.md](docs/HOUSE-STYLE.md).
+What it is, what it promises and what it won't become is in [docs/PRODUCT.md](docs/PRODUCT.md). `npm run preflight` checks a build against it, including an upgrade from the version you have live. How it should look and sound is in [docs/HOUSE-STYLE.md](docs/HOUSE-STYLE.md).
 
 MIT licensed. The typefaces are Corben and Bricolage Grotesque, under the SIL Open Font License.

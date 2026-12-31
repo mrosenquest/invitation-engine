@@ -1,0 +1,138 @@
+// Checks a build against docs/PRODUCT.md. Usage: npm run preflight [git ref of the live version, default origin/main]
+import { spawn, execFileSync } from 'node:child_process';
+import { readFileSync, rmSync, symlinkSync, existsSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createRequire } from 'node:module';
+import { write } from '../src/mail.js';
+const root = resolve(import.meta.dirname, '..'), read = (p) => readFileSync(resolve(root, p), 'utf8'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+process.on('SIGTERM', () => process.exit(1)); process.on('SIGINT', () => process.exit(1));
+const passed = new Set(), failed = [], skipped = [];
+const check = (name, problem) => { if (problem) { failed.push(`${name}: ${problem}`); console.log('  NO', name, '-', problem); } else { passed.add(name); console.log('  ok', name); } };
+
+// 1. Every test.
+console.log('Running the tests. A minute or two.');
+const tests = await new Promise((done) => { let out = ''; const p = spawn(process.execPath, ['test/run.mjs'], { cwd: root }); p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (code) => done({ code, out })); });
+for (const m of tests.out.matchAll(/^ {2}ok (.+)$/gm)) passed.add(m[1]);
+if (tests.code) { failed.push('npm test failed, run it on its own to see why'); console.log(tests.out.slice(-1500)); } else console.log(' ', tests.out.match(/All \d+ checks passed/)?.[0]);
+
+// 2. Things you can tell by reading.
+check('nothing extra to install', Object.keys(JSON.parse(read('package.json')).dependencies || {}).join(', '));
+const light = (hex) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+const rooms = [...read('public/style.css').matchAll(/\.t-(\w+)\{--wall:(#\w{6});--on:(#\w{6})/g)];
+check('every room is readable', rooms.length < 6 ? `only found ${rooms.length} rooms` : rooms.filter(([, , a, b]) => ratio(a, b) < 7).map(([, k]) => k).join(', '));
+
+// 3. The live version, then this one, on the same data.
+const ref = process.argv[2] || 'origin/main', old = resolve(root, '.test-state/live'), state = resolve(root, '.test-state/rehearsal'), PORT = 8811, base = `http://localhost:${PORT}`, PW = 'correct horse battery';
+let proc, log = ''; const jar = {};
+const stop = async () => { if (proc) { try { process.kill(-proc.pid); } catch {} proc = null; await wait(1500); } };
+process.on('exit', () => { if (proc) try { process.kill(-proc.pid); } catch {} });
+const start = async (cwd) => {
+  proc = spawn('npx', ['wrangler', 'dev', '--port', PORT, '--inspector-port', PORT + 1000, '--persist-to', state, '--var', 'DEV:1', '--var', `HOST_PASSWORD:${PW}`], { cwd, detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: 'false', CI: '1' } });
+  proc.stdout.on('data', (d) => { log += d; }); proc.stderr.on('data', (d) => { log += d; });
+  for (let i = 0; i < 90; i++) { try { if ((await fetch(base + '/about')).ok) return; } catch {} await wait(500); } throw new Error('the site did not start');
+};
+const req = async (path, form, cookies = jar) => {
+  const r = await fetch(base + path, { method: form ? 'POST' : 'GET', body: form && new URLSearchParams(form), redirect: 'manual', headers: { cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; '), ...(form && { origin: base }) } });
+  for (const c of r.headers.getSetCookie()) { const [k, ...v] = c.split(';')[0].split('='); cookies[k] = v.join('='); }
+  return { status: r.status, to: r.headers.get('location') || '', text: await r.text(), h: r.headers };
+};
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), slugOf = (r) => r.to.match(/e\/(\w{10})/)?.[1];
+const unescape = (t) => t.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+const pages = {};
+try {
+  let slug = null, sha = ''; try { sha = execFileSync('git', ['rev-parse', '--short', '--verify', `${ref}^{commit}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {}
+  const past = {};
+  if (sha) {
+    console.log(`Rehearsing the upgrade from ${ref} (${sha}).`);
+    execFileSync('git', ['worktree', 'prune'], { cwd: root }); execFileSync('git', ['worktree', 'add', '--detach', '--force', old, sha], { cwd: root, stdio: 'ignore' });
+    symlinkSync(resolve(root, 'node_modules'), resolve(old, 'node_modules')); await start(old);
+    await req('/host/login', { password: PW });
+    slug = slugOf(await req('/host/new', { title: 'From before', hours: '2', oid: '', date: day(20), time: '19:00', location: '12 Example St', d_food: 'Soup' }));
+    past.reply = (await req(`/e/${slug}`, { name: 'Oldguest', email: 'old@example.com', status: 'yes', note: 'Kept' }, {})).to.split('?')[0]; await stop();
+  }
+  await start(root);
+  if (sha) {
+    await req('/host/login', { password: PW });
+    const host = await req(`/host/e/${slug}`), mine = await req(past.reply, null, {}), change = await req(past.reply, { name: 'Oldguest', status: 'maybe', note: 'Kept' }, {}), fresh = await req(`/e/${slug}`, { name: 'Newguest', email: 'new@example.com', status: 'yes' }, {});
+    check('the live version upgrades with its data intact', [[!slug, 'the live version made no event'], [!host.text.includes('Oldguest') || !host.text.includes('Kept'), 'a reply went missing'], [!mine.text.includes('Soup') || !mine.text.includes('12 Example St'), 'event details went missing'], [change.status !== 303, 'an old guest link stopped working'], [fresh.status !== 303, 'new replies fail on an old event']].filter(([bad]) => bad).map(([, why]) => why).join(', '));
+  } else { skipped.push('the live version upgrades with its data intact'); console.log(`  skipped the upgrade rehearsal: no ${ref} here`); await req('/host/login', { password: PW }); }
+
+  // 4. Real pages.
+  const chooser = pages['/host/new'] = await req('/host/new'), kinds = [...new Set([...chooser.text.matchAll(/new\?t=(\w+)/g)].map((m) => m[1]))], broke = []; let made;
+  for (const t of kinds) {
+    const page = pages[`/host/new?t=${t}`] = await req(`/host/new?t=${t}`), form = [];
+    // Send the form back exactly as it arrived, plus a date. Nothing else typed.
+    for (const [tag] of page.text.matchAll(/<input[^>]*>/g)) { const at = (k) => { const v = tag.match(new RegExp(` ${k}="([^"]*)"`)); return v && unescape(v[1]); }, name = at('name'); if (!name || name === 'date' || (/type="(checkbox|radio)"/.test(tag) && !/ checked/.test(tag))) continue; form.push([name, at('value') ?? '']); }
+    for (const [, name, inner] of page.text.matchAll(/<select[^>]* name="(\w+)"[^>]*>([\s\S]*?)<\/select>/g)) form.push([name, unescape((inner.match(/value="([^"]*)" selected/) || inner.match(/value="([^"]*)"/))?.[1] ?? '')]);
+    for (const [, name, inner] of page.text.matchAll(/<textarea[^>]* name="(\w+)"[^>]*>([\s\S]*?)<\/textarea>/g)) form.push([name, unescape(inner)]);
+    form.push(['date', day(12)]); if (t === 'blank' || t === 'out') form.push(['title', 'Something']);
+    const last = form.filter(([k, v]) => k !== 'title' || v), r = await req('/host/new', last), s = slugOf(r);
+    if (s) { pages[`invite: ${t}`] = { ...await req(`/e/${s}`, null, {}), path: `/e/${s}` }; if (t !== 'blank' && t !== 'out') made = s; if (pages[`invite: ${t}`].status !== 200) broke.push(t); } else broke.push(t);
+  }
+  check('every template makes an invite from just a date', kinds.length < 10 ? `only found ${kinds.length} kinds` : broke.join(', '));
+  const invite = await req(`/e/${made}`, null, {}), ask = invite.text.match(/<form[^>]* class="reply">[\s\S]*?<\/form>/)?.[0] || '', needs = [...new Set([...ask.matchAll(/<(?:input|select|textarea)[^>]* required[^>]*>/g)].map(([t]) => t.match(/ name="(\w+)"/)?.[1]).filter((n) => n && n !== 'status'))];
+  const bare = await req(`/e/${made}`, { name: 'Just this', email: 'just@example.com', status: 'yes' }, {});
+  check('an invite only insists on a name and an email', (!ask && 'there is no reply form') || needs.filter((n) => n !== 'name' && n !== 'email').join(', ') || (bare.status !== 303 && 'a name, an email and a yes was not enough'));
+  for (const p of ['/', '/about', '/mine', '/host', '/host/settings']) pages[p] = await req(p);
+  pages.reply = await req(bare.to, null, {}); await req(bare.to.split('?')[0], { name: 'Just this', status: 'no' }, {}); pages.no = await req(bare.to.split('?')[0] + '?m=no', null, {});
+  const all = Object.entries(pages), down = all.filter(([, r]) => r.status !== 200).map(([k, r]) => `${k} gave ${r.status}`);
+  check('every page opens', down.join(', '));
+  const outside = all.flatMap(([k, r]) => [...r.text.matchAll(/<(?:script|img|iframe|video|audio|source|embed|object)[^>]* (?:src|data)="([^"]*)"|<link[^>]* href="([^"]*)"/g)].map((m) => m[1] ?? m[2]).filter((u) => /^(https?:)?\/\//.test(u)).map((u) => `${k} loads ${u}`));
+  check('pages load nothing from anyone else', [...outside, .../@import|url\(["']?(https?:)?\/\//.test(read('public/style.css')) ? ['the stylesheet reaches outside'] : [], .../https?:\/\/[a-z0-9]|\bfetch\(|sendBeacon|XMLHttpRequest|WebSocket|\bimport\(|new Image/i.test(read('public/app.js')) ? ['app.js reaches outside'] : []].join(', '));
+  const loose = all.filter(([, r]) => { const p = r.h.get('content-security-policy') || ''; return !p.includes("default-src 'none'") || /unsafe-|https?:|\*|data:/.test(p); }).map(([k]) => k);
+  check('browsers are told to block outsiders', loose.join(', '));
+  const size = invite.text.length + ['style.css', 'app.js', 'corben.woff2', 'bricolage.woff2'].reduce((n, f) => n + statSync(resolve(root, 'public', f)).size, 0);
+  check('an invite is light enough for a bad signal', size > 160e3 && `${Math.round(size / 1e3)} KB, the most is 160`);
+
+  // 5. Accessibility, in a real browser: every room, light and dark, with everything opened up.
+  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard'];
+  let browser; try { const { chromium } = await import('playwright-core'), own = chromium.executablePath(); browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : existsSync(own) ? {} : { channel: 'chrome' }); } catch {}
+  if (!browser) { skipped.push(...CHECKS); console.log('  skipped accessibility: no Chrome found. Install it, or put its path in CHROME.'); }
+  else {
+    const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), poll = slugOf(await req('/host/new', [['title', 'Which night?'], ['hours', '2'], ['oid', ''], ['date', day(12)], ['time', '19:00'], ['oid', ''], ['date', day(13)], ['time', '']]));
+    const urls = [['/'], ['/about'], ['/mine'], ['/host/login'], ['/e/nothinghere'], ...Object.entries(pages).filter(([k]) => k.startsWith('invite: ')).map(([, r]) => [r.path]), [`/e/${poll}`], [bare.to.split('?')[0]], ['/host', 1], ['/host/settings', 1], ['/host/new', 1], ['/host/new?t=concert', 1], ['/host/new?t=book', 1], [`/host/e/${made}`, 1], [`/host/e/${poll}`, 1], [`/host/e/${made}/edit`, 1]];
+    const found = { AA: new Set(), AAA: new Set(), small: new Set(), wide: new Set() }, view = { width: 390, height: 844 };
+    const guest = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }), owner = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }); await owner.addCookies(Object.entries(jar).filter(([k]) => k === 'host').map(([name, value]) => ({ name, value, url: base })));
+    const G = await guest.newPage(), H = await owner.newPage();
+    for (const [u, asHost] of urls) for (const colorScheme of ['light', 'dark']) {
+      const p = asHost ? H : G; await p.emulateMedia({ colorScheme, reducedMotion: 'reduce' }); await p.setViewportSize(view); await p.goto(base + u); await p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; })); await p.evaluate(axe);
+      const bad = await p.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'wcag2aaa'], resultTypes: ['violations'] })).violations.map((v) => [v.tags.includes('wcag2aaa') ? 'AAA' : 'AA', v.id, `${v.nodes[0].html.slice(0, 70)} ${v.nodes[0].any[0]?.message?.match(/contrast of [\d.]+/)?.[0] || ''}`]));
+      for (const [level, id, html] of bad) found[level].add(`${u} ${colorScheme}: ${id} ${html}`);
+      if (colorScheme === 'dark') continue;
+      // Links inside a sentence are allowed to be the size of the sentence.
+      for (const t of await p.evaluate(() => [...document.querySelectorAll('a,button,input:not([type=hidden]),select,summary,textarea')].filter((e) => !e.closest('.trap')).filter((e) => { const r = (e.matches('[type=radio],[type=checkbox]') ? e.closest('label') : e).getBoundingClientRect(), inline = e.tagName === 'A' && getComputedStyle(e).display === 'inline' && e.parentElement.textContent.trim() !== e.textContent.trim(); return r.height > 0 && !inline && (r.height < 43.5 || r.width < 43.5); }).map((e) => e.outerHTML.slice(0, 80)))) found.small.add(`${u}: ${t}`);
+      await p.setViewportSize({ width: 320, height: 640 }); const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (over > 0) found.wide.add(`${u} by ${over}px`);
+    }
+    const few = (s) => [...s].slice(0, 4).join('; ') + (s.size > 4 ? `; and ${s.size - 4} more` : '');
+    check(CHECKS[0], few(found.AA)); check(CHECKS[1], few(found.AAA)); check(CHECKS[2], few(found.small)); check(CHECKS[3], few(found.wide));
+    const K = await (await browser.newContext({ viewport: view })).newPage(); await K.goto(`${base}/e/${made}`);
+    for (let i = 0; i < 120 && !K.url().includes('/r/'); i++) {
+      await K.keyboard.press('Tab'); const at = await K.evaluate(() => { const e = document.activeElement; return e.name === 'status' ? 'status' : e.name || (e.matches('.go') ? 'go' : ''); });
+      if (at === 'status') await K.keyboard.press('Space'); else if (at === 'name') await K.keyboard.type('Keys Only'); else if (at === 'email') await K.keyboard.type('keys@example.com'); else if (at === 'go') { await K.keyboard.press('Enter'); await K.waitForURL('**/r/**', { timeout: 5000 }).catch(() => {}); break; }
+    }
+    check(CHECKS[4], !K.url().includes('/r/') && 'could not get from the top of the invite to a sent reply'); await browser.close();
+  }
+
+  // 6. Tone, on everything a person would read, emails included.
+  const ev = (d) => ({ id: 1, title: 'T', slug: 's', seq: 0, tz: 'America/New_York', hours: 2, description: '', vibe: '', location: '', repeat: '', final: { id: 1, date: day(9), time: '19:00' }, options: [], details: d });
+  const mails = ['confirm', 'link', 'locked', 'changed', 'cancelled', 'reminder', 'tickets', 'message'].flatMap((k) => ['yes', 'maybe', 'no'].flatMap((status) => [{}, { out: '1', tickets: 'own', price: '$5', buyby: day(5) }].map((d) => { const m = write(k, ev(d), { host: 'Host', from: 'a@example.com', email: 'b@example.com', keep_days: '30' }, base, { id: 1, name: 'G', email: 'g@example.com', status, token: 't' }); return [`email: ${k}`, `${m.subject}\n${m.text}`]; })));
+  const words = [...all.map(([k, r]) => [k, unescape(r.text.replace(/<!doctype[^>]*>/i, '').replace(/<(script|style)[\s\S]*?<\/\1>/g, ' ').replace(/ (?:placeholder|aria-label|title)="([^"]*)"/g, '>$1<x').replace(/<[^>]*>/g, ' '))]), ...mails];
+  const rude = [[/!/, 'an exclamation mark'], [/\p{Extended_Pictographic}/u, 'an emoji'], [/are you sure|don't miss|hurry|last chance|act now|only \d+ left/i, 'pressure']];
+  check('nobody is shouted at or hurried', [...new Set(words.flatMap(([k, t]) => rude.filter(([re]) => re.test(t)).map(([re, what]) => `${k} has ${what} ("${t.slice(Math.max(0, t.search(re) - 25), t.search(re) + 12).replace(/\s+/g, ' ').trim()}")`)))].slice(0, 5).join(', '));
+  const find = (list) => [...new Set(words.flatMap(([k, t]) => { const m = t.match(list); return m ? [`${k} says "${m[0]}"`] : []; }))].slice(0, 6).join(', ');
+  check('it reads as US English', [/lang="en-US"/.test(invite.text) ? '' : 'pages are not marked en-US', find(/\b(cancelled|cancelling|travell\w+|(un)?tick(s|ed|ing)?( off)?|colou?r(?<=our)\w*|favourite?s?|neighbour\w*|grey|cosy|\w+(?:organ|real|recogn|apolog)is(e|ed|ing)|organis\w+|realis\w+|whilst|amongst|queue|cheques?|fortnight|loo|takeaway|car park|postcode|programme|theatre|centre|mum|afterwards|half (six|seven|eight)|\d{1,2} (January|February|March|April|May|June|July|August|September|October|November|December))\b/i)].filter(Boolean).join(', '));
+  check('nobody is presumed to be anything', find(/\b(he|she|his|hers?|him|husbands?|wife|wives|boyfriends?|girlfriends?|ladies|gentlemen|guys|legal name|gender|mr|mrs|normal people)\b/i));
+  check('nobody is trying to sound younger', find(/\b(adulting|doggo|pupper|slay|vibe check|no cap|lit|yas+|squad|bestie|epic|awesomesauce|all the feels|because reasons|hubby|wifey|girl dinner|turnt|on fleek)\b/i));
+  if (/TypeError|SQLITE_ERROR|Uncaught/.test(log)) failed.push('the server logged an error during the rehearsal');
+} catch (e) { failed.push(`the rehearsal stopped: ${e.message}`); console.log(e); }
+await stop(); if (existsSync(old)) execFileSync('git', ['worktree', 'remove', '--force', old], { cwd: root }); rmSync(resolve(root, '.test-state'), { recursive: true, force: true });
+
+// 7. The definition itself: every promise is backed by something, and everything it names really ran.
+const promises = read('docs/PRODUCT.md').split(/^### /m).slice(1).map((p) => ({ title: p.split('\n')[0], checks: [...(p.match(/^- Checked by: (.+)$/m)?.[1] || '').matchAll(/`([^`]+)`/g)].map((m) => m[1]), eye: p.match(/^- By eye: (.+)$/m)?.[1] }));
+console.log('\nPromises, from docs/PRODUCT.md');
+for (const p of promises) { const gone = p.checks.filter((c) => !passed.has(c) && !skipped.includes(c)), wait = p.checks.some((c) => skipped.includes(c)); if (gone.length || !p.checks.length) failed.push(`promise ${p.title}: ${gone.length ? `not proven by ${gone.join(', ')}` : 'nothing checks it'}`); console.log(`  ${gone.length || !p.checks.length ? 'NO' : wait ? '??' : 'ok'} ${p.title}`); }
+console.log('\nStill needs eyes'); for (const p of promises) if (p.eye) console.log(`  [ ] ${p.title.split('.')[0]}. ${p.eye}`);
+if (skipped.length) console.log(`\nNot checked: ${skipped.join(', ')}`);
+if (failed.length) { console.log(`\nNot ready.\n${failed.map((f) => `  - ${f}`).join('\n')}`); process.exit(1); }
+console.log(`\nThe automatic part is clear${skipped.length ? ', apart from what was skipped' : ''}. Now go and look at it.`); process.exit(0);

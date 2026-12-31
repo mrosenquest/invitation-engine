@@ -46,7 +46,7 @@ If the page says "Almost there", the running site can't see HOST_PASSWORD:
   hooks, build cache) is wrong: only the build can read it.
 - The button may say "+ Variable". Press it, then change the type to Secret.
 - If there's a Production / Previews switch, use Production.
-- Press Deploy afterwards, or nothing changes. Then reload.
+- Press Deploy afterward, or nothing changes. Then reload.
 - The name must be exactly HOST_PASSWORD, and the value at least 10 characters.
 
 They can stop here. Everything works except sending email.

@@ -57,7 +57,7 @@ A theme is a room: a wall, a color to write on it with, and a lamp.
 | Attic | `#cbb9ee` | `#2a1745` | `#fffbe0` | `plum` |
 | Basement | `#2a2735` | `#f1eefb` | `#8fe3dc` | `ink` |
 
-The page under the plan is mixed from the wall color, light or dark to match the guest's phone. Lamp color means light, or the main button in the dark. Never use it for decoration.
+The page under the plan is mixed from the wall color, light or dark to match the guest's phone. Text on any room, and small print on any page, needs 7 to 1 contrast. Lamp color means light, or the main button in the dark. Never use it for decoration.
 
 ## Type
 
@@ -66,13 +66,16 @@ The page under the plan is mixed from the wall color, light or dark to match the
 
 ## Voice
 
-A dry, considerate host who has thought about this more than they'll admit.
+A dry, considerate host who has thought about this more than they'll admit. Queer, elder millennial, in bed at a reasonable hour. The longer version is in [PRODUCT.md](PRODUCT.md).
 
 - Say the useful thing first. A joke can follow if it's short.
 - Give permission. "Maybe is a fine answer."
 - Never coax. No "Don't miss out", no countdowns, no "Are you sure?"
 - A no gets the warmest reply on the site.
 - No exclamation marks.
+- US English. "Canceled", "check the box", "afterward".
+- Don't guess at anyone's gender, partner or family. "They" is right there.
+- No slang from people half our age, and none left over from 2012.
 
 | Instead of | Write |
 | --- | --- |

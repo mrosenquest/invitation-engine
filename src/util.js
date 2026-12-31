@@ -7,7 +7,7 @@ export const DETAILS = [
   ['animals', 'Animals', 'A dog who will want to meet you, and two cats who won\'t.'],
   ['access', 'Bathrooms and access', 'One bathroom on the main floor. Four steps up from the street, no elevator.'],
   ['bring', 'What to bring', 'Just yourself, or a game you want tested.'],
-  ['after', 'Afterwards', 'Pie at the place on the corner, for anyone who still has words left.'],
+  ['after', 'Afterward', 'Pie at the place on the corner, for anyone who still has words left.'],
   // Everything from here down is "Getting there", and hides along with the address.
   ['meet', 'Meeting up', 'Under the big clock at 6:45. I\'ll be the one with the green scarf.', true],
   ['train', 'By train', 'Line, stop and which exit. Then the walk: which way to turn, how long it takes.', true],
@@ -26,7 +26,7 @@ export const label = (k, l, d) => k === 'space' && d?.out ? 'The place' : l;
 export const TICKETS = [
   ['', 'No tickets needed'],
   ['own', 'Everyone buys their own'],
-  ['book', 'Free, but everyone books a spot'],
+  ['book', 'Free, but everyone reserves a spot'],
   ['buy', "I'll buy them once people say yes"],
   ['mine', 'I already have them'],
   ['door', 'Pay at the door'],
@@ -37,7 +37,7 @@ export const hostBuys = (d) => d?.tickets === 'buy' || d?.tickets === 'mine';
 export function ticketFacts(d = {}, host, tz) {
   const t = d.tickets, day = d.buyby && when({ date: d.buyby }), late = d.buyby && d.buyby < new Date().toLocaleDateString('en-CA', { timeZone: validTz(tz) ? tz : 'UTC' });
   return [
-    { own: 'Everyone buys their own ticket.', book: "It's free, but you need to book your own spot.", buy: `${host} is buying the tickets for whoever says yes.`, mine: `${host} already has the tickets.`, door: 'Pay at the door. Nothing to buy ahead.' }[t],
+    { own: 'Everyone buys their own ticket.', book: "It's free, but you need to reserve your own spot.", buy: `${host} is buying the tickets for whoever says yes.`, mine: `${host} already has the tickets.`, door: 'Pay at the door. Nothing to buy ahead.' }[t],
     d.price && `Cost per person: ${d.price}`,
     hostBuys(d) && d.price && `You'd pay ${host} back for yours, so say yes when you're sure. Until then, maybe is fine.`,
     day && t && t !== 'door' && (late ? `The deadline was ${day}. Check with ${host} before you count on a ticket.` : selfServe(d) ? `Get yours by ${day}.` : `Say yes by ${day}.`),
@@ -51,7 +51,7 @@ export const RULES = [
   ['late', "There's no such thing as late.", 'home'],
   ['quiet', "There's a quiet spot, and using it isn't rude.", 'home'],
   ['wander', 'Wander off alone for a bit. We\'ll find each other again.', 'out'],
-  ['after', 'The part afterwards is optional. Truly.', 'out'],
+  ['after', 'The part afterward is optional. Truly.', 'out'],
   ['cost', "If money's tight, tell me quietly. No explaining needed.", 'out'],
   ['listen', 'Sitting and listening counts as taking part.'],
   ['circle', 'No icebreakers. No going around the circle.'],

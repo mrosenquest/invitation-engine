@@ -34,7 +34,7 @@ const full = (ev, s) => `${ev.left ? `There ${ev.left === 1 ? 'is one spot' : `a
 const ROOM = "(SELECT COALESCE(SUM(1 + plus_ones), 0) FROM guests WHERE event_id = ? AND status = 'yes' AND id <> ?) + ? <= ?";
 const fromForm = (f) => ({ ticket: f.has('tix') ? !!f.get('ticket') : undefined, follow: !!f.get('follow'), name: f.get('name'), email: f.get('email'), note: join(f.getAll('c_note'), f.get('d_note') ?? f.get('note')), plusOnes: Number(f.get('plus')) || 0, status: f.get('status'), votes: Object.fromEntries([...f].filter(([k]) => k.startsWith('v_')).map(([k, v]) => [k.slice(2), v])) });
 const votes = (db, id, ev, r) => ev.final ? [] : ev.options.map((o) => db.prepare('INSERT INTO votes VALUES (?1,?2,?3) ON CONFLICT DO UPDATE SET answer = ?3').bind(id, o.id, r.votes[o.id]));
-const shut = (ev) => ev.cancelled ? 'This event was cancelled.' : ev.over ? 'This event is over.' : '';
+const shut = (ev) => ev.cancelled ? 'This event was canceled.' : ev.over ? 'This event is over.' : '';
 
 async function addReply(c, ev, b, engine) {
   const { env, s, origin } = c, r = readReply(b, ev), email = engine ? null : str(b.email, 200).toLowerCase();

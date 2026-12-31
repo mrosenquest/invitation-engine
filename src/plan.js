@@ -49,7 +49,7 @@ const seats = (list, count) => h`<g class="seats">${list.map(([x, y], i) => h`<c
 
 function outing(p, on) {
   const d = p.details, num = numbers(d), has = (k) => there(d, k), key = SCENE[d.scene] ? d.scene : 'stage', [spots, art] = SCENE[key], count = Math.min(8, p.chosen ? p.going : p.replies) || 0;
-  const what = ['a street lamp', `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && 'a bathroom', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterwards'].filter(Boolean).join(', ');
+  const what = ['a street lamp', `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && 'a bathroom', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterward'].filter(Boolean).join(', ');
   return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing: ${what}. ${count} of 8 seats filled.`}">
   <defs>${glow('glow')}</defs><circle class="glow" cx="46" cy="46" r="150" fill="url(#glow)"/>
   <g class="rug"><rect x="106" y="74" width="168" height="132" rx="${OPEN.has(key) ? 14 : 0}"/></g>

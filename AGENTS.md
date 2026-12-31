@@ -5,10 +5,13 @@ Helping someone deploy their own copy? Follow `public/setup.txt`.
 Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime dependencies.
 
 - `src/index.js` routes, `src/views.js` pages, `src/plan.js` floor plans, `src/templates.js` kinds of night and tap-to-pick options, `src/mail.js` email, `src/db.js` database.
+- Read `docs/PRODUCT.md` first. It says what this is, what it promises and what it won't become. If a request would break a promise, say so before building.
 - Read `docs/HOUSE-STYLE.md` before touching anything a guest sees.
 - The database upgrades itself. Add new columns to `ADDED` in `src/db.js`, never by editing an existing column.
 - Other people's engines read the JSON in `/api`. Add fields, don't rename or remove them, and treat everything they send as untrusted.
 - Ticket fields live in `details` and pass through `SHAPE` in `src/util.js`, including the link, which must stay http or https. `pay` is only ever shown to people who've replied. Ticket and money wording stays plain, and the site never handles payment.
 - A friend's event has an `owner`. Friends reach events only through `own()` in `events()`, and any new query over events has to respect the owner.
 - Guest emails and notes must never appear in `/api` or on a guest page.
-- Run `npm test` before you finish. It runs two engines side by side.
+- Run `npm test` as you go. It runs two engines side by side.
+- Before you call anything done, run `npm run preflight`, then go through the list it prints by looking at real pages. A new feature adds its checks to `docs/PRODUCT.md`.
+- A push to `main` goes live. Ask the owner first, every time.
