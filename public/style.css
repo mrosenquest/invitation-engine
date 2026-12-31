@@ -115,6 +115,7 @@ h3{font-size:1.125rem;font-weight:700;line-height:1.35;margin:2rem 0 .4rem}
 .names-note{margin:1.5rem 0 .25rem}
 /* very narrow screens, or very big text */
 @media(max-width:22rem){.wrap{width:min(100% - 1.75rem,38rem)}.dates li,.tallies li{gap:.7rem}.leaf{width:3.4rem}.dates .pick span{padding-inline:.35rem;white-space:normal}}
-/* open to asks */
-.asks{border:0;padding:0;margin:0 0 1.6rem;min-width:0}.asks legend{font-weight:600;padding:0;margin-bottom:.2rem}.asks .more{margin-top:.6rem}.asks:has([value=""]:checked) .more{display:none}.asks .check input{border-radius:50%}
+/* past guests can ask */
+.asks{border:0;padding:0;margin:0 0 1.6rem;min-width:0}.asks legend{font-weight:600;padding:0;margin-bottom:.5rem}.asks .pick{grid-template-columns:1fr}.asks .pick span{white-space:normal}.asks div.ifopen{margin-top:.9rem}
+form:has([name=open][value=""]:checked) .ifopen{display:none}
 .answers{margin-top:.75rem}.plainlist li{padding-left:0}.plainlist li::before{display:none}

@@ -155,9 +155,9 @@ Being seen is the guest's call. Before they answer, they're told whether other g
 
 ### 18. Open means you can ask
 
-A host can leave an event open to asks. Past guests who said they'd like to see those can find it on their own invites page, and ask. The host answers every time, and nobody has to write their own no. Invited guests are told it's open. It starts closed, and it's never public.
+A host can let past guests ask to come. The ones who said they'd like to see those can find it on their own invites page, and ask. The host answers every time, and nobody has to write their own no. Invited guests are told it's open. It starts as invite only, and it's never public. People see plain words, like "My past guests can ask", never "open event".
 
-- Checked by: `nobody is signed up for open events by default`, `open events show, closed ones never do`, `and only to people who asked to see them`, `one host's guests don't see another's unless it's open to everyone here`, `guests are told when an event is open`, `asking can be taken back`, `but not on the list until they say so`, `someone taken off the list is not offered it again`, `nobody is left waiting on a canceled event`
+- Checked by: `nobody is signed up for open events by default`, `open events show, closed ones never do`, `and only to people who asked to see them`, `one host's guests don't see another's unless it's open to everyone here`, `guests are told when an event is open`, `asking can be taken back`, `the choice about other hosts waits until there are some`, `but not on the list until they say so`, `someone taken off the list is not offered it again`, `nobody is left waiting on a canceled event`
 - By eye: A no reads as kind, and nothing hints at who else asked or who's going.
 
 ## What it isn't

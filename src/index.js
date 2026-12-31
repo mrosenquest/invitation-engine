@@ -17,7 +17,7 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event cancelled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back. No harm done.', openon: "Open events will show up on this page. We won't email you about them.", openoff: "Done. You won't see open events here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event cancelled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back. No harm done.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
 
 /* ---------- replies: one path for people and for other engines ---------- */
 function readReply(b, ev) {
@@ -262,7 +262,7 @@ async function guest(c, path, method) {
     const { ev, g } = await byToken(env.DB, m[1]); if (!ev) return missing();
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
-      return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see open events here, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
+      return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
     const show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')], fresh: url.searchParams.get('m') === 'yes' });
     const b = fromForm(await req.formData()), r = await changeReply(c, ev, g, b);
@@ -463,7 +463,8 @@ async function hosts(c) {
 // Every event a friend can name goes through own(), which only finds their own.
 async function events(c, path, method, who) {
   const { req, env, s, url, origin } = c, db = env.DB, msg = MSG[url.searchParams.get('m')];
-  const editor = (e, o) => V.editor(e, { mail: mailOn(s), ...o });
+  const others = !!who.owner || !!await one(db, 'SELECT 1 x FROM hosts LIMIT 1');
+  const editor = (e, o) => V.editor(e, { mail: mailOn(s), others, ...o });
   const own = async (slug) => { const ev = slug && await load(db, 'slug', slug); return ev && (!who.owner || ev.owner === who.owner) ? ev : null; };
   if (path === '/new') {
     if (method === 'GET') { const from = await own(url.searchParams.get('from')), key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out, spot = !from && !out && await own(url.searchParams.get('place')), at = spot && !spot.details.out && spot;

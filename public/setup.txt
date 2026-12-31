@@ -92,12 +92,12 @@ That person gets a link and can run their own events from /mine. They see only t
 own events. Invites go out from the site owner's address in the friend's name, so it's
 for people they trust. Making or changing an event needs a link from the last day.
 
-## Open events (optional, needs email)
+## Letting past guests ask to come (optional, needs email)
 
-When making an invite, under "Who's it for?", they can leave it open to asks. Past guests
-who chose to see open events find it on their own page at /mine and can ask to come. It's
-never announced or public. Requests appear on the event's page, with a yes and two ways to
-pass. New events start closed.
+When making an invite, under "Who can come?", they can pick "My past guests can ask".
+Guests who chose to see such things find it on their own page at /mine and can ask to
+come. It's never announced or public. Requests appear on the event's page, with a yes and two ways to
+pass. New events start as invite only.
 
 ## If something breaks
 

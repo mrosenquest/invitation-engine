@@ -39,7 +39,7 @@ const know = (ev) => {
 // A friend's event speaks in the friend's name, and replies go to them.
 const voice = (s, ev) => ev.owner_name ? { ...s, host: ev.owner_name, site: s.host } : s;
 const sent = (ev) => ev.owner_name ? { sender: ev.owner_name, reply: ev.owner.includes('@') ? ev.owner : null } : {};
-const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over, unless you asked to see open events here.${s.site ? ` This invite is on ${s.site}'s site, so ${s.site} can see replies too.` : ''}`;
+const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over, unless you asked to see other things you could come to.${s.site ? ` This invite is on ${s.site}'s site, so ${s.site} can see replies too.` : ''}`;
 const Q = { yes: "You're in", maybe: "You're a maybe", no: "You can't make it" };
 
 export function write(kind, ev, s0, origin, g, extra = '') {
@@ -62,7 +62,7 @@ export function write(kind, ev, s0, origin, g, extra = '') {
 }
 // For someone who asked to come. Nobody is left wondering, and nobody has to write the no themselves.
 export const askMail = (kind, ev, s0, origin, a, s = voice(s0, ev)) => ({ event: ev.id, to: a.email, ...sent(ev), subject: `About ${ev.title}`,
-  text: `Hi ${a.name},\n\n${{ no: `Thanks for asking about ${ev.title}. It isn't going to work out this time. There's nothing to read into that, and no need to write back.`, full: `Thanks for asking about ${ev.title}. This one's full up. It was good of you to ask, and asking about another one is always fine.`, cancelled: `You asked about ${ev.title}. It's canceled, so there's nothing left to decide. Thanks for asking.` }[kind]}\n\n${s.host}\n\nYou only get an answer like this when you've asked to come to something. To stop seeing open events, or look at the rest:\n${origin}/mine` });
+  text: `Hi ${a.name},\n\n${{ no: `Thanks for asking about ${ev.title}. It isn't going to work out this time. There's nothing to read into that, and no need to write back.`, full: `Thanks for asking about ${ev.title}. This one's full up. It was good of you to ask, and asking about another one is always fine.`, cancelled: `You asked about ${ev.title}. It's canceled, so there's nothing left to decide. Thanks for asking.` }[kind]}\n\n${s.host}\n\nYou only get an answer like this when you've asked to come to something. To see the rest, or stop seeing them:\n${origin}/mine` });
 // For people who asked to hear about each one of a repeating event.
 export const nextUp = (ev, s0, origin, x, s = voice(s0, ev)) => ({ event: ev.id, to: x.email, ...sent(ev), subject: `Next one: ${ev.title}, ${when(ev.final)}`,
   text: `Hi ${x.name},\n\n${ev.title} is happening again.\n\nWhen: ${when(ev.final)}\n${ev.hide_location ? '' : place(ev)}\nSay if you're coming (or don't, that's allowed):\n${origin}/e/${ev.slug}\n\n${repeatText(ev.repeat, ev.final.date)}. You asked ${s.host} to tell you about each one. To stop:\n${origin}/stop/${x.token}` });
