@@ -541,6 +541,23 @@ async function events(c, path, method, who) {
   return go(home);
 }
 
+/* ---------- the demo ----------
+   Anyone can try the form and see the invite it makes. It never touches the database, and nothing typed is kept. */
+async function demo(c, path, method) {
+  const at = '/demo', host = 'Sam', { req, url, s, origin } = c, action = at + '/new';
+  if (path === at + '/reply') return method === 'POST' ? html(V.demoReply(host)) : go(at);
+  if (path !== at && path !== action) return missing();
+  if (method === 'GET') { const key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out;
+    return path === at || !key ? html(V.chooser(at)) : html(V.editor(fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} }, { at, action, mail: true })); }
+  if (path === at) return go(at);
+  const f = await req.formData(), back = f.has('back'); f.delete('back');
+  let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST;
+  if (error || back) return html(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at, action, mail: true, error: back ? '' : error }), error && !back ? 400 : 200);
+  const options = e.options.map((o, i) => ({ ...o, id: i + 1, yes: 0, maybe: 0 })), final = options.length === 1 ? options[0] : null, spots = +e.details.spots || 0;
+  const p = publicView({ ...e, options, final, chosen: final && 1, slug: 'demo', tz: s.tz, guests: [], going: 0, maybes: 0, spots, left: spots && final ? spots : null, over: false, cancelled: 0 }, { host }, origin, false);
+  return html(V.invitePage(p, { action: at + '/reply', mail: true, offer: true, keep: 30, demo: V.demoTop(host, [...f].filter(([, v]) => typeof v === 'string').slice(0, 300)) }));
+}
+
 /* ---------- clockwork ---------- */
 async function tick(env) {
   await ensure(env.DB);
@@ -602,7 +619,7 @@ export default {
         const from = req.headers.get('origin');
         if (method === 'POST' && (from && from !== 'null' ? from !== url.origin : req.headers.get('sec-fetch-site') !== 'same-origin')) return html(V.simple('That came from somewhere else', 'Go back, reload the page and try again.'), 403);
         c.host = await signedIn(req, env, s);
-        res = path === '/host' || path.startsWith('/host/') ? await host(c, path, method) : await guest(c, path, method);
+        res = path === '/demo' || path.startsWith('/demo/') ? await demo(c, path, method) : path === '/host' || path.startsWith('/host/') ? await host(c, path, method) : await guest(c, path, method);
       }
       if (method !== 'GET') ctx.waitUntil(settings(env.DB).then((n) => flush(env, n)));
       return res || missing();

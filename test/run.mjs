@@ -274,6 +274,15 @@ try {
   const bd = B.db(); bd.exec('UPDATE invites SET checked = 0'); bd.close(); await B.cron(); await wait(); ok("Adam's engine learns of the next one", B.q('SELECT data FROM invites').some((x) => JSON.parse(x.data).next.endsWith(nx[0].slug)));
   const st3 = A.q('SELECT token FROM followers')[0].token; ok('stop link asks first', (await A.req(`/stop/${st3}`, null, { jar: {} })).text.includes('Yes, stop') && A.q('SELECT * FROM followers').length === 1);
   await A.req(`/stop/${st3}`, {}, { jar: {} }); ok('stop link works', A.q('SELECT * FROM followers').length === 0);
+  // the demo
+  { const count_ = () => ['events', 'options', 'guests', 'outbox', 'known', 'asks'].map((t) => A.q(`SELECT COUNT(*) n FROM ${t}`)[0].n).join(), was = count_(), anyone = { jar: {} };
+    const ch = await A.req('/demo', null, anyone), kinds = [...new Set([...ch.text.matchAll(/\/demo\/new\?t=(\w+)/g)].map((m) => m[1]))]; ok('anyone can open the demo', ch.status === 200 && kinds.length > 20 && !ch.text.includes('/host'));
+    for (const k of kinds) assert.equal((await A.req('/demo/new?t=' + k, null, anyone)).status, 200, k);
+    const typed = { t: 'book', title: 'Try <i>it</i>', hours: '2', oid: '', date: day(5), time: '19:00', open: 'known', area: 'Nearby', d_food: 'Toast' }; r = await A.req('/demo/new', typed, anyone);
+    ok('the demo shows the invite it would make', r.status === 200 && r.text.includes('Sam is inviting you') && r.text.includes('Toast') && !r.text.includes('<i>it') && !r.text.includes('Michael'));
+    r = await A.req('/demo/new', { ...typed, back: '1' }, anyone); ok('and goes back with the answers still there', r.text.includes('value="Nearby"') && r.text.includes(`value="${day(5)}"`) && r.text.includes('>Toast</textarea>'));
+    r = await A.req('/demo/reply', { name: 'X', email: 'demo@example.com', status: 'yes' }, anyone); ok('the demo saves nothing', r.status === 200 && count_() === was);
+    ok('and other sites cannot fill it in', (await A.req('/demo/new', typed, { jar: {}, headers: { origin: 'https://evil.example' } })).status === 403); }
   ok('about page', (await A.req('/about', null, { jar: {} })).text.includes('Get your own'));
   r = await A.req('/setup.txt', null, { jar: {} }); ok('setup guide is readable as plain text', r.status === 200 && /^text\/plain/.test(r.h.get('content-type')) && r.text.includes('HOST_PASSWORD'));
   await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);

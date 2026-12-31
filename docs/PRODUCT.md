@@ -58,7 +58,7 @@ Guests hear about what they said yes, maybe or no to, and nothing else: a confir
 
 Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No analytics, no trackers, nothing loaded from anyone else.
 
-- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `an open event keeps the address, the names and the link back`
+- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `an open event keeps the address, the names and the link back`
 
 ### 4. It forgets
 
