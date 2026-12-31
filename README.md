@@ -20,7 +20,7 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Friends can host too.** Optional. Add someone in Settings and they can run their own events from their own page, in their own name, seeing only their own.
 - **Guests can pass it along.** Optional, per event. Each guest gets their own link, and you see who invited whom. Everyone involved is told.
 - **Past guests can ask to come.** Optional, per event, and needs email. Guests who've said they'd like to can see it's happening and ask. They see roughly where, never the address or who's going. You say yes or pass, and the kind note is already written.
-- **A demo to pass around.** Send someone to `/demo` on your site and they can fill in the form and see the invite it makes. Nothing is saved.
+- **A demo to pass around.** Send someone to `/demo` on your site and they can try being the host or a guest, among pretend people, with tips that explain how things work. Each side sees what the other did. Nothing is saved.
 - **Engines talk to each other.** If a friend runs one too, reply to their invites from yours.
 
 ## Get your own

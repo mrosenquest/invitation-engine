@@ -1,0 +1,207 @@
+// The demo: both sides of the site, with made-up people. It uses the real pages, so it can't fall behind them,
+// and it never touches the database. Whatever a visitor does is carried along in the page's address and nowhere else.
+import { h, endOf, startOf } from './util.js';
+import { tally, publicView, askView, replyView } from './db.js';
+import { fromTemplate, TEMPLATES } from './templates.js';
+import * as V from './views.js';
+
+const ORIGIN = 'https://invite.example.com', HOST = 'Sam', YOU = 'Jules', YOUR = 'jules@example.com';
+const S = { host: HOST, from: 'invites@example.com', email: 'sam@example.com', alerts: '1', keep_days: '30' };
+const SAID = {
+  replied: `Got it. Switch to Host up top, and you'll see your answer land on ${HOST}'s side.`, saved: `Changed. Switch to Host to see it from ${HOST}'s side.`,
+  asked: `Asked. That was the hard part. Switch to Host to see it arrive, and to answer it yourself.`, undone: 'Taken back. No harm done.', openoff: "Done. You won't see those here.", openon: "Things you can ask to come to will show up here. We won't email you about them.",
+  letin: "They're in. On the real one, an email with the details is on its way to them.", passed: 'Taken care of. On the real one, they just got a kind note you never had to write.', locked: 'Date set. On the real one, everyone who replied just got an email with a calendar file.',
+  sent: 'On the real one, that just went to your guests by email.', cancelled: 'Event canceled. On the real one, guests just got an email.', deleted: 'Deleted.', removed: 'Removed.', ticked: 'Noted.', kept: "On the real one, that's saved. Here, nothing is.", mail: 'On the real one, an email is on its way.',
+};
+
+/* ---------- what's happened so far: "s100-yes_a501-no" ---------- */
+const read = (d) => new Map(String(d || '').slice(0, 1500).split('_').map((x) => x.match(/^([a-z]\d{0,5})-([a-z0-9]{1,6})$/)).filter(Boolean).slice(-60).map((m) => [m[1], m[2]]));
+const wrote = (did) => [...did].map(([k, v]) => `${k}-${v}`).join('_');
+
+/* ---------- made-up people, real pages ---------- */
+function world(tz, did) {
+  const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: tz });
+  const make = (id, key, slug, dates, guests, more = {}) => {
+    const t = fromTemplate(key), { details = {}, asks = [], ...rest } = more;
+    const options = dates.map(([n, time], i) => ({ id: id * 100 + i, date: day(n), time }));
+    const ev = { ...t, id, slug, tz, options, location: '12 Example St', hide_location: 0, repeat: '', series: slug, next_slug: null, owner: null, owner_name: null, cancelled: +did.has('c' + id), seq: 0, open: '', area: '', shareable: 0, ...rest, details: { ...t.details, map: '12 Example St', ...details } };
+    ev.guests = guests.map(([n, name, said, x = {}]) => ({ id: id * 100 + n, token: `t${id * 100 + n}`, name, email: `${name.toLowerCase()}@example.com`, engine: 0, plus_ones: 0, note: '', ticket: 0, listed: 1, via: null, created: 0, ...x,
+      ...(Array.isArray(said) ? { status: null, votes: Object.fromEntries(options.map((o, i) => [o.id, said[i]])) } : { status: said, votes: {} }) }));
+    // The visitor is always guest 0. Where they start out uninvited or unanswered, they turn up once they've replied.
+    const mine = did.get('s' + id * 100); if (mine && !ev.guests.some((g) => g.id === id * 100)) ev.guests.push({ id: id * 100, token: `t${id * 100}`, name: YOU, email: YOUR, engine: 0, status: mine, votes: {}, plus_ones: 0, note: '', ticket: 0, listed: 1, via: null, created: 0 });
+    ev.asks = asks.map(([n, name, note]) => ({ id: id * 100 + n, event_id: id, name, email: `${name.toLowerCase()}@example.com`, note, status: 'new' }));
+    if (ev.open && did.get('j') === 'y') ev.asks.push({ id: id * 100 + 90, event_id: id, name: YOU, email: YOUR, note: '', status: 'new' });
+    ev.asks = ev.asks.filter((a) => { const was = did.get('a' + a.id); if (was === 'yes') ev.guests.push({ id: a.name === YOU ? id * 100 : a.id, token: `t${a.name === YOU ? id * 100 : a.id}`, name: a.name, email: a.email, engine: 0, status: 'yes', votes: {}, plus_ones: 0, note: a.note, ticket: 0, listed: 0, via: null, created: 0 }); return !was; });
+    const lock = did.get('l' + id); ev.chosen = options.length === 1 ? options[0].id : options.some((o) => o.id === +lock) ? +lock : null;
+    for (const g of ev.guests) {
+      if (g.id === id * 100) for (const o of options) if (did.has('v' + o.id)) g.votes[o.id] = did.get('v' + o.id);
+      if (options.length > 1 && ev.chosen) g.status = g.votes[ev.chosen] || 'no';
+      if (did.has('s' + g.id) && (options.length === 1 || ev.chosen)) g.status = did.get('s' + g.id);
+      if (did.has('k' + g.id)) g.ticket = +(did.get('k' + g.id) === 'y');
+    }
+    ev.guests = ev.guests.filter((g) => !did.has('z' + g.id));
+    return tally(ev);
+  };
+  return [
+    make(1, 'soup', 'soupnight2', [[5, '18:30']], [[0, YOU, 'yes'], [1, 'Theo', 'yes', { note: "I don't eat meat." }], [2, 'Wren', 'yes', { via: 100 }], [3, 'Noor', 'maybe', { note: 'I might be late.' }], [4, 'Dana', 'no']], { shareable: 1, min_people: 3, details: { spots: '8', animals: 'A cat who will ignore you.', access: 'A few steps up.\nBathroom on the main floor.', train: 'Two blocks from the station. Use the north exit.' } }),
+    make(2, 'playtest', 'playtest22', [[9, '19:00'], [10, '19:00'], [16, '14:00']], [[0, YOU, ['yes', 'no', 'maybe']], [1, 'Kit', ['yes', 'yes', 'no']], [2, 'Theo', ['yes', 'maybe', 'yes']], [3, 'Ash', ['yes', 'no', 'yes'], { note: 'Blunt feedback incoming.' }]], { min_people: 4 }),
+    make(3, 'concert', 'theshow222', [[20, '20:00']], [[1, 'Noor', 'yes', { ticket: 1 }], [2, 'Kit', 'yes'], [3, 'Theo', 'maybe']], { location: 'The venue on Example Ave', details: { price: 'About $30, with fees', link: 'https://tickets.example.com/', buyby: day(13) } }),
+    make(4, 'walk', 'thewalk222', [[12, '10:00']], [[1, 'Dana', 'yes'], [2, 'Wren', 'yes'], [3, 'Kit', 'maybe']], { location: 'The park gate on Example Ave' }),
+    make(5, 'gogo', 'gogodraw22', [[15, '19:00']], [[1, 'Kit', 'yes'], [2, 'Noor', 'yes']], { open: 'known', area: 'North side', asks: [[1, 'Ash', 'I have my own pencils.']] }),
+    make(6, 'reading', 'readers222', [[-6, '19:00']], [[0, YOU, 'yes'], [1, 'Dana', 'yes'], [2, 'Noor', 'yes']], { repeat: 'month' }),
+    make(7, 'bowling', 'bowling222', [[18, '18:00']], [[1, 'Theo', 'yes'], [2, 'Dana', 'maybe']], { owner: 'wren@example.com', owner_name: 'Wren', location: 'The lanes on Example Ave' }),
+  ].filter((e) => !did.has('x' + e.id));
+}
+// An invite from somebody else's site, answered from this one.
+function priya(tz, did) {
+  if (did.has('w')) return [];
+  const t = fromTemplate('dinner'), date = new Date(Date.now() + 23 * 864e5).toLocaleDateString('en-CA', { timeZone: tz }), reply = { name: HOST, status: did.get('p') || 'yes', plusOnes: 0, note: '', votes: {}, listed: true };
+  const ev = tally({ ...t, id: 9, slug: 'dinnerout2', tz, location: 'The corner place', hide_location: 0, repeat: '', open: '', cancelled: 0, options: [{ id: 900, date, time: '18:30' }], chosen: 900, asks: [], guests: [{ id: 901, name: HOST, status: reply.status, plus_ones: 0, votes: {}, listed: 1 }, { id: 902, name: 'Ash', status: 'yes', plus_ones: 0, votes: {}, listed: 1 }] });
+  return [{ id: 1, gone: 0, url: 'https://priya.example.com/e/dinnerout2', data: { ...publicView(ev, { host: 'Priya' }, 'https://priya.example.com', true) }, reply }];
+}
+
+/* ---------- tips ----------
+   Each one goes right after a bit of the real page. The tests fail if a tip loses its place. */
+export const TIPS = {
+  'host': [
+    ['<main class="wrap">', 'What am I looking at?', "Everything you're hosting, soonest first. \"Picking a date\" means guests are still voting. \"Asking\" means a past guest would like to come and is waiting on you. Tap any of them."],
+    ['<h2>Friends are hosting</h2>', "Why is Wren's event here?", 'You gave Wren a set of keys in Settings, so Wren can host without running a website. Wren only sees Wren\'s events. You can see them all because you run the place, and guests are told so.'],
+    ['<h2>Invited to</h2>', "What's Priya's dinner doing here?", "Priya runs a separate copy of this site. Paste a friend's invite link and you can answer from yours, next to your own plans. Priya sees your name and your answer, and never gets your email address."],
+  ],
+  'host/e': [
+    ['<h2>Dates</h2>', 'How does picking a date work?', "Guests mark what works. Best date goes on top, and it says so when you've got enough people. Pick one, and everyone who voted hears about it. Try it."],
+    ['<h2>Asking to come</h2>', "Who's asking, and what happens if I pass?", "A past guest who could see this was happening, but not the address or who's going. If you pass, they get a short, kind email that's already written. Nobody else finds out."],
+    ['who said yes has a ticket.</p>', 'Does this sell tickets?', "No. It says who's buying, what it costs and by when, and guests check off that they have theirs. The site never touches the money."],
+    [`<p>Invited by ${YOU}</p>`, 'How does it know who invited whom?', "You let guests pass this one along, so each has their own link. Both people were told you'd see it. Other guests can't."],
+    ['<h2>Share it</h2>', 'How do people get the invite?', 'You send it, however you already talk to them. The site never contacts anyone who hasn\'t replied, so nobody gets an email they didn\'t ask for.'],
+    ['<h2>Replies</h2>', 'Who else can see this?', "Only you. Guests can see each other's names if you allow it, and anyone can stay off that list. Emails and notes are deleted 30 days after the event."],
+  ],
+  'host/settings': [['<h2 id="hosts">Friends who can host</h2>', "What's a set of keys?", 'Add a friend here and they can make events on your site, in their own name, from their own page. No password, nothing to install. You can take the keys back any time.']],
+  'new': [
+    ['<h2>When</h2>', "Don't know the date yet?", 'Add a few. Guests mark which ones work, and you pick later.'],
+    ['<h2>Good to know</h2>', 'Do I have to fill all this in?', "No. Pick a kind of night and a date, and you could stop there. Whatever's blank doesn't show. Each answer is one less thing for somebody to wonder about on the way over."],
+    ['<h2>Who</h2>', 'Who ends up seeing this?', 'Whoever you send the link to. It\'s never listed anywhere. You can let past guests ask to come, or let guests pass it along, and both start off.'],
+  ],
+  'guest': [
+    ['<h2>Things you can ask to come to</h2>', "Why can I see something I wasn't invited to?", `You said you'd like to, and ${HOST} left this one open to past guests. You can see roughly where it is, not the address or who's going. ${HOST} won't know you looked, only if you ask.`],
+    ['<h2>You hear about each new one</h2>', 'Will this email me a lot?', 'Once for each new date, because you asked. Otherwise you only hear about things you replied to: a confirmation, news from the host and a reminder.'],
+    ['<h2>Remembering you</h2>', 'Is this an account?', "No. No password, no app, no phone number. You replied with an email address, and it sends you a private link to this page. Delete everything whenever you like."],
+  ],
+  'guest/i': [
+    ['<main class="wrap">', "What's the picture?", 'The place, drawn from what the host said is true. No cat in the details, no cat on the plan. The numbers match the list below, and seats fill as people reply.'],
+    ['<h2>Can you make it?</h2>', 'What happens to my email address?', `Only the host sees it. It's for this event, then it's deleted. "Can't" is a fine answer, and it gets the nicest message on the site.`],
+  ],
+  'guest/e': [
+    ['<h2>Know someone who\'d like this?</h2>', 'Why is this link mine?', `${HOST} said guests can pass this one along. Your link tells ${HOST} the person came from you. Whoever opens it is told that before they reply.`],
+    ['<main class="wrap">', 'Can I change my mind?', "Yes, as often as you like, right here. The host sees the new answer. There's no explaining to do."],
+  ],
+  'guest/open': [['<main class="wrap">', 'What am I allowed to see?', "What it is, what it's like, when, and roughly where. The address, the directions and who's going come with a yes."]],
+};
+const tip = (q, a, open) => String(V.demoTip(q, a, open));
+
+// Takes a real page and sets it up for the demo: links stay inside, tips go in, and the bar goes on top.
+function stage(html, { role, d, key, open = true, intro = '' }) {
+  const keep = (to) => { const [u, hash] = to.split('#'); return `${u}${d ? `${u.includes('?') ? '&' : '?'}d=${d}` : ''}${hash ? '#' + hash : ''}`; };
+  const inside = (to) => {
+    const u = to.replace(ORIGIN, '');
+    if (/^\/(about|setup\.txt|style\.css|icon\.svg|app\.js)/.test(u)) return u;
+    if (u === '/demo') return u;
+    if (u.startsWith('/demo')) return keep(u);
+    if (/^\/(mine\/)?host\/new/.test(u)) return keep('/demo/new' + (u.match(/\?t=\w+/)?.[0] || ''));
+    if (/^\/host/.test(u)) return keep('/demo' + u);
+    if (/^\/mine/.test(u)) return keep('/demo/guest' + u.slice(5));
+    if (/^\/r\//.test(u)) return keep(`/demo/${role}${u}`);
+    if (/^\/e\//.test(u)) return keep('/demo/guest/i' + u.slice(2).replace(/\?.*/, ''));
+    return keep(`/demo/${role}`);
+  };
+  let out = html.replace(/ (href|action)="(\/[^"]*|https:\/\/invite\.example\.com\/[^"]*)"/g, (_, k, u) => ` ${k}="${inside(u)}"`);
+  out = out.replace(/<nav>(?:(?!<\/nav>)[\s\S])*?Demo\. [\s\S]*?<\/nav>/, '').replace(/<form method="post" action="[^"]*\/logout[^"]*">[\s\S]*?<\/form>/, '');
+  // The first tip that fits this page starts open, so the most particular ones are listed first. After you've done something, what happened comes before any tip.
+  const done = out.match(/<main class="wrap">\s*<p class="banner" role="status">[\s\S]*?<\/p>/)?.[0]; let first = open && !done;
+  for (const [mark, q, a] of TIPS[key] || []) { const at = done && done.startsWith(mark) ? done : mark, i = out.indexOf(at); if (i < 0) continue; out = out.slice(0, i + at.length) + tip(q, a, first) + out.slice(i + at.length); first = false; }
+  return out.replace('<main class="wrap">', `<main class="wrap">${intro}`).replace(/(<body[^>]*>)/, `$1${V.demoBar(role, d)}`);
+}
+
+export async function demo(c, path, method, kit) {
+  const { req, url, tz } = c, { html, go, missing, readEvent, fromForm, calendar } = kit, did = read(url.searchParams.get('d')), d = wrote(did), evs = world(tz, did), byId = (id) => evs.find((e) => e.id === +id), bySlug = (s) => evs.find((e) => e.slug === s);
+  const msg = Object.hasOwn(SAID, url.searchParams.get('m')) ? SAID[url.searchParams.get('m')] : '', post = method === 'POST', f = post ? await req.formData() : null, s = { ...S, tz };
+  const show = (page, role, key, more = {}, status = 200) => html(stage(String(page), { role, d, key, ...more }), status);
+  const then = (to, m, ...changes) => { for (const [k, v] of changes) { did.delete(k); did.set(k, v); } const n = wrote(did); return go(`${to}?m=${m}${n ? `&d=${n}` : ''}`); };
+  const answer = (v) => ['yes', 'maybe', 'no'].includes(v) ? v : null;
+  let m;
+  if (path === '/demo') return html(V.demoHome());
+
+  /* making one */
+  if (path === '/demo/new') {
+    const past = "One of those dates has already gone by. Nobody's that late.", at = '/demo', action = '/demo/new';
+    if (!post) { const key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out; return show(key ? V.editor(fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} }, { at, action, mail: true }) : V.chooser(at), 'host', key ? 'new' : '', { open: false }); }
+    const back = f.has('back'); f.delete('back');
+    let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
+    if (error || back) return show(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at, action, mail: true, error: back ? '' : error }), 'host', 'new', { open: false }, error && !back ? 400 : 200);
+    const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [] });
+    return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, offer: true, keep: 30, demo: V.demoTop(HOST, [...f].filter(([, v]) => typeof v === 'string').slice(0, 300)) }), 'host', '');
+  }
+  if (path === '/demo/reply') return post ? show(V.demoReply(HOST), 'host', '') : go('/demo');
+
+  /* hosting */
+  if (path === '/demo/host') return show(V.dashboard([...evs].sort((a, b) => a.last - b.last), priya(tz, did), s, { msg }), 'host', 'host', { intro: V.demoIntro(`You're ${HOST}, and these are your events. Tap around. Everyone in here is made up.`) });
+  if (path === '/demo/host/settings') return post ? then('/demo/host/settings', 'kept') : show(V.settingsPage(s, { msg, hosts: [{ name: 'Wren', email: 'wren@example.com', n: 1 }] }), 'host', 'host/settings');
+  if (path.startsWith('/demo/host/settings/')) return post ? then('/demo/host/settings', 'kept') : go('/demo/host/settings');
+  if (path.startsWith('/demo/host/invites')) {
+    const [inv] = priya(tz, did), at = '/demo/host/invites/1'; if (path.endsWith('/delete') && post) return then('/demo/host', 'removed', ['w', 'y']);
+    if (!inv) return then('/demo/host', 'removed'); if (post) return answer(f.get('status')) ? then(at, 'kept', ['p', f.get('status')]) : go(at);
+    return show(V.remotePage(inv.data, { reply: inv.reply, action: '/host/invites/1', clashes: {}, msg }), 'host', '');
+  }
+  if ((m = path.match(/^\/demo\/host\/r\/t(\d{3})$/))) {
+    const ev = byId(m[1][0]), g = ev?.guests.find((x) => x.id === +m[1]); if (!g) return missing();
+    if (post) return answer(f.get('status')) ? then(`/demo/host/e/${ev.slug}`, 'kept', ['s' + g.id, f.get('status')]) : then(`/demo/host/e/${ev.slug}`, 'kept');
+    return show(V.replyPage(publicView(ev, s, ORIGIN, true), replyView(g), { token: g.token, slug: ev.slug, mail: true }), 'host', '');
+  }
+  if ((m = path.match(/^\/demo\/host\/r\/t(\d{3})\/delete$/))) { const ev = byId(m[1][0]); return ev && post ? then(`/demo/host/e/${ev.slug}`, 'removed', ['z' + m[1], 'y']) : go('/demo/host'); }
+  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask))?$/))) {
+    const ev = bySlug(m[1]), act = m[2], home = `/demo/host/e/${m[1]}`; if (!ev) return missing();
+    if (act === 'edit') return post ? then(home, 'kept') : show(V.editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { at: '/host', action: `/host/e/${ev.slug}/edit`, mail: true, others: true, editing: true, back: `/host/e/${ev.slug}` }), 'host', 'new', { open: false });
+    if (!act) return show(V.manage(ev, s, ORIGIN, { at: '/host', msg, failed: [] }), 'host', 'host/e');
+    if (!post) return go(home + (d ? `?d=${d}` : ''));
+    if (act === 'lock') return ev.options.some((o) => o.id === +f.get('option')) ? then(home, 'locked', ['l' + ev.id, String(+f.get('option'))]) : go(home);
+    if (act === 'ask') { const a = ev.asks.find((x) => x.id === +f.get('ask')), yes = f.get('say') === 'yes'; return a ? then(home, yes ? 'letin' : 'passed', ['a' + a.id, yes ? 'yes' : 'no']) : go(home); }
+    const g = ev.guests.find((x) => x.id === +f.get('guest'));
+    if (act === 'ticket') return g ? then(home, 'ticked', ['k' + g.id, f.get('on') ? 'y' : 'n']) : go(home);
+    if (act === 'remove') return g ? then(home, 'removed', ['z' + g.id, 'y']) : go(home);
+    if (act === 'cancel') return then(home, 'cancelled', ['c' + ev.id, 'y']);
+    if (act === 'delete') return then('/demo/host', 'deleted', ['x' + ev.id, 'y']);
+    return then(home, 'sent');
+  }
+
+  /* being a guest */
+  const mine = (ev) => ev.guests.find((g) => g.id === ev.id * 100), fresh = evs.find((e) => e.id === 4 && !e.cancelled && !mine(e)), openEv = evs.find((e) => e.open && !e.cancelled && !mine(e) && !did.has(`a${e.id * 100 + 90}`));
+  if (path === '/demo/guest') {
+    const rows = evs.filter(mine).map((ev) => ({ ev, g: mine(ev) })), off = did.get('o') === 'n', follows = evs.some((e) => e.id === 6) && !did.has('f') ? [{ title: TEMPLATES.reading.name, token: 'x' }] : [];
+    return show(V.mineList(rows, follows, { host: HOST, full: false, fresh: true, msg, open: off ? null : openEv ? [{ p: askView(openEv, s), id: openEv.id, ask: openEv.asks.find((a) => a.email === YOUR) }] : [] }), 'guest', 'guest',
+      { intro: V.demoIntro(`You're ${YOU}, and this is everything you've been invited to. Everyone in here is made up.`, fresh && { href: `/demo/guest/i/${fresh.slug}${d ? `?d=${d}` : ''}`, text: `${HOST} just sent you something`, sub: 'This is what opens when a friend texts you a link.' }) });
+  }
+  if ((m = path.match(/^\/demo\/guest\/i\/([a-z0-9]{10})$/))) {
+    const ev = bySlug(m[1]) || (m[1] === 'demo' && null); if (!ev) return missing(); const g = mine(ev), as = { ...ev, guests: ev.guests };
+    if (post) {
+      const b = fromForm(f), st = answer(b.status); if (ev.final && !st) return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, offer: true, keep: 30, quiet: true, values: b, error: "Pick whether you're in, a maybe, or can't make it." }), 'guest', 'guest/i', {}, 400);
+      return then(`/demo/guest/e/${ev.id * 100}`, 'replied', ...(ev.final ? [['s' + ev.id * 100, st]] : [['s' + ev.id * 100, 'yes'], ...ev.options.map((o) => ['v' + o.id, answer(b.votes[o.id]) || 'no'])]));
+    }
+    if (g && !url.searchParams.has('new') && ev.id === 4) return go(`/demo/guest/e/${g.id}${d ? `?d=${d}` : ''}`);
+    return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, offer: true, keep: 30, quiet: true }), 'guest', 'guest/i');
+  }
+  if ((m = path.match(/^\/demo\/guest\/e\/(\d)00(\/invite\.ics)?$/))) {
+    const ev = byId(m[1]), g = ev && mine(ev), at = `/demo/guest/e/${m[1]}00`; if (!g) return missing();
+    if (m[2]) return ev.final ? calendar(ev, ORIGIN) : missing();
+    if (post) { const b = fromForm(f), st = answer(b.status); return ev.final ? (st ? then(at, 'saved', ['s' + g.id, st]) : go(at)) : then(at, 'saved', ...ev.options.map((o) => ['v' + o.id, answer(b.votes[o.id]) || 'no'])); }
+    return show(V.replyPage(publicView(ev, s, ORIGIN, true), replyView(g), { base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, msg, share: ev.shareable && !ev.over && !ev.cancelled && g.status !== 'no' ? `${ORIGIN}/e/${ev.slug}?from=jules` : '' }), 'guest', 'guest/e');
+  }
+  if (path === '/demo/guest/open') return post ? then('/demo/guest', f.get('on') ? 'openon' : 'openoff', ['o', f.get('on') ? 'y' : 'n']) : go('/demo/guest');
+  if ((m = path.match(/^\/demo\/guest\/open\/(\d)(\/undo)?$/))) {
+    const at = `/demo/guest/open/${m[1]}`, ev = byId(m[1]); if (!ev?.open) return missing(); if (mine(ev)) return go(`/demo/guest/e/${ev.id}00?d=${d}`); if (ev !== openEv) return go(`/demo/guest${d ? `?d=${d}` : ''}`);
+    if (post) return then(at, m[2] ? 'undone' : 'asked', ['j', m[2] ? 'n' : 'y']);
+    return show(V.askPage(askView(ev, s), { at: `/mine/open/${ev.id}`, ask: ev.asks.find((a) => a.email === YOUR), msg }), 'guest', 'guest/open');
+  }
+  // Buttons that would email somebody, or make a phone forget.
+  if (path.startsWith('/demo/guest')) return post ? then('/demo/guest', 'mail') : go(`/demo/guest${d ? `?d=${d}` : ''}`);
+  return missing();
+}

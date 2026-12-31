@@ -62,6 +62,17 @@ export async function settings(db, cf) {
 }
 export const setting = (db, k, v) => run(db, 'INSERT INTO settings VALUES (?1, ?2) ON CONFLICT(k) DO UPDATE SET v = ?2', k, v);
 
+// Head counts, spots and whether it's over, worked out from an event's dates and replies.
+export function tally(ev) {
+  ev.final = ev.options.find((x) => x.id === ev.chosen) || null;
+  const heads = (f) => ev.guests.filter(f).reduce((n, x) => n + 1 + x.plus_ones, 0);
+  for (const x of ev.options) { x.yes = heads((y) => y.votes[x.id] === 'yes'); x.maybe = heads((y) => y.votes[x.id] === 'maybe'); }
+  ev.going = heads((x) => x.status === 'yes'); ev.maybes = heads((x) => x.status === 'maybe');
+  ev.spots = +ev.details.spots || 0; ev.left = ev.spots && ev.final ? Math.max(0, ev.spots - ev.going) : null;
+  ev.last = ev.final ? endOf(ev.final, ev.tz, ev.hours) : Math.max(...ev.options.map((x) => endOf(x, ev.tz, ev.hours)));
+  ev.over = Date.now() > ev.last;
+  return ev;
+}
 export async function load(db, where, val) {
   const ev = await one(db, `SELECT * FROM events WHERE ${where === 'id' ? 'id' : 'slug'} = ?`, val);
   if (!ev) return null;
@@ -75,14 +86,7 @@ export async function load(db, where, val) {
   for (const x of ev.guests) x.votes = {};
   const by = Object.fromEntries(ev.guests.map((x) => [x.id, x]));
   for (const x of v.results) by[x.guest_id].votes[x.option_id] = x.answer;
-  ev.final = ev.options.find((x) => x.id === ev.chosen) || null;
-  const heads = (f) => ev.guests.filter(f).reduce((n, x) => n + 1 + x.plus_ones, 0);
-  for (const x of ev.options) { x.yes = heads((y) => y.votes[x.id] === 'yes'); x.maybe = heads((y) => y.votes[x.id] === 'maybe'); }
-  ev.going = heads((x) => x.status === 'yes'); ev.maybes = heads((x) => x.status === 'maybe');
-  ev.spots = +ev.details.spots || 0; ev.left = ev.spots && ev.final ? Math.max(0, ev.spots - ev.going) : null;
-  ev.last = ev.final ? endOf(ev.final, ev.tz, ev.hours) : Math.max(...ev.options.map((x) => endOf(x, ev.tz, ev.hours)));
-  ev.over = Date.now() > ev.last;
-  return ev;
+  return tally(ev);
 }
 // Makes the next one in a repeating series. One transaction, and only if it hasn't been made already.
 export async function makeNext(db, ev, date) {

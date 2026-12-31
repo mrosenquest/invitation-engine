@@ -292,12 +292,30 @@ try {
     d = A.db(); d.exec("DELETE FROM events WHERE title IN ('Pass it on', 'Elsewhere')"); d.close(); }
   // the demo
   { const count_ = () => ['events', 'options', 'guests', 'outbox', 'known', 'asks'].map((t) => A.q(`SELECT COUNT(*) n FROM ${t}`)[0].n).join(), was = count_(), anyone = { jar: {} };
-    const ch = await A.req('/demo', null, anyone), kinds = [...new Set([...ch.text.matchAll(/\/demo\/new\?t=(\w+)/g)].map((m) => m[1]))]; ok('anyone can open the demo', ch.status === 200 && kinds.length > 20 && !ch.text.includes('/host'));
+    const front = await A.req('/demo', null, anyone); ok('the demo asks who you are', front.status === 200 && front.text.includes('href="/demo/host"') && front.text.includes('href="/demo/guest"'));
+    const ch = await A.req('/demo/new', null, anyone), kinds = [...new Set([...ch.text.matchAll(/\/demo\/new\?t=(\w+)/g)].map((m) => m[1]))]; ok('anyone can open the demo', ch.status === 200 && kinds.length > 20);
     for (const k of kinds) assert.equal((await A.req('/demo/new?t=' + k, null, anyone)).status, 200, k);
     const typed = { t: 'book', title: 'Try <i>it</i>', hours: '2', oid: '', date: day(5), time: '19:00', open: 'known', area: 'Nearby', d_food: 'Toast' }; r = await A.req('/demo/new', typed, anyone);
     ok('the demo shows the invite it would make', r.status === 200 && r.text.includes('Sam is inviting you') && r.text.includes('Toast') && !r.text.includes('<i>it') && !r.text.includes('Michael'));
     r = await A.req('/demo/new', { ...typed, back: '1' }, anyone); ok('and goes back with the answers still there', r.text.includes('value="Nearby"') && r.text.includes(`value="${day(5)}"`) && r.text.includes('>Toast</textarea>'));
     r = await A.req('/demo/reply', { name: 'X', email: 'demo@example.com', status: 'yes' }, anyone); ok('the demo saves nothing', r.status === 200 && count_() === was);
+    { // Every link, from both sides, then a whole story told across them.
+      const { TIPS } = await import('../src/demo.js'), hrefs = (t) => [...t.matchAll(/ href="([^"]*)"/g)].map((m) => m[1].replace(/&#38;/g, '&')), seen = new Map(), next = ['/demo/host', '/demo/guest'], leaks = [], tips = new Set();
+      while (next.length && seen.size < 150) { const u = next.shift().split('#')[0]; if (seen.has(u)) continue; const x = await A.req(u, null, anyone); seen.set(u, x.status); if (x.status === 303) { next.push(x.to); continue; } if (/new\?t=/.test(u) && [...seen.keys()].filter((k) => /new\?t=/.test(k)).length > 4) continue;
+        for (const m of x.text.matchAll(/<summary>([^<]*)<\/summary><p>/g)) tips.add(m[1]);
+        for (const m of x.text.matchAll(/ (?:href|action)="(\/[^"]*)"/g)) if (!/^\/(demo|about|setup\.txt|icon\.svg|style\.css)\b/.test(m[1])) leaks.push(`${u} -> ${m[1]}`);
+        next.push(...hrefs(x.text).filter((k) => k.startsWith('/demo') && !k.endsWith('.ics'))); }
+      const dead = [...seen].filter(([, st]) => st !== 200 && st !== 303); ok('every link in the demo goes somewhere, and stays in it', seen.size > 25 && !dead.length && !leaks.length || (console.log(dead, leaks.slice(0, 5)), false));
+      const lost = Object.values(TIPS).flat().map((x) => x[1]).filter((q) => !tips.has(q.replace(/'/g, '&#39;').replace(/"/g, '&#34;'))); ok('every tip has something to point at', !lost.length || (console.log(lost), false));
+      const D = async (u, form) => { let x = await A.req(u, form, anyone); while (x.status === 303) x = await A.req(x.to, null, anyone); return x.text; }, switchTo = (t, who) => t.match(new RegExp(`href="(/demo/${who}[^"]*)"`))[1].replace(/&#38;/g, '&'), linkTo = (t, re) => hrefs(t).find((x) => re.test(x));
+      let t = await D('/demo/guest'); t = await D(linkTo(t, /guest\/i\//)); const act = t.match(/action="([^"]*guest\/i[^"]*)"/)[1].replace(/&#38;/g, '&'); t = await D(act, { name: 'x', email: 'x@example.com', status: 'yes' }); ok('a demo reply counts', t.includes("You're down as <b>Going") );
+      t = await D(switchTo(t, 'host')); let h2 = await D(linkTo(t, /thewalk222/)); ok("and shows up on the host's side", h2.includes('<b>Jules</b>'));
+      t = await D(switchTo(h2, 'guest')); t = await D(linkTo(t, /guest\/open\/5/)); ok('the demo hides the address from someone asking', t.includes('North side') && !t.includes('12 Example St')); t = await D(t.match(/action="([^"]*open\/5[^"]*)"/)[1].replace(/&#38;/g, '&'), { note: '' });
+      h2 = await D(linkTo(await D(switchTo(t, 'host')), /gogodraw22/)); const askAt = h2.match(/action="([^"]*\/ask[^"]*)"/)[1].replace(/&#38;/g, '&'); ok('the host is asked', h2.includes('<b>Jules</b>') && h2.includes('value="590"'));
+      h2 = await D(askAt, { ask: '590', say: 'yes' }); t = await D(linkTo(await D(switchTo(h2, 'guest')), /guest\/e\/500/)); ok('and a yes opens the door', t.includes('12 Example St'));
+      h2 = await D(linkTo(await D(switchTo(t, 'host')), /playtest22/)); h2 = await D(h2.match(/action="([^"]*\/lock[^"]*)"/)[1].replace(/&#38;/g, '&'), { option: '200' }); t = await D(linkTo(await D(switchTo(h2, 'guest')), /guest\/e\/200/)); ok('picking a date reaches the guest', t.includes("You're down as <b>Going"));
+      for (const junk of ['<script>', 's100-<b>', 'x1-y_x2-y_x3-y_x4-y_x5-y_x6-y_x7-y', 'c1-y_c5-y', '%%%', 'a'.repeat(3000)]) for (const u of ['/demo/host', '/demo/guest']) { const x = await A.req(`${u}?d=${encodeURIComponent(junk)}&m=constructor`, null, anyone); assert.ok(x.status === 200 && !x.text.includes('<script>') && !x.text.includes('-<b>'), junk); } ok('nonsense in the address does no harm', true); }
+    ok('the demo still saves nothing', count_() === was);
     ok('and other sites cannot fill it in', (await A.req('/demo/new', typed, { jar: {}, headers: { origin: 'https://evil.example' } })).status === 403); }
   ok('about page', (await A.req('/about', null, { jar: {} })).text.includes('Get your own'));
   r = await A.req('/setup.txt', null, { jar: {} }); ok('setup guide is readable as plain text', r.status === 200 && /^text\/plain/.test(r.h.get('content-type')) && r.text.includes('HOST_PASSWORD'));
