@@ -434,8 +434,8 @@ async function host(c, path, method) {
   }
   if (path === '/host/settings') {
     if (method === 'GET') return html(V.settingsPage(s, { msg, hosts: await all(db, HOSTS) }));
-    const f = await req.formData(), n = { host: oneLine(f.get('host'), 60), tz: str(f.get('tz'), 60), email: str(f.get('email'), 200), from: str(f.get('from'), 200), alerts: f.get('alerts') ? '1' : '0', keep_days: String(int(f.get('keep_days'), 1, 365)), origin, setup: '1' };
-    const error = !n.host ? 'Add your name.' : !validTz(n.tz) ? "That time zone isn't one I know. Try something like America/Chicago." : (n.email && !EMAIL.test(n.email)) || (n.from && !EMAIL.test(n.from)) ? "One of those email addresses doesn't look right." : '';
+    const f = await req.formData(), n = { host: oneLine(f.get('host'), 60), tz: str(f.get('tz'), 60), email: str(f.get('email'), 200), from: str(f.get('from'), 200), contact: str(f.get('contact'), 200), alerts: f.get('alerts') ? '1' : '0', keep_days: String(int(f.get('keep_days'), 1, 365)), origin, setup: '1' };
+    const error = !n.host ? 'Add your name.' : !validTz(n.tz) ? "That time zone isn't one I know. Try something like America/Chicago." : (n.email && !EMAIL.test(n.email)) || (n.from && !EMAIL.test(n.from)) || (n.contact && !EMAIL.test(n.contact)) ? "One of those email addresses doesn't look right." : '';
     if (error) return html(V.settingsPage({ ...s, ...n }, { error, hosts: await all(db, HOSTS) }), 400);
     await db.batch(Object.entries(n).map(([k, v]) => db.prepare('INSERT INTO settings VALUES (?1,?2) ON CONFLICT(k) DO UPDATE SET v = ?2').bind(k, v)));
     return go('/host/settings?m=saved');
@@ -595,8 +595,17 @@ async function tick(env) {
 }
 
 const outsider = (req, url) => { const from = req.headers.get('origin'); return from && from !== 'null' ? from !== url.origin : req.headers.get('sec-fetch-site') !== 'same-origin'; };
+// Signs each page on its way out. If the database is having a moment, the page goes out unsigned.
+async function signed(res, req, env) {
+  if (!/^text\/html/.test(res.headers.get('content-type') || '')) return res;
+  let by = ''; try { await ensure(env.DB); by = V.signature(await settings(env.DB, req.cf)); } catch { /* unsigned */ }
+  return new Response((await res.text()).replaceAll(V.SIGNED, () => by), res);
+}
 export default {
-  async fetch(req, env, ctx) {
+  async fetch(req, env, ctx) { return signed(await answer(req, env, ctx), req, env); },
+  async scheduled(_, env) { await tick(env); },
+};
+async function answer(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname, method = req.method === 'HEAD' ? 'GET' : req.method;
     try {
       if ((env.HOST_PASSWORD || '').length < 10) return html(V.simple('Almost there', 'Set a secret called HOST_PASSWORD, at least 10 characters long, on this Worker in Cloudflare (Settings, then Variables and Secrets). Then reload.'), 503);
@@ -625,6 +634,4 @@ export default {
       console.error(path.replace(/\/(r|mine|stop)\/\w+/, '/$1/…'), e.stack || e);
       return path.startsWith('/api/') ? json({ error: 'Something broke' }, 500) : html(V.simple('Something broke', 'That one is on us. Try again in a minute.'), 500);
     }
-  },
-  async scheduled(_, env) { await tick(env); },
-};
+}

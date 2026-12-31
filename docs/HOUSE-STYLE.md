@@ -59,6 +59,10 @@ A theme is a room: a wall, a color to write on it with, and a lamp.
 
 The page under the plan is mixed from the wall color, light or dark to match the guest's phone. Text on any room, and small print on any page, needs 7 to 1 contrast. Lamp color means light, or the main button in the dark. Never use it for decoration.
 
+## The signature
+
+A small lamp and the words "Invitation Engine" at the foot of every page, in the same quiet color as the small print. If the host wants to be reachable, their name and email sit beside it. Never bigger, never at the top of an invite, and never in an email.
+
 ## Type
 
 - **Corben Bold** for titles and headings. It looks upholstered. Sentence case, never all caps.

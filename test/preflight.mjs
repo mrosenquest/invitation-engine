@@ -79,7 +79,7 @@ try {
   for (const p of [...DEMO, '/demo/new?t=book', '/', '/about', '/mine', '/host', '/host/settings']) pages[p] = await req(p);
   pages.reply = await req(bare.to, null, {}); await req(bare.to.split('?')[0], { name: 'Just this', status: 'no' }, {}); pages.no = await req(bare.to.split('?')[0] + '?m=no', null, {});
   // Open events need email switched on, and someone who has asked to see them.
-  await req('/host/settings', { host: 'Host', tz: 'America/Chicago', email: 'host@example.com', from: 'invites@example.com', keep_days: '30' });
+  await req('/host/settings', { host: 'Host', tz: 'America/Chicago', email: 'host@example.com', from: 'invites@example.com', contact: 'hello@example.com', keep_days: '30' });
   await req(`/e/${made}`, { name: 'Regular', email: 'regular@example.com', status: 'yes', openok: '1' }, {});
   const openSlugs = []; for (const title of ['Open house', 'Asked already']) openSlugs.push(slugOf(await req('/host/new', { title, hours: '3', oid: '', date: day(14), time: '18:00', open: 'known', shareable: '1', area: 'North side', d_food: 'Soup', d_access: 'One step.', theme: 'lake' })));
   await req('/mine', { email: 'regular@example.com' }, {});

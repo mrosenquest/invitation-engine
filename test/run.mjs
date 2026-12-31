@@ -317,6 +317,12 @@ try {
       for (const junk of ['<script>', 's100-<b>', 'x1-y_x2-y_x3-y_x4-y_x5-y_x6-y_x7-y', 'c1-y_c5-y', '%%%', 'a'.repeat(3000)]) for (const u of ['/demo/host', '/demo/guest']) { const x = await A.req(`${u}?d=${encodeURIComponent(junk)}&m=constructor`, null, anyone); assert.ok(x.status === 200 && !x.text.includes('<script>') && !x.text.includes('-<b>'), junk); } ok('nonsense in the address does no harm', true); }
     ok('the demo still saves nothing', count_() === was);
     ok('and other sites cannot fill it in', (await A.req('/demo/new', typed, { jar: {}, headers: { origin: 'https://evil.example' } })).status === 403); }
+  // the signature
+  { const S0 = { host: 'Michael', tz: 'America/Chicago', email: 'michael@example.com', from: 'invites@example.com', keep_days: '30', alerts: '1' }, look = async (u) => (await A.req(u, null, { jar: {} })).text, before = await Promise.all(['/', '/about', '/demo', '/demo/host', '/mine'].map(look));
+    ok('every page is quietly signed', before.every((t) => t.includes('Invitation Engine</a>') && !t.includes('<!--signed')) ); ok("the host's email stays private unless they show it", !before.some((t) => t.includes('michael@example.com')));
+    ok('an odd contact email is refused', (await A.req('/host/settings', { ...S0, contact: 'nope' })).status === 400); await A.req('/host/settings', { ...S0, contact: 'hello@example.com' });
+    const after = await Promise.all(['/', '/about', '/demo', '/demo/host', '/mine', '/e/nothinghere'].map(look)); ok('and shows everywhere once they do', after.every((t) => t.includes('Run by Michael, <a href="mailto:hello@example.com">')) && !after.some((t) => t.includes('michael@example.com')));
+    await A.req('/host/settings', S0); }
   ok('about page', (await A.req('/about', null, { jar: {} })).text.includes('Get your own'));
   r = await A.req('/setup.txt', null, { jar: {} }); ok('setup guide is readable as plain text', r.status === 200 && /^text\/plain/.test(r.h.get('content-type')) && r.text.includes('HOST_PASSWORD'));
   await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);
