@@ -170,7 +170,7 @@ export async function demo(c, path, method, kit) {
     const back = f.has('back'); f.delete('back');
     let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
     if (error || back) return show(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at, action, mail: true, error: back ? '' : error }), 'host', 'new', { open: false }, error && !back ? 400 : 200);
-    const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [] });
+    const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [], items: [], news: [], costs: [], budget: '{}' });
     return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, offer: true, keep: 30, demo: V.demoTop(HOST, [...f].filter(([, v]) => typeof v === 'string').slice(0, 300)) }), 'host', '');
   }
   if (path === '/demo/reply') return post ? show(V.demoReply(HOST), 'host', '') : go('/demo');
