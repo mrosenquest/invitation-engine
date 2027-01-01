@@ -29,8 +29,8 @@ export const TICKETS = [
   ['', 'No tickets needed'],
   ['own', 'Everyone buys their own'],
   ['book', 'Free, but everyone reserves a spot'],
-  ['buy', "I'll buy them once people say yes"],
-  ['mine', 'I already have them'],
+  ['buy', "I'll buy, and people pay me back"],
+  ['mine', 'I have them, and people pay me back'],
   ['door', 'Pay at the door'],
 ];
 export const selfServe = (d) => d?.tickets === 'own' || d?.tickets === 'book';
@@ -41,7 +41,7 @@ export function ticketFacts(d = {}, host, tz) {
   return [
     { own: 'Everyone buys their own ticket.', book: "It's free, but you need to reserve your own spot.", buy: `${host} is buying the tickets for whoever says yes.`, mine: `${host} already has the tickets.`, door: 'Pay at the door. Nothing to buy ahead.' }[t],
     d.price && `Cost per person: ${d.price}`,
-    hostBuys(d) && (d.price ? `You'd pay ${host} back for yours, so say yes when you're sure. Until then, maybe is fine.` : `${host} hasn't said what yours would cost. Ask before you say yes.`),
+    hostBuys(d) && (d.price ? `You'd pay ${host} back for yours. Say yes when you're sure, or maybe until then.` : `${host} hasn't said what yours would cost. Ask before you say yes.`),
     day && t && t !== 'door' && (late ? `The deadline was ${day}. Check with ${host} before you count on a ticket.` : selfServe(d) ? `Get yours by ${day}.` : `Say yes by ${day}.`),
   ].filter(Boolean);
 }
@@ -79,14 +79,15 @@ export const might = (ev, g) => ev.final ? g.status === 'yes' || g.status === 'm
 export const HOUSE = ['map', 'access', 'animals', 'train', 'bus', 'bike', 'car', 'door', 'home'];
 // The last look before an invite can be shared: the parts guests plan around. Stairs and animals are asked about at home even
 // when they're blank, because a thorough-looking invite that doesn't mention them reads as "none". How many people, plus ones and the
-// guest list are on it every time, since a template sets those too and the host may never have opened that part of the form. A host's
+// guest list are on it every time, since a template sets those too and the host may never have opened that part of the form. Every
+// line a template or the site puts on an invite has to show up there. If the host couldn't have known about it, it can't go out. A host's
 // own template can also make it repeat, let guests pass it along, or carry ticket notes and what's on deck. Those show when they're set.
-const PLANS_AROUND = ['access', 'animals', 'food', 'drinks', 'space', 'flow', 'meet', 'after'], PLEDGES = new Set(['leave', 'late', 'quiet', 'cost', 'bail']);
+const PLANS_AROUND = ['access', 'animals', 'food', 'drinks', 'space', 'flow', 'bring', 'meet', 'after'];
 export function toCheck(ev) {
   const d = ev.details || {}, out = !!d.out;
-  return { keys: PLANS_AROUND.filter((k) => fits(k, out) && (d[k] || k === 'access' || k === 'animals')), pledges: rulesOf(d).filter(([k]) => PLEDGES.has(k)),
+  return { keys: PLANS_AROUND.filter((k) => fits(k, out) && (d[k] || k === 'access' || k === 'animals')), pledges: rulesOf(d),
     money: !!(d.tickets || d.price || (out && !d.trip)), hours: !d.trip && ev.options.some((o) => o.time),
-    repeat: !!ev.repeat && !d.trip, pass: !!ev.shareable, tix: !!d.tix, deck: gaming(d) && !!(+d.tvs || +d.consoles || d.systems || d.games) };
+    repeat: !!ev.repeat && !d.trip, pass: !!ev.shareable, tix: !!d.tix, deck: gaming(d) && !!(+d.tvs || +d.consoles || d.systems || d.games || sharing(d)) };
 }
 export const rulesOf = (d) => { const on = new Set(String(d?.rules || '').split(',')); return RULES.filter(([k]) => on.has(k)); };
 export const REPEATS = [['', "Doesn't repeat"], ['week', 'Every week'], ['two', 'Every other week'], ['month', 'Every month, same weekday']];
@@ -104,12 +105,14 @@ export function nextDate(date, rep) {
 export const repeatText = (rep, date) => rep === 'week' ? 'Every week' : rep === 'two' ? 'Every other week' : rep === 'month' ? `${['First', 'Second', 'Third', 'Fourth', 'Last'][nth(date) - 1]} ${part(date, { weekday: 'long' })} of the month` : '';
 // These have to be a certain shape, whether they came from a form or from someone else's engine.
 const SOME = (v) => /^[1-8]$/.test(v) ? v : '';
-const SHAPE = { style: (v) => v === 'roles' || v === 'loose' ? v : '', miles: (v) => /^[1-9]\d{0,3}$/.test(v) ? v : '', tvs: SOME, consoles: SOME, systems: (v) => v.slice(0, 1200), games: (v) => v.slice(0, 1200), trip: (v) => ['day', 'road', 'stay'].includes(v) ? v : '', solo: (v) => v === '1' ? v : '', dest: (v) => v.replace(/\s+/g, ' ').slice(0, 80), out: (v) => v === '1' ? v : '', tickets: (v) => TICKETS.some(([k]) => k === v) ? v : '', link: webLink, buyby: (v) => validDate(v) ? v : '', price: (v) => v.replace(/\s+/g, ' ').slice(0, 60), pay: (v) => v.replace(/\s+/g, ' ').slice(0, 200), tix: (v) => v.slice(0, 1200), spots: (v) => /^[1-9]\d{0,2}$/.test(v) ? v : '' };
+const SHAPE = { style: (v) => v === 'roles' || v === 'loose' ? v : '', miles: (v) => /^[1-9]\d{0,3}$/.test(v) ? v : '', tvs: SOME, consoles: SOME, gear: (v) => v === 'yes' || v === 'no' ? v : '', systems: (v) => v.slice(0, 1200), games: (v) => v.slice(0, 1200), trip: (v) => ['day', 'road', 'stay'].includes(v) ? v : '', solo: (v) => v === '1' ? v : '', dest: (v) => v.replace(/\s+/g, ' ').slice(0, 80), out: (v) => v === '1' ? v : '', tickets: (v) => TICKETS.some(([k]) => k === v) ? v : '', link: webLink, buyby: (v) => validDate(v) ? v : '', price: (v) => v.replace(/\s+/g, ' ').slice(0, 60), pay: (v) => v.replace(/\s+/g, ' ').slice(0, 200), tix: (v) => v.slice(0, 1200), spots: (v) => /^[1-9]\d{0,2}$/.test(v) ? v : '' };
 export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene', ...Object.keys(SHAPE)].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, SHAPE[k] ? SHAPE[k](v.trim()) : v.trim().slice(0, 1200)]).filter(([, v]) => v));
 
 
 // A night around a screen and controllers gets a list of what's set up, and who's bringing what.
 export const gaming = (d) => d?.scene === 'console' && !d.out;
+// Whether guests are asked what they're bringing. That's for the host to say, so without a yes the invite doesn't mention it.
+export const sharing = (d) => gaming(d) && d.gear === 'yes';
 // Opens the guest's own maps app with transit already picked. Nothing is sent anywhere until they tap it.
 export const mapLinks = (addr) => { const a = encodeURIComponent(addr); return [
   ['Google Maps', `https://www.google.com/maps/dir/?api=1&destination=${a}&travelmode=transit`], ['Apple Maps', `https://maps.apple.com/?daddr=${a}&dirflg=r`]]; };

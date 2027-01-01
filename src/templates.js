@@ -69,11 +69,11 @@ export const TEMPLATES = {
   couples: { name: 'Couples game night', line: 'Two on two. Bring your favorite teammate.', vibe: 'Competitive, kindly', theme: 'tomato', scene: 'pairs', hours: 3, min: 4, plus: 1, rules: 'late,bail',
     about: "Two-on-two board games, with plenty of laughing in between.",
     d: { flow: ['Teams swap halfway, so everyone mixes.'], food: ['Snacks, the good kind.'], drinks: ['Good drinks without booze.', 'Beer and wine.'], bring: ['The other half of your team.'] }, more: { flow: ['Nobody plays against their own partner.', 'Coming solo? You get matched up.'] } },
-  video: { name: 'Video game night', line: 'Mario Kart, Smash Bros, whatever gets plugged in.', also: ['playtest', "Testing a game that isn't finished?", 'Start from that instead'], vibe: 'Loud laughing, sweatpants', theme: 'ink', scene: 'console', hours: 3, min: 4, rules: 'leave,late',
+  video: { name: 'Video game night', line: 'Mario Kart, Smash Bros, whatever gets plugged in.', also: ['playtest', "Testing a game that isn't finished?", 'Start from that instead'], vibe: 'Loud laughing, sweatpants', theme: 'ink', scene: 'console', gear: 'yes', hours: 3, min: 4, rules: 'leave,late',
     about: "Short rounds, controllers passed around, and everyone gets a turn.",
     d: { space: ['Couches, plural.'], flow: ['Last place picks the next one.', 'Watching is a real way to play.', 'Steering assist carries no shame.'], food: ['Pizza shows up at some point.'], drinks: ['Good drinks without booze.'], bring: ['A controller, if you have one.'] }, more: { flow: ['Winner stays on. Two rounds, tops.', 'Beginners get the good controller.', "There's a bracket, for those who need one.", 'Items on.', 'Items off, for the purists.', 'A second screen for beginners.'], bring: ['A console, if yours travels.', 'A game we should all try.'] } },
   // A variant: offered from inside another kind of night, and not on the front shelf.
-  playtest: { of: 'video', name: 'Game test night', line: "The game is broken. That's the point.", vibe: 'Low-key, slightly nerdy, home by 10', theme: 'ink', scene: 'console', hours: 3, min: 3, rules: 'leave,circle',
+  playtest: { of: 'video', name: 'Game test night', line: "The game is broken. That's the point.", vibe: 'Low-key, slightly nerdy, home by 10', theme: 'ink', scene: 'console', gear: 'no', hours: 3, min: 3, rules: 'leave,circle',
     about: "A game that isn't finished yet. You play, I take notes, and nobody has to be good at it.",
     d: { space: ['Couches, plural.'], flow: ['You get shown how it works. Twice, if needed.', 'We play, then talk about what broke.', 'Watching is a real way to play.'], food: ['Snacks, the good kind.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { flow: ['Honest feedback is a gift.', 'You can quit a game halfway.', "I'd like to record the screen. Never you."], bring: ['A game of yours that needs breaking.'] } },
   draw: { name: 'Figure drawing', line: 'All levels, including none.', vibe: 'Quiet on purpose, warm lamps', theme: 'plum', scene: 'easels', hours: 2, min: 3, rules: 'late,circle,bail',
@@ -160,7 +160,7 @@ export const SCENES = [['cards', 'Card table'], ['board', 'Board game', 'both'],
 const lines = (a) => (a || []).join('\n');
 // Fills in an invite from a template, whether it's one of these or one a host made. `set`, `names`, `pass` and `repeat` are only on theirs.
 export const unpack = (t, key) => ({ title: t.name, vibe: t.vibe, description: t.about, theme: t.theme, hours: t.hours, min_people: t.min, plus_ones: t.plus || 0, show_names: t.names ?? 1, ...(t.pass && { shareable: 1 }), ...(t.repeat && { repeat: t.repeat }), more: t.more, t: key, tpl: t,
-  details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), ...t.set, rules: t.rules, scene: t.scene, ...(t.out ? { out: '1', tickets: t.tickets || '', trip: t.trip || '', style: t.style || '' } : {}) } });
+  details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), ...t.set, rules: t.rules, scene: t.scene, ...(t.scene === 'console' && { gear: t.gear || t.set?.gear || 'no' }), ...(t.out ? { out: '1', tickets: t.tickets || '', trip: t.trip || '', style: t.style || '' } : {}) } });
 export const fromTemplate = (key) => TEMPLATES[key] ? unpack(TEMPLATES[key], key) : null;
 
 /* ---------- finding one ----------

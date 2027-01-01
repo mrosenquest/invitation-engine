@@ -1,4 +1,4 @@
-import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate, webLink, selfServe, hostBuys, toUtc, brief, toCheck, rulesOf, HOUSE } from './util.js';
+import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate, webLink, selfServe, hostBuys, toUtc, brief, toCheck, rulesOf, HOUSE, gaming } from './util.js';
 import { ensure, settings, setting, load, publicView, askView, openTo, replyView, all, one, run, makeNext, isRepeat, bySoon } from './db.js';
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, askMail } from './mail.js';
 import * as V from './views.js';
@@ -25,7 +25,7 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', cargone: "Saved. Your ride is off the plan, and anyone who had a seat will see that on their page.", fixed: 'Changed. A fresh link is on its way to your inbox.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', kept: 'Kept. It fills itself in next time you have people over.', forgot: 'Forgotten. Invites you already made keep what they say.', shelved: "Kept. It's at the top of the list when you make an invite.", rewritten: 'Saved. Invites you already made keep what they say.', tossed: 'Deleted. Invites you already made keep what they say.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', later: "Done. When there's something you can ask about, it'll be with all your invites.", openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', cargone: "Saved. Your ride is off the plan, and anyone who had a seat will see that on their page.", fixed: 'Changed. A fresh link is on its way to your inbox.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a real answer. Change it here once you know.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', kept: 'Kept. It fills itself in next time you have people over.', forgot: 'Forgotten. Invites you already made keep what they say.', shelved: "Kept. It's at the top of the list when you make an invite.", rewritten: 'Saved. Invites you already made keep what they say.', tossed: 'Deleted. Invites you already made keep what they say.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', still: 'Good. Nothing else to do.', later: "Done. When there's something you can ask about, it'll be with all your invites.", openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
 
 // Says how many people just got an email, so nobody has to wonder or send it twice.
 const heard = (url) => { const m = url.searchParams.get('m'), n = int(url.searchParams.get('n'), 0, 300), who = n === 1 ? '1 person' : `${n} people`; return !n ? MSG[m] : m === 'sent' ? `On its way to ${who}.` : `${MSG[m] || ''} Emailed ${who}.`.trim(); };
@@ -89,13 +89,14 @@ async function changeReply(c, ev, g, b) {
   if (r.error) return r;
   // Someone who's already in keeps their spot, and the host can always squeeze one more in.
   const need = r.status === 'yes' && ev.spots && !c.host && 1 + r.plus > (g.status === 'yes' ? 1 + g.plus_ones : 0) ? 1 + r.plus : 0;
-  const [u] = await env.DB.batch([env.DB.prepare(`UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ?, ticket = COALESCE(?, ticket), listed = COALESCE(?, listed) WHERE id = ?${need ? ` AND ${ROOM}` : ''}`).bind(r.name, r.note, r.plus, r.status, r.ticket, r.listed, g.id, ...(need ? [ev.id, g.id, need, ev.spots] : [])), ...votes(env.DB, g.id, ev, r)]);
+  const [u] = await env.DB.batch([env.DB.prepare(`UPDATE guests SET moved = '', name = ?, note = ?, plus_ones = ?, status = ?, ticket = COALESCE(?, ticket), listed = COALESCE(?, listed) WHERE id = ?${need ? ` AND ${ROOM}` : ''}`).bind(r.name, r.note, r.plus, r.status, r.ticket, r.listed, g.id, ...(need ? [ev.id, g.id, need, ev.spots] : [])), ...votes(env.DB, g.id, ev, r)]);
   if (!u.meta.changes) return { error: full(await load(env.DB, 'id', ev.id), c.s) };
   const cars = r.status === 'no' ? carsOf(ev, g) : [];
   if (r.status === 'no') await letGo(env.DB, ev);
   if (!c.host) await alertHost(c, ev, { ...g, name: r.name }, r, 'changed their reply', null, stranded(cars));
   return { m: cars.length ? 'cargone' : 'saved' };
 }
+const stillGood = (db, g) => run(db, "UPDATE guests SET moved = '' WHERE id = ?", g.id);
 // For the host, when a car leaves the plan with people in it.
 const stranded = (cars) => cars.filter((x) => x.who.length).map((x) => `${x.who.join(', ')} had a seat in ${x.title}, which is off the plan now. Their page says so, but they haven't been emailed.`).join('\n');
 // Someone who was still expected has deleted their reply. The host hears once, and nothing else about them is kept.
@@ -301,15 +302,16 @@ async function guest(c, path, method) {
     if (r.error) return html(V.invitePage(p, { ...base, other: f.has('other'), via: await sharedBy(s, ev, b.via) ? b.via : '', error: r.error, values: b }), 400);
     return go(`/r/${r.token}?m=${r.status || 'replied'}${f.has('other') ? '&new=1' : ''}`, remember(c, ev, r.token));
   }
-  if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics|\/plan|\/email)?$/))) {
+  if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics|\/plan|\/email|\/still)?$/))) {
     const ev = await load(env.DB, 'slug', m[1]), t = cookie(req, 'r_' + m[1]), g = ev && t && ev.guests.find((x) => x.token === t);
     if (!g) return ev ? go(`/e/${m[1]}`) : missing();
     if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/e/${ev.slug}/me`) : go(`/e/${ev.slug}/me`);
+    if (m[2] === '/still') { if (method === 'POST') await stillGood(env.DB, g); return go(`/e/${ev.slug}/me${method === 'POST' ? '?m=still' : ''}`); }
     // For the first day, this phone can also put a mistyped email right. After that it takes the private link.
     const recent = g.email && g.created > Date.now() - DAY;
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] && (method !== 'POST' || !recent)) return go(`/e/${ev.slug}/me`);
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, g), vals || replyView(g), { share, ...planOn(c, ev, g), base: `/e/${ev.slug}/me`, phone: true, me: true, ...(recent && { email: g.email }), slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, g), vals || replyView(g), { share, ...planOn(c, ev, g), base: `/e/${ev.slug}/me`, phone: true, me: true, moved: g.moved, ...(recent && { email: g.email }), slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (m[2]) { const typo = (await req.formData()).get('email'), r = await fixEmail(c, ev, g, typo); return r.error ? show({ error: r.error, typo }, 400) : go(`/r/${r.token}?m=${r.m}`, remember(c, ev, r.token)); }
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
     const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
@@ -319,16 +321,17 @@ async function guest(c, path, method) {
     if (method === 'POST') { await run(env.DB, 'DELETE FROM followers WHERE token = ?', m[1]); return html(V.simple('Done', "You won't hear about the next one. Your address has been deleted from that list.")); }
     return await one(env.DB, 'SELECT 1 x FROM followers WHERE token = ?', m[1]) ? html(V.stopPage(path)) : html(V.simple('Already done', "You're not on that list."));
   }
-  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics|\/plan|\/email|\/open)?$/))) {
+  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics|\/plan|\/email|\/open|\/still)?$/))) {
     const { ev, g } = await byToken(env.DB, m[1]); if (!ev) return missing();
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/r/${m[1]}`) : go(`/r/${m[1]}`);
     const tells = !ev.over && !ev.cancelled && g.status !== 'no' && !!await inbox(c, ev);
     if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await alertGone(c, ev, g); await forgetPlanOf(env.DB, [g.id]); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
       return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', `Your name, email address, answer and note have been deleted.${tells ? ` ${ev.owner_name || s.host} gets an email saying so.` : ''}`, false, shut(ev) ? undefined : { href: `/e/${ev.slug}?new=1`, text: 'Reply again' })); }
+    if (m[2] === '/still') { if (method === 'POST' && !c.host) await stillGood(env.DB, g); return go(`/r/${m[1]}${method === 'POST' ? '?m=still' : ''}`); }
     // Asking to see what else is on. The same choice is on their invites page, where it can be turned off again.
     if (m[2] === '/open') { const may = method === 'POST' && mailOn(s) && g.email && !c.host; if (may) await meet(env.DB, ev, g.email, g.name, true); return go(`/r/${m[1]}${may ? '?m=later' : ''}`); }
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, g), vals || replyView(g), { share, ...planOn(c, ev, g), open: c.host, token: m[1], email: g.email, tells, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, g), vals || replyView(g), { share, ...planOn(c, ev, g), open: c.host, token: m[1], email: g.email, moved: !c.host && g.moved, tells, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (m[2]) { if (method !== 'POST' || !g.email) return go(`/r/${m[1]}`); const typo = (await req.formData()).get('email'), r = await fixEmail(c, ev, g, typo); return r.error ? show({ error: r.error, typo }, 400) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${r.token}?m=${r.m}`, remember(c, ev, r.token)); }
     if (method === 'GET') {
       // Offers about next time show once, right after replying, and only to the person who just did. Never to the host, whose browser
@@ -387,9 +390,10 @@ function clean(p, url) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.options)) return null;
   const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', last: validDate(String(o.last)) && o.last > o.date ? o.last : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
   if (!options.length) return null;
-  return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
+  const said = details(p.details); if (gaming(said) && !said.gear && Array.isArray(p.plan) && p.plan.length) said.gear = 'yes';
+  return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: said, host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
     open: p.open === 'known' || p.open === 'all' ? p.open : '', plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), spots: int(p.spots, 0, 999), left: Number.isInteger(p.left) && int(p.spots, 0, 999) ? int(p.left, 0, 999) : null, cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
-    trip: details(p.details).trip || '', plan: (Array.isArray(p.plan) ? p.plan : []).slice(0, 80).filter((i) => i && Object.hasOwn(kindsOf(details(p.details)) || {}, i.kind) && oneLine(i.title, 100)).map((i) => ({ kind: i.kind, title: oneLine(i.title, 100), day: int(i.day, 0, 90), on: oneLine(i.on, 60), at: oneLine(i.at, 20), cost: oneLine(i.cost, 60), link: webLink(str(i.link, 1000)), note: str(i.note, 500), place: oneLine(i.place, 80), nights: int(i.nights, 0, 60), room: int(i.room, 0, 60), left: Number.isInteger(i.left) ? int(i.left, 0, 60) : null, over: int(i.over, 0, 999), wheel: int(i.wheel, 0, 999), state: i.state === 'idea' ? 'idea' : 'set', done: !!i.done, ask: !!i.ask, maybe: !!i.maybe, mins: int(i.mins, 0, 600), ends: !!i.ends, open: oneLine(i.open, 200), by: oneLine(i.by, 60), people: (Array.isArray(i.people) ? i.people : []).slice(0, 60).map((x) => ({ name: oneLine(x?.name, 60), plus: int(x?.plus, 0, 5), maybe: !!x?.maybe, on: oneLine(x?.on, 200) })) })),
+    trip: details(p.details).trip || '', plan: (Array.isArray(p.plan) ? p.plan : []).slice(0, 80).filter((i) => i && Object.hasOwn(kindsOf(said) || {}, i.kind) && oneLine(i.title, 100)).map((i) => ({ kind: i.kind, title: oneLine(i.title, 100), day: int(i.day, 0, 90), on: oneLine(i.on, 60), at: oneLine(i.at, 20), cost: oneLine(i.cost, 60), link: webLink(str(i.link, 1000)), note: str(i.note, 500), place: oneLine(i.place, 80), nights: int(i.nights, 0, 60), room: int(i.room, 0, 60), left: Number.isInteger(i.left) ? int(i.left, 0, 60) : null, over: int(i.over, 0, 999), wheel: int(i.wheel, 0, 999), state: i.state === 'idea' ? 'idea' : 'set', done: !!i.done, ask: !!i.ask, maybe: !!i.maybe, mins: int(i.mins, 0, 600), ends: !!i.ends, open: oneLine(i.open, 200), by: oneLine(i.by, 60), people: (Array.isArray(i.people) ? i.people : []).slice(0, 60).map((x) => ({ name: oneLine(x?.name, 60), plus: int(x?.plus, 0, 5), maybe: !!x?.maybe, on: oneLine(x?.on, 200) })) })),
     estimate: p.estimate && typeof p.estimate === 'object' && oneLine(p.estimate.about, 60) ? { about: oneLine(p.estimate.about, 60), people: int(p.estimate.people, 1, 999), parts: (Array.isArray(p.estimate.parts) ? p.estimate.parts : []).slice(0, 8).map((x) => ({ name: oneLine(x?.name, 60), about: oneLine(x?.about, 60) })), cushion: int(p.estimate.cushion, 0, 100), some: oneLine(p.estimate.some, 60), open: !!p.estimate.open, back: oneLine(p.estimate.back, 60), gift: !!p.estimate.gift } : null,
     showNames: typeof p.showNames === 'boolean' ? p.showNames : null, names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
 }
@@ -461,7 +465,7 @@ function readEvent(f) {
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
   const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
-  Object.assign(e.details, details({ ...(f.get('out') ? {} : { tvs: f.get('tvs'), consoles: f.get('consoles'), systems: join(f.getAll('c_systems'), f.get('d_systems')), games: join(f.getAll('c_games'), f.get('d_games')) }), out: f.get('out'), dest: f.get('trip') && f.get('dest'), trip: f.get('out') && f.get('trip'), miles: f.get('trip') === 'road' && String(Math.round(parseFloat(String(f.get('miles') || '').replace(/,/g, ''))) || ''), style: f.get('trip') && f.get('style'), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
+  Object.assign(e.details, details({ ...(f.get('out') ? {} : { tvs: f.get('tvs'), consoles: f.get('consoles'), systems: join(f.getAll('c_systems'), f.get('d_systems')), games: join(f.getAll('c_games'), f.get('d_games')), gear: f.get('scene') !== 'console' ? '' : f.get('gear') ? 'yes' : 'no' }), out: f.get('out'), dest: f.get('trip') && f.get('dest'), trip: f.get('out') && f.get('trip'), miles: f.get('trip') === 'road' && String(Math.round(parseFloat(String(f.get('miles') || '').replace(/,/g, ''))) || ''), style: f.get('trip') && f.get('style'), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
   if (!sceneFits(SCENES.find(([k]) => k === e.details.scene) || SCENES[0], e.details.out)) e.details.scene = e.details.out ? 'stage' : 'cards';
   if (!hostBuys(e.details)) delete e.details.pay;
   if (!e.details.tickets || e.details.tickets === 'door') delete e.details.buyby;
@@ -569,7 +573,7 @@ function lookedOver(f, ev) {
   if (t.pass && f.has('passing')) e.shareable = +!!f.get('shareable');
   if (t.repeat && f.has('repeat')) e.repeat = isRepeat(f.get('repeat')) ? f.get('repeat') : '';
   if (t.tix && f.has('d_tix')) d.tix = str(join(f.getAll('c_tix'), f.get('d_tix')), 1200);
-  if (t.deck && f.has('tvs')) Object.assign(d, { tvs: str(f.get('tvs'), 2), consoles: str(f.get('consoles'), 2), systems: str(join(f.getAll('c_systems'), f.get('d_systems')), 1200), games: str(join(f.getAll('c_games'), f.get('d_games')), 1200) });
+  if (t.deck && f.has('tvs')) Object.assign(d, { tvs: str(f.get('tvs'), 2), consoles: str(f.get('consoles'), 2), systems: str(join(f.getAll('c_systems'), f.get('d_systems')), 1200), games: str(join(f.getAll('c_games'), f.get('d_games')), 1200), gear: f.get('gear') ? 'yes' : 'no' });
   return { ...e, details: details(d) };
 }
 /* ---------- templates of their own ----------
@@ -638,6 +642,8 @@ async function events(c, path, method, who) {
     if (ev.final) {
       const o = e.options[0]; q.push(db.prepare('UPDATE options SET date = ?, time = ?, last = ? WHERE id = ?').bind(o.date, o.time, o.last, ev.final.id));
       if (o.date !== ev.final.date || o.time !== ev.final.time) q.push(db.prepare('UPDATE guests SET reminded = 0 WHERE event_id = ?').bind(ev.id));
+      // A yes was to the old date. Nobody's counted in for a new one without being asked, and moving it back settles the question.
+      if (when(o) !== when(ev.final)) q.push(db.prepare("UPDATE guests SET moved = CASE WHEN moved = '' THEN ?2 WHEN moved = ?3 THEN '' ELSE moved END WHERE event_id = ?1 AND status IN ('yes', 'maybe')").bind(ev.id, when(ev.final), when(o)));
     } else {
       // A date keeps its votes only while it's still the same day; a new day is a new question.
       const keep = new Set();
@@ -654,7 +660,7 @@ async function events(c, path, method, who) {
   if (act === 'check') {
     if (ev.checked || ev.cancelled) return go(home);
     const place = !ev.details.out && await placeOf(db, s, who);
-    if (method === 'GET') return html(V.checkPage(ev, { at: who.at, action: home + '/check', edit: home + '/edit', keep: ev.details.out ? undefined : !place || same_(place.location) === same_(ev.location) }));
+    if (method === 'GET') return html(V.checkPage(ev, { at: who.at, by: who.name || s.host, action: home + '/check', edit: home + '/edit', keep: ev.details.out ? undefined : !place || same_(place.location) === same_(ev.location) }));
     const f = await req.formData(), e = lookedOver(f, ev); await run(db, 'UPDATE events SET details = ?, hours = ?, min_people = ?, plus_ones = ?, show_names = ?, shareable = ?, repeat = ?, checked = 1, seq = seq + 1 WHERE id = ?', JSON.stringify(e.details), e.hours, e.min_people, e.plus_ones, e.show_names, e.shareable, e.repeat, ev.id);
     const house = { location: ev.location, hide_location: ev.hide_location, details: pickHouse(e.details) };
     if (f.get('keep_place') && !ev.details.out && HAS(house)) await keepPlace(db, who, house);

@@ -47,6 +47,8 @@ const folds = () => [...document.querySelectorAll('.fold:not(.own, .part)')];
 const mark = () => document.querySelectorAll('[data-depth]').forEach((b) => b.setAttribute('aria-pressed', folds().every((d) => d.open === (b.dataset.depth === 'all'))));
 document.querySelectorAll('.depth').forEach((d) => { d.hidden = false; }); mark();
 document.addEventListener('toggle', mark, true);
+// A link to a form that's folded away opens it first.
+document.querySelectorAll('[data-open]').forEach((a) => a.addEventListener('click', () => { const d = document.querySelector(a.hash)?.closest('details'); if (d) d.open = true; }));
 // A mistake inside a closed fold opens it, so the browser can point at it.
 document.addEventListener('invalid', (e) => { for (let d = e.target.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; }, true);
 
@@ -99,7 +101,7 @@ const stop = (x) => /[.?!]$/.test(x) ? x : `${x}.`;
 const whoSaid = (d) => { const v = (k) => d.querySelector(`[name=${k}]`), few = +v('min_people').value, most = +v('spots').value, room = [few > 1 && `needs at least ${few} people`, most ? `room for ${most}` : 'no limit'].filter(Boolean).join(', with ');
   return [v('hours')?.selectedOptions[0].textContent, v('repeat')?.selectedOptions[0].textContent, room[0].toUpperCase() + room.slice(1), v('plus_ones').checked ? v('plus_ones').nextElementSibling.textContent : 'No plus ones', v('show_names').checked ? "Guests see who's coming" : "Guests don't see who's coming", v('shareable')?.checked && 'Guests can pass it along']; };
 document.querySelectorAll('.look').forEach((f) => f.addEventListener('input', (e) => {
-  const d = e.target.closest('.fold'); if (!d) return; const on = d.querySelector('[name=who]') ? whoSaid(d) : [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'tvs' || x.name === 'consoles' ? +x.value > 0 && `${x.value} ${x.name === 'tvs' ? 'TV' : 'console'}${+x.value > 1 ? 's' : ''}` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
+  const d = e.target.closest('.fold'); if (!d) return; const on = d.querySelector('[name=who]') ? whoSaid(d) : [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name === 'gear' || x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'tvs' || x.name === 'consoles' ? +x.value > 0 && `${x.value} ${x.name === 'tvs' ? 'TV' : 'console'}${+x.value > 1 ? 's' : ''}` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
   d.querySelector('summary small').textContent = on.filter(Boolean).map(stop).join(' ') || "Nothing here, so it won't show.";
 }));
 

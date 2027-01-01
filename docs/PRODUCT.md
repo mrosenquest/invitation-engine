@@ -185,7 +185,7 @@ Being seen is the guest's call. Before they answer, they're told whether other g
 
 ### 18. Open means you can ask
 
-A host can let past guests ask to come. The ones who said they'd like to see those can find it on their own invites page, and ask. The host answers every time, and nobody has to write their own no. Invited guests are told it's open. It starts as invite only, and it's never public. People see plain words, like "My past guests can ask", never "open event".
+A host can let past guests ask to come. The ones who said they'd like to see those can find it on their own invites page, and ask. It's the host who answers, and nobody has to write their own no. They can read what it says before they send it. Invited guests are told it's open. It starts as invite only, and it's never public. People see plain words, like "My past guests can ask", never "open event".
 
 - Checked by: `nobody is signed up for open events by default`, `open events show, closed ones never do`, `and only to people who asked to see them`, `one host's guests don't see another's unless it's open to everyone here`, `guests are told when an event is open`, `asking can be taken back`, `the choice about other hosts waits until there are some`, `but not on the list until they say so`, `someone taken off the list is not offered it again`, `nobody is left waiting on a canceled event`
 - By eye: A no reads as kind, and nothing hints at who else asked or who's going.
@@ -222,9 +222,9 @@ On a road trip, anyone coming can say they'd drive, and for how long at a stretc
 
 ### 23. Nobody has to guess what to bring
 
-On a video game night, the invite says how many TVs and consoles there are and what's being played. Guests who've replied can offer a console, a game, a controller or anything else, and the host can ask for something without asking anyone in particular. It's all optional, and the page says so. If someone can't come, what they offered comes off the list, and the host can see that it did.
+On a video game night, the invite says how many TVs and consoles there are and what's being played. Guests who've replied can offer a console, a game, a controller or anything else, and the host can ask for something without asking anyone in particular. Asking guests to bring things is the host's choice, and a game test starts without it. It's all optional, and the page says so. If someone can't come, what they offered comes off the list, and the host can see that it did.
 
-- Checked by: `the invite says what's on deck`, `guests say what they're bringing`, `a guest can cover what the host asked for`, `what someone was bringing leaves when they do`, `names stay off the bring list for anyone off the guest list`, `before replying, nobody's offers show`
+- Checked by: `the invite says what's on deck`, `guests say what they're bringing`, `a guest can cover what the host asked for`, `what someone was bringing leaves when they do`, `names stay off the bring list for anyone off the guest list`, `before replying, nobody's offers show`, `a game test doesn't ask for any, and the form shows the words`, `an invite from before the question says nothing, unless its list was started`
 - By eye: With nothing on the list, it reads as an offer and never as homework.
 
 ### 24. Pitching in is offered, never assigned
@@ -234,11 +234,22 @@ A camping trip can have roles, each saying what it covers and about how long it 
 - Checked by: `a camping trip starts with roles, each with its daily time`, `a role can be taken for just some days`, `the plan says which days are still open`, `anyone can add their own role`, `a helper needs no job`, `keeping it loose leaves the roles out`, `switching back loses nothing`, `someone who can't come frees their days`
 - By eye: With six roles and nobody signed up, it still reads as an offer.
 
-### 25. Hosts can keep their own kind of night
+### 25. It doesn't speak for anyone
+
+The site never makes a decision or a promise on a host's or a guest's behalf.
+
+- **For hosts:** a template can suggest, but nothing goes out that the host couldn't have known was there. Every line a guest will read that the host didn't type is on the last look, or the host turned it on. When the site writes to someone in a host's name, the host can read it first. It never says what a host will do, or what they're fine with.
+- **For guests:** nothing is answered for them. What a choice means is said where they make it, like who pays whom for a ticket, or that a yes to a date puts them down as coming. If the date moves, it asks again.
+- **For itself:** the site can say what it does, and only that. Invites don't advertise it. The lamp at the foot of the page is enough.
+
+- Checked by: `every line written for a host is on the last look`, `and so is what the site adds about safety and money`, `who pays whom is part of the choice`, `a host sees what goes out in their name`, `nothing is promised for a host`, `guests are only asked to bring things if the host says so`, `a yes to a date says what it means first`, `moving the date asks whoever had said yes`, `one tap says it still works`
+- By eye: Read an invite as its host and ask, "Did I say that?" If the answer is no, it was on the last look, or it goes.
+
+### 26. Hosts can keep their own kind of night
 
 A host can make a template from a built-in one, from something they've hosted, or from nothing, and change every part of it. It holds what's true every time: the vibe, the food, the rules, the room, the answers on offer. It never holds a date, an address, directions, a price, a link, or anything a guest said or added. At home, stairs and animals come from "Your place". Nobody else using the site is shown it, and it goes when a friend's keys do. An invite made from one still gets its last look, and anything the template set that the host would have to live up to is on it, like repeating every week or letting guests pass it along. Changing a template never changes an invite. Searching happens on the page, so nothing typed goes anywhere.
 
-- Checked by: `a host can keep a template of their own`, `and it fills in the next invite, last look and all`, `the last look says everything a template of theirs can set`, `and agreeing to it changes nothing`, `and any of it can be turned down there`, `a last look that was open before the update leaves those alone`, `a template that sets everything still fits on two screens`, `a mistake on the way keeps its answers on offer`, `a template keeps nothing about one night`, `a template keeps nothing about one night, going out`, `or anything a guest added`, `changing or deleting one leaves invites alone`, `nobody else sees a host's templates`, `a friend's templates go with their keys`, `forty templates is the most, and nothing typed is lost`, `any kind of night can become a template, and loses nothing`, `every kind of night says what it can be found by`, `typing finds a kind of night, and says why`, `the builder finds answers from every template`
+- Checked by: `a host can keep a template of their own`, `and it fills in the next invite, last look and all`, `the last look says everything a template of theirs can set`, `and agreeing to it changes nothing`, `and any of it can be turned down there`, `a last look that was open before the update leaves those alone`, `a template that sets everything still fits on two screens`, `a mistake on the way keeps its answers on offer`, `a template keeps nothing about one night`, `a template keeps nothing about one night, going out`, `or anything a guest added`, `a template keeps whether guests are asked to bring things`, `changing or deleting one leaves invites alone`, `nobody else sees a host's templates`, `a friend's templates go with their keys`, `forty templates is the most, and nothing typed is lost`, `any kind of night can become a template, and loses nothing`, `every kind of night says what it can be found by`, `typing finds a kind of night, and says why`, `the builder finds answers from every template`
 - By eye: Someone with six templates can still pick a kind of night quickly, and someone with none is never made to feel they should have one.
 
 ## What it isn't

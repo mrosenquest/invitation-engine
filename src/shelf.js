@@ -12,7 +12,7 @@ export const MINE = /^my_[a-z0-9]{10}$/, MOST_KEPT = 40;
 const HOLDS = { in: ['space', 'flow', 'food', 'drinks', 'bring'], out: ['space', 'flow', 'food', 'drinks', 'access', 'bring', 'meet', 'after'] };
 export const holds = (out) => DETAILS.map(([k]) => k).filter((k) => HOLDS[out ? 'out' : 'in'].includes(k));
 // Other things worth keeping from one night to the next, checked by details() like everything else.
-const KEEPS = { in: ['rules', 'scene', 'spots', 'tvs', 'consoles', 'systems', 'games'], out: ['rules', 'scene', 'spots', 'tickets', 'tix', 'trip', 'style', 'solo'] };
+const KEEPS = { in: ['rules', 'scene', 'spots', 'tvs', 'consoles', 'systems', 'games', 'gear'], out: ['rules', 'scene', 'spots', 'tickets', 'tix', 'trip', 'style', 'solo'] };
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max), line = (v, max) => text(String(v ?? '').replace(/\s+/g, ' '), max);
 const num = (v, lo, hi, or) => Number.isFinite(+v) && +v ? Math.min(hi, Math.max(lo, +v)) : or;
