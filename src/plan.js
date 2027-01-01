@@ -21,7 +21,9 @@ const rows = [[154, 126], [178, 130], [202, 130], [226, 126], [148, 158], [176, 
 const tree = (x, y, r = 12) => `<circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x} ${y - r / 2}V${y + r / 2}M${x - r / 2} ${y}H${x + r / 2}"/>`;
 const stall = (x, y, up) => `<rect x="${x}" y="${y}" width="38" height="18" rx="2"/><path d="M${x} ${y + (up ? 18 : 0)}${[0, 1, 2, 3].map(() => `q4.750 ${up ? 7 : -7} 9.500 0`).join('')}"/>`;
 // Open-air ones get a dotted edge instead of walls.
-const OPEN = new Set(['diamond', 'trail', 'stalls']);
+const OPEN = new Set(['diamond', 'trail', 'stalls', 'van', 'camp']);
+const van = [[142, 124], [142, 156], [168, 124], [168, 156], [194, 124], [194, 156], [220, 124], [220, 156]], campers = ring(8, 190, 142, 50, 36, -67.5);
+const tent = (x, y) => `<path d="M${x - 17} ${y + 12}L${x} ${y - 14}L${x + 17} ${y + 12}ZM${x} ${y - 14}V${y + 12}"/>`;
 const sketchers = ring(8, 190, 152, 62, 37, -67.5);
 // Each scene: eight seats, and what they're gathered around.
 const SCENE = {
@@ -43,6 +45,9 @@ const SCENE = {
   diamond: [[[124, 124], [134, 148], [152, 168], [176, 179], [204, 179], [228, 168], [246, 148], [256, 124]], `<path d="M190 152L150 112Q190 72 230 112Z"/><path d="M190 146L170 126L190 106L210 126Z"/><circle cx="190" cy="126" r="3.500"/><circle class="solid" cx="170" cy="126" r="2.500"/><circle class="solid" cx="190" cy="106" r="2.500"/><circle class="solid" cx="210" cy="126" r="2.500"/><circle class="solid" cx="190" cy="146" r="2.500"/>`],
   trail: [[[130, 170], [152, 178], [158, 152], [181, 162], [196, 138], [218, 146], [216, 112], [241, 116]], `<path class="dash" d="M112 184C146 184 146 164 174 158S206 134 214 126 232 96 266 92"/>${tree(134, 108)}${tree(164, 98, 10)}${tree(168, 124, 8)}${tree(248, 158)}${tree(222, 182, 10)}`],
   stalls: [[[142, 126], [174, 130], [206, 126], [238, 130], [142, 156], [174, 160], [206, 156], [238, 160]], `${stall(124, 82, true)}${stall(171, 82, true)}${stall(218, 82, true)}${stall(124, 180)}${stall(218, 180)}`],
+  van: [van, `<rect class="fillwall" x="125" y="106" width="130" height="68" rx="16"/><path d="M238 114Q246 140 238 166M155 111V169M181 111V169M207 111V169"/><path d="M250 118V126M250 154V162" stroke-width="4"/><path class="dash" d="M112 90H268M112 190H268"/>`],
+  camp: [campers, `<circle class="fillwall" cx="190" cy="142" r="15"/><path class="solid" d="M190 130C198 138 199 142 197 147Q194 152 190 152T183 147C181 142 186 140 190 130Z"/>${tent(128, 98)}${tent(252, 98)}${tree(122, 186, 10)}${tree(258, 184, 10)}`],
+  town: [[[148, 122], [176, 122], [204, 122], [232, 122], [148, 158], [176, 158], [204, 158], [232, 158]], `<rect x="114" y="82" width="42" height="26" rx="2"/><rect x="164" y="82" width="26" height="26" rx="2"/><rect x="198" y="82" width="68" height="26" rx="2"/><path d="M120 90H150M120 99H150M171 82V108M206 90H258M206 99H258"/><rect x="114" y="172" width="56" height="26" rx="2"/><circle cx="196" cy="185" r="13"/><circle cx="196" cy="185" r="5"/><rect x="222" y="172" width="44" height="26" rx="2"/><path d="M120 180H164M120 189H164M228 180H260M228 189H260"/><path class="dash" d="M112 140H268"/>`],
   lanes: [[[146, 162], [172, 162], [208, 162], [234, 162], [146, 186], [172, 186], [208, 186], [234, 186]], `<path d="M144 82V144M172 82V144M208 82V144M236 82V144M144 144H172M208 144H236"/>${[158, 222].map((x) => `<circle class="solid" cx="${x}" cy="98" r="2"/><circle class="solid" cx="${x - 4}" cy="92" r="2"/><circle class="solid" cx="${x + 4}" cy="92" r="2"/><circle class="solid" cx="${x - 8}" cy="86" r="2"/><circle class="solid" cx="${x}" cy="86" r="2"/><circle class="solid" cx="${x + 8}" cy="86" r="2"/>`).join('')}<circle cx="158" cy="130" r="5"/>`],
 };
 const tidy = (s) => new Raw(s.replace(/(\.\d*?[1-9])0+(?=\D)|\.0+(?=\D)/g, '$1'));

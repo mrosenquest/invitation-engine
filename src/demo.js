@@ -4,6 +4,7 @@ import { h, endOf, startOf } from './util.js';
 import { tally, bySoon, publicView, askView, replyView } from './db.js';
 import { fromTemplate, TEMPLATES } from './templates.js';
 import * as V from './views.js';
+import { planFor } from './trips.js';
 import { addUp, dayIn } from './visits.js';
 
 const ORIGIN = 'https://invite.example.com', HOST = 'Sam', YOU = 'Jules', YOUR = 'jules@example.com';
@@ -24,7 +25,7 @@ function world(tz, did) {
   const day = (n) => new Date(Date.now() + n * 864e5).toLocaleDateString('en-CA', { timeZone: tz });
   const make = (id, key, slug, dates, guests, more = {}) => {
     const t = fromTemplate(key), { details = {}, asks = [], ...rest } = more;
-    const options = dates.map(([n, time], i) => ({ id: id * 100 + i, date: day(n), time }));
+    const options = dates.map(([n, time, back], i) => ({ id: id * 100 + i, date: day(n), time, last: back ? day(back) : '' }));
     const ev = { ...t, id, slug, tz, options, location: '12 Example St', hide_location: 0, repeat: '', series: slug, next_slug: null, owner: null, owner_name: null, cancelled: +did.has('c' + id), seq: 0, open: '', area: '', shareable: 0, ...rest, details: { ...t.details, map: rest.location || '12 Example St', ...details } };
     ev.guests = guests.map(([n, name, said, x = {}]) => ({ id: id * 100 + n, token: `t${id * 100 + n}`, name, email: `${name.toLowerCase()}@example.com`, engine: 0, plus_ones: 0, note: '', ticket: 0, listed: 1, via: null, created: 0, ...x,
       ...(Array.isArray(said) ? { status: null, votes: Object.fromEntries(options.map((o, i) => [o.id, said[i]])) } : { status: said, votes: {} }) }));
@@ -41,6 +42,12 @@ function world(tz, did) {
       if (did.has('k' + g.id)) g.ticket = +(did.get('k' + g.id) === 'y');
     }
     ev.guests = ev.guests.filter((g) => !did.has('z' + g.id));
+    // A trip's plan: what's on it, who's down for what, and one thing that moved since the visitor last looked.
+    const ago = Date.now() - 36e5; ev.told = 0;
+    ev.items = (more.items || []).map(([n, kind, title, x = {}]) => { const iid = id * 100 + n, { who = [], ...rest } = x, people = new Set(who.map((w) => id * 100 + w)); if (did.get('i' + iid) === 'y') people.add(id * 100); if (did.get('i' + iid) === 'n') people.delete(id * 100);
+      return { id: iid, kind, title, day: 0, time: '', cost: '', link: '', note: '', room: 0, state: 'set', was: '', off: '', host: 0, by: null, done: 0, rev: 0, created: 0, ...rest, ...(rest.by === undefined ? { host: 1 } : { by: id * 100 + rest.by }), ...(did.has('q' + iid) ? { state: did.get('q' + iid) === 'y' ? 'set' : 'idea' } : {}), host_in: +(did.get('h' + iid) === 'y'), people: [...people].filter((g) => ev.guests.some((y) => y.id === g && y.status !== 'no')).map((g) => ({ item_id: iid, guest_id: g, at: 1 })) }; });
+    ev.news = ev.items.flatMap((i) => (more.news || []).filter(([n]) => id * 100 + n === i.id).map(([, what, was]) => ({ item_id: i.id, at: ago, by: 0, did: what, was })));
+    for (const g of ev.guests) g.seen = did.has('u' + id) && g.id === id * 100 ? Date.now() : 0;
     return tally(ev);
   };
   return [
@@ -51,6 +58,11 @@ function world(tz, did) {
     make(5, 'gogo', 'gogodraw22', [[15, '19:00']], [[1, 'Kit', 'yes'], [2, 'Noor', 'yes']], { open: 'known', area: 'North side', asks: [[1, 'Ash', 'I have my own pencils.']] }),
     make(6, 'reading', 'readers222', [[-6, '19:00']], [[0, YOU, 'yes'], [1, 'Dana', 'yes'], [2, 'Noor', 'yes']], { repeat: 'month' }),
     make(7, 'bowling', 'bowling222', [[18, '18:00']], [[1, 'Theo', 'yes'], [2, 'Dana', 'maybe']], { owner: 'wren@example.com', owner_name: 'Wren', location: 'The lanes on Example Ave' }),
+    make(8, 'roadtrip', 'roadtrip22', [[40, '09:00', 43]], [[0, YOU, 'yes'], [1, 'Theo', 'yes'], [2, 'Noor', 'yes'], [3, 'Kit', 'maybe']], { details: { map: '' }, title: 'Up the coast, slowly', location: 'Three nights up the coast', items: [
+      [1, 'ride', "Theo's car, from the north side", { by: 1, day: 1, time: '09:00', room: 3, who: [2], note: 'Quiet car until the first coffee.' }], [2, 'ride', 'The train, for anyone who prefers a window', { day: 1, time: '10:15', cost: 'About $35' }],
+      [3, 'stay', 'The cabin with the porch', { state: 'idea', day: 1, cost: 'About $60 a night', room: 6, who: [1, 2] }], [4, 'stay', 'The old motel with the good sign', { state: 'idea', by: 2, day: 1, cost: 'About $45 a night', who: [3] }],
+      [5, 'do', 'The lighthouse', { day: 2, time: '14:00', who: [0, 1] }], [6, 'do', 'Pie, in the town that only does pie', { state: 'idea', by: 1, day: 3, who: [2] }], [7, 'job', 'Snacks for the ride', { who: [2] }], [8, 'job', 'First aid kit', {}]],
+      news: [[5, 'moved', `${new Date(Date.now() + 40 * 864e5).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' })}, 2 pm`], [6, 'new', '']] }),
   ].filter((e) => !did.has('x' + e.id));
 }
 // An invite from somebody else's site, answered from this one.
@@ -74,6 +86,8 @@ export const TIPS = {
     ['<h2>Invited to</h2>', "What's Priya's dinner doing here?", "Priya runs a separate copy of this site. Paste a friend's invite link and you can answer from yours, next to your own plans. Priya sees your name and your answer, and never gets your email address."],
   ],
   'host/e': [
+    ['<h2>The plan</h2>', 'Who can change this?', "Anyone coming can add to it. Rides and jobs go straight on. Places to stay and things to do are ideas until you settle them. If the dates move, the days move along with them."],
+    ["<h2>Tell everyone what's changed</h2>", 'Do people get an email every time something changes?', 'No. Changes wait for them on their own page. When enough has moved to be worth an email, the words are already here, and you decide whether to send it.'],
     ['<h2>Dates</h2>', 'How does picking a date work?', "Guests mark what works. Best date goes on top, and it says so when you've got enough people. Pick one, and everyone who voted hears about it. Try it."],
     ['<h2>Asking to come</h2>', "Who's asking, and what happens if I pass?", "A past guest who could see this was happening, but not the address or who's going. If you pass, they get a short, kind email that's already written. Nobody else finds out."],
     ['who said yes has a ticket.</p>', 'Does this sell tickets?', "No. It says who's buying, what it costs and by when, and guests check off that they have theirs. The site never touches the money."],
@@ -98,6 +112,7 @@ export const TIPS = {
     ['<h2>Can you make it?</h2>', 'What happens to my email address?', `Only the host sees it. It's for this event, then it's deleted. "Can't" is a fine answer, and it gets the nicest message on the site.`],
   ],
   'guest/e': [
+    ['<h2>The plan</h2>', 'What can I do here?', `Take a seat, back an idea, pick up a job, or add something of your own. If a thing you said yes to moves, it asks whether it still works. ${HOST} settles the ideas.`],
     ['<h2>Know someone who\'d like this?</h2>', 'Why is this link mine?', `${HOST} said guests can pass this one along. Your link tells ${HOST} the person came from you. Whoever opens it is told that before they reply.`],
     ['<main class="wrap">', 'Can I change my mind?', "Yes, as often as you like, right here. The host sees the new answer. There's no explaining to do."],
   ],
@@ -168,7 +183,7 @@ export async function demo(c, path, method, kit) {
   if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask))?$/))) {
     const ev = bySlug(m[1]), act = m[2], home = `/demo/host/e/${m[1]}`; if (!ev) return missing();
     if (act === 'edit') return post ? then(home, 'kept') : show(V.editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { at: '/host', action: `/host/e/${ev.slug}/edit`, mail: true, others: true, editing: true, back: `/host/e/${ev.slug}` }), 'host', 'new', { open: false });
-    if (!act) return show(V.manage(ev, s, ORIGIN, { at: '/host', msg, failed: [] }), 'host', 'host/e');
+    if (!act) return show(V.manage(ev, s, ORIGIN, { at: '/host', plan: planFor(ev, s, { host: true }), msg, failed: [] }), 'host', 'host/e');
     if (!post) return go(home + (d ? `?d=${d}` : ''));
     if (act === 'lock') return ev.options.some((o) => o.id === +f.get('option')) ? then(home, 'locked', ['l' + ev.id, String(+f.get('option'))]) : go(home);
     if (act === 'ask') { const a = ev.asks.find((x) => x.id === +f.get('ask')), yes = f.get('say') === 'yes'; return a ? then(home, yes ? 'letin' : 'passed', ['a' + a.id, yes ? 'yes' : 'no']) : go(home); }
@@ -179,6 +194,11 @@ export async function demo(c, path, method, kit) {
     if (act === 'delete') return then('/demo/host', 'deleted', ['x' + ev.id, 'y']);
     return then(home, 'sent');
   }
+
+  // Joining and settling stick. Anything typed doesn't, because it would have to go in the address.
+  const planned = (ev, at, who) => { const a = f.get('do'), i = ev.items.find((x) => x.id === +f.get('item')), yes = { in: 'y', still: 'y', out: 'n' }[a], set = { settle: 'y', unsettle: 'n' }[a];
+    if (a === 'seen') return then(at, 'ticked', ['u' + ev.id, 'y']); if (!i) return then(at, 'kept'); return yes ? then(at, 'ticked', [(who === 'host' ? 'h' : 'i') + i.id, yes]) : set && who === 'host' ? then(at, 'ticked', ['q' + i.id, set]) : then(at, 'kept'); };
+  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell)$/))) { const ev = bySlug(m[1]); return !ev ? missing() : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
 
   /* being a guest */
   const mine = (ev) => ev.guests.find((g) => g.id === ev.id * 100), fresh = evs.find((e) => e.id === 4 && !e.cancelled && !mine(e)), openEv = evs.find((e) => e.open && !e.cancelled && !mine(e) && !did.has(`a${e.id * 100 + 90}`));
@@ -196,11 +216,12 @@ export async function demo(c, path, method, kit) {
     if (g && !url.searchParams.has('new') && ev.id === 4) return go(`/demo/guest/e/${g.id}${d ? `?d=${d}` : ''}`);
     return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, offer: true, keep: 30, quiet: true }), 'guest', 'guest/i');
   }
-  if ((m = path.match(/^\/demo\/guest\/e\/(\d)00(\/invite\.ics)?$/))) {
+  if ((m = path.match(/^\/demo\/guest\/e\/(\d)00(\/invite\.ics|\/plan)?$/))) {
     const ev = byId(m[1]), g = ev && mine(ev), at = `/demo/guest/e/${m[1]}00`; if (!g) return missing();
+    if (m[2] === '/plan') return post ? planned(ev, at, 'guest') : go(at);
     if (m[2]) return ev.final ? calendar(ev, ORIGIN) : missing();
     if (post) { const b = fromForm(f), st = answer(b.status); return ev.final ? (st ? then(at, 'saved', ['s' + g.id, st]) : go(at)) : then(at, 'saved', ...ev.options.map((o) => ['v' + o.id, answer(b.votes[o.id]) || 'no'])); }
-    return show(V.replyPage(publicView(ev, s, ORIGIN, true), replyView(g), { base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, msg, share: ev.shareable && !ev.over && !ev.cancelled && g.status !== 'no' ? `${ORIGIN}/e/${ev.slug}?from=jules` : '' }), 'guest', 'guest/e');
+    return show(V.replyPage(publicView(ev, s, ORIGIN, true), replyView(g), { plan: planFor(ev, s, { g }), base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, msg, share: ev.shareable && !ev.over && !ev.cancelled && g.status !== 'no' ? `${ORIGIN}/e/${ev.slug}?from=jules` : '' }), 'guest', 'guest/e');
   }
   if (path === '/demo/guest/open') return post ? then('/demo/guest', f.get('on') ? 'openon' : 'openoff', ['o', f.get('on') ? 'y' : 'n']) : go('/demo/guest');
   if ((m = path.match(/^\/demo\/guest\/open\/(\d)(\/undo)?$/))) {

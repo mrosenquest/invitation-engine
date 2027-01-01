@@ -83,13 +83,13 @@ Guests hear about what they said yes, maybe or no to, and nothing else: a confir
 
 Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No trackers, nothing loaded from anyone else. If the host turns it on, the site counts how often its public pages are opened: the front page, About and the demo. It keeps the day, the page, which site the link was on, and a number. Never who opened them, and never an invite, a reply or anyone's own page. The host's own email shows only if they add one to show.
 
-- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`, `nothing is counted until the host says so`, `only public pages are counted`, `the count never says who`, `the host's phone can be left out`, `guests never get a counting cookie`, `the About page says what's counted`
+- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`, `before replying, only what the host settled shows`, `a hidden place hides the plan too`, `nothing is counted until the host says so`, `only public pages are counted`, `the count never says who`, `the host's phone can be left out`, `guests never get a counting cookie`, `the About page says what's counted`
 
 ### 4. It forgets
 
 Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Guests can delete themselves sooner. The one exception is a guest's own choice: ask to see open events, and the site keeps their name, email and whose guest they were until they turn it off.
 
-- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`
+- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`, `deleting a reply takes your name off the plan, and keeps what was settled`, `and a ride keeps nothing of its driver`, `a plan forgets who did what, with the emails`, `deleting a trip deletes its plan`
 
 ### 5. Changing your mind is easy, and doing damage isn't
 
@@ -175,7 +175,7 @@ The sensibility above, kept as a promise. Nobody is presumed to be straight, cou
 
 Being seen is the guest's call. Before they answer, they're told whether other guests will see their name, and they can stay off the list. A host who changes their mind later can't reveal anyone who wasn't told. The same goes for passing an invite along: whoever shares a link, and whoever uses one, is told the host can see it. Other guests can't. It's never counted, ranked or rewarded.
 
-- Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`, `guests are told who sees their name`, `a name can stay off the list`, `turning the list on later reveals nobody`, `an engine that can't say it told them lists nobody`, `both people are told the host can see it`, `other guests never see who invited whom`, `made-up links say nothing`, `deleting your reply takes your name off who you invited`
+- Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`, `guests are told who sees their name`, `a name can stay off the list`, `turning the list on later reveals nobody`, `an engine that can't say it told them lists nobody`, `both people are told the host can see it`, `other guests never see who invited whom`, `made-up links say nothing`, `deleting your reply takes your name off who you invited`, `someone off the guest list is just a guest on the plan`
 - By eye: Anything new that shows a guest to other people says so before they reply, and can be turned down.
 
 ### 18. Open means you can ask
@@ -192,11 +192,19 @@ Every long page works both ways. Quick shows what matters and says what's folded
 - Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `nothing sticks out of a part that closes`, `after replying, the form waits to be asked`
 - By eye: The line under each closed part is enough to decide whether to open it.
 
+### 20. Plans can change, gently
+
+A trip has a plan: rides, places to sleep, things to do, and who's handling what. Everyone coming can add to it. Something is an idea until it's settled, and anything can be undone. When the dates move, the plan moves with them. Changes wait on each guest's own page, and nobody is emailed about them unless the host decides to send one. If something a guest said yes to has moved, it asks whether it still works, and "no" needs no reason. Nobody is assigned anything, and nobody is counted or ranked by what they take on.
+
+- Checked by: `guests add to the plan, and the host settles the ideas`, `guests can't settle, change or remove what isn't theirs`, `one seat, two people at once, one gets in`, `a change waits on your page until you say got it`, `something you said yes to asks again if it moves`, `two people typing at once lose nothing`, `off the plan is not gone`, `when the dates move, the plan moves with them`, `plan changes never email anyone by themselves`, `a driver who can't come takes their car, and passengers find out`, `a host can keep the plan to themselves`
+- By eye: With thirty things on it, the plan still reads in order, it's clear what's settled and what isn't, and everything settled shows with its price before you open anything.
+
 ## What it isn't
 
 Good ideas for some other product:
 
-- A way to sell tickets, take payments or split bills
+- A way to sell tickets, take payments or split bills. A trip's plan can say what something costs each, and stops there
+- A booking site. The plan links to wherever you book
 - A public listing of events, or a way to find strangers. Open events are only for people who've already been a guest here
 - A social network: no feeds, profiles, follower counts or chat
 - A mailing list or marketing tool

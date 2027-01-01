@@ -3,6 +3,7 @@ import { ensure, settings, setting, load, publicView, askView, openTo, replyView
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, askMail } from './mail.js';
 import * as V from './views.js';
 import { demo } from './demo.js';
+import { change, letGo, forgetPlanOf, purgePlan, startPlan, datesMoved, planFor, PLAN_SAID, KINDS } from './trips.js';
 import { count, tallyUp, SKIP } from './visits.js';
 import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
 
@@ -80,6 +81,7 @@ async function changeReply(c, ev, g, b) {
   const need = r.status === 'yes' && ev.spots && !c.host && 1 + r.plus > (g.status === 'yes' ? 1 + g.plus_ones : 0) ? 1 + r.plus : 0;
   const [u] = await env.DB.batch([env.DB.prepare(`UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ?, ticket = COALESCE(?, ticket), listed = COALESCE(?, listed) WHERE id = ?${need ? ` AND ${ROOM}` : ''}`).bind(r.name, r.note, r.plus, r.status, r.ticket, r.listed, g.id, ...(need ? [ev.id, g.id, need, ev.spots] : [])), ...votes(env.DB, g.id, ev, r)]);
   if (!u.meta.changes) return { error: full(await load(env.DB, 'id', ev.id), c.s) };
+  if (r.status === 'no') await letGo(env.DB, ev);
   if (!c.host) await alertHost(c, ev, { ...g, name: r.name }, r, 'changed their reply');
   return {};
 }
@@ -91,6 +93,12 @@ async function alertHost(c, ev, g, r, did, by) {
   const { env, s, origin } = c, to = await inbox(c, ev); if (!to) return;
   const a = ev.final ? { yes: 'Going', maybe: 'Maybe', no: "Can't make it" }[r.status] : ev.options.filter((o) => r.votes[o.id] !== 'no').map((o) => `${when(o)}${r.votes[o.id] === 'maybe' ? ' (if need be)' : ''}`).join('\n') || 'None of the dates work';
   await queue(env, s, { event: ev.id, to, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${by ? `\nInvited by ${by.name}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
+}
+// The plan on a guest's page, and what they do to it. `at` is whichever address they're reading it from.
+const planOn = (c, ev, g) => ({ plan: planFor(ev, c.s, { g }), planSaid: PLAN_SAID[c.url.searchParams.get('p')] || '', planAt: +c.url.searchParams.get('i') || 0 });
+async function planPost(c, ev, g, at, hash = '#plan') {
+  const r = await change(c.env.DB, ev, await c.req.formData(), g);
+  return go(r.said ? `${at}?p=${r.said}${r.id ? `&i=${r.id}#i${r.id}` : hash}` : at);
 }
 async function byToken(db, token) {
   const g = await one(db, 'SELECT event_id FROM guests WHERE token = ?', token);
@@ -139,12 +147,13 @@ async function mine(c, path, method) {
   if (path === '/mine/host' || path.startsWith('/mine/host/')) return friend(c, path, method, phone);
   let m;
   // One event, from a remembered phone. The event's own private link is never put on the page.
-  if ((m = path.match(/^\/mine\/e\/(\d{1,15})(\/invite\.ics)?$/))) {
+  if ((m = path.match(/^\/mine\/e\/(\d{1,15})(\/invite\.ics|\/plan)?$/))) {
     if (!phone) return go('/mine');
     const row = await one(db, 'SELECT id, event_id FROM guests WHERE id = ? AND email = ?', +m[1], phone.email); if (!row) return missing();
     const ev = await load(db, 'id', row.event_id), g = ev.guests.find((x) => x.id === row.id);
+    if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/mine/e/${g.id}`) : go(`/mine/e/${g.id}`);
     if (m[2]) return ev.final ? calendar(ev, origin) : missing();
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
     const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : go(`/mine/e/${g.id}?m=saved`);
@@ -160,6 +169,7 @@ async function mine(c, path, method) {
     const mineEvs = await owned(db, pass.email);
     if (mineEvs.some((e) => !e.over && !e.cancelled)) return html(V.simple('Not just yet', "You're hosting something that hasn't happened, and people may be counting on it. Cancel it first, then come back.", false, { href: '/mine', text: 'Back to your page' }), 409);
     await db.batch([db.prepare('DELETE FROM events WHERE owner = ?').bind(pass.email), db.prepare('DELETE FROM hosts WHERE email = ?').bind(pass.email)]);
+    await forgetPlanOf(db, (await all(db, 'SELECT id FROM guests WHERE email = ?', pass.email)).map((x) => x.id));
     await db.batch(['guests', 'followers', 'outbox', 'passes', 'known', 'asks'].map((t) => db.prepare(`DELETE FROM ${t} WHERE email = ?`).bind(pass.email)));
     await forgetHosts(db);
     return html(V.simple('All gone', 'Every reply, and your email address with it.'), 200, drop);
@@ -255,11 +265,12 @@ async function guest(c, path, method) {
     if (r.error) return html(V.invitePage(p, { ...base, via: await sharedBy(s, ev, b.via) ? b.via : '', error: r.error, values: b }), 400);
     return go(`/r/${r.token}?m=${r.status || 'replied'}`, { 'set-cookie': `r_${ev.slug}=${r.token}; Path=/e/${ev.slug}; Max-Age=31536000; HttpOnly; SameSite=Lax${c.secure}` });
   }
-  if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics)?$/))) {
+  if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics|\/plan)?$/))) {
     const ev = await load(env.DB, 'slug', m[1]), t = cookie(req, 'r_' + m[1]), g = ev && t && ev.guests.find((x) => x.token === t);
     if (!g) return ev ? go(`/e/${m[1]}`) : missing();
+    if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/e/${ev.slug}/me`) : go(`/e/${ev.slug}/me`);
     if (m[2]) return ev.final ? calendar(ev, origin) : missing();
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, base: `/e/${ev.slug}/me`, phone: true, me: true, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), base: `/e/${ev.slug}/me`, phone: true, me: true, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
     const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : go(`/e/${ev.slug}/me?m=saved`);
@@ -268,12 +279,13 @@ async function guest(c, path, method) {
     if (method === 'POST') { await run(env.DB, 'DELETE FROM followers WHERE token = ?', m[1]); return html(V.simple('Done', "You won't hear about the next one. Your address has been deleted from that list.")); }
     return await one(env.DB, 'SELECT 1 x FROM followers WHERE token = ?', m[1]) ? html(V.stopPage(path)) : html(V.simple('Already done', "You're not on that list."));
   }
-  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics)?$/))) {
+  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics|\/plan)?$/))) {
     const { ev, g } = await byToken(env.DB, m[1]); if (!ev) return missing();
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
-    if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
+    if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/r/${m[1]}`) : go(`/r/${m[1]}`);
+    if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await forgetPlanOf(env.DB, [g.id]); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
       return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, open: c.host, token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), open: c.host, token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')], fresh: url.searchParams.get('m') === 'yes' });
     const b = fromForm(await req.formData()), r = await changeReply(c, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${m[1]}?m=saved`);
@@ -296,7 +308,7 @@ async function api(c, path, method) {
   }
   if ((m = path.match(/^\/api\/r\/([a-z0-9]{28})$/))) {
     let { ev, g } = await byToken(env.DB, m[1]); if (!ev) return json({ error: 'Not found' }, 404);
-    if (method === 'DELETE') { await run(env.DB, 'DELETE FROM guests WHERE id = ?', g.id); return json({ ok: true }); }
+    if (method === 'DELETE') { await forgetPlanOf(env.DB, [g.id]); await run(env.DB, 'DELETE FROM guests WHERE id = ?', g.id); return json({ ok: true }); }
     if (method === 'PUT') { const b = await body(); if (!b || typeof b !== 'object') return json({ error: 'Send JSON' }, 400); const r = await changeReply(c, ev, g, b); if (r.error) return json(r, 400); ({ ev, g } = await byToken(env.DB, m[1])); }
     else if (method !== 'GET') return json({ error: 'Not allowed' }, 405);
     return json({ event: publicView(ev, s, origin, true), reply: replyView(g) });
@@ -324,10 +336,11 @@ async function call(url, method = 'GET', body) {
 // Another server's data: keep only the fields we know, in the shapes we expect.
 function clean(p, url) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.options)) return null;
-  const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
+  const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', last: validDate(String(o.last)) && o.last > o.date ? o.last : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
   if (!options.length) return null;
   return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
     open: p.open === 'known' || p.open === 'all' ? p.open : '', plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), spots: int(p.spots, 0, 999), left: Number.isInteger(p.left) && int(p.spots, 0, 999) ? int(p.left, 0, 999) : null, cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
+    trip: details(p.details).trip || '', plan: (Array.isArray(p.plan) ? p.plan : []).slice(0, 80).filter((i) => i && Object.hasOwn(KINDS, i.kind) && oneLine(i.title, 100)).map((i) => ({ kind: i.kind, title: oneLine(i.title, 100), day: int(i.day, 0, 90), on: oneLine(i.on, 60), at: oneLine(i.at, 20), cost: oneLine(i.cost, 60), link: webLink(str(i.link, 1000)), note: str(i.note, 500), room: int(i.room, 0, 60), left: Number.isInteger(i.left) ? int(i.left, 0, 60) : null, over: int(i.over, 0, 999), state: i.state === 'idea' ? 'idea' : 'set', done: !!i.done, by: oneLine(i.by, 60), people: (Array.isArray(i.people) ? i.people : []).slice(0, 60).map((x) => ({ name: oneLine(x?.name, 60), plus: int(x?.plus, 0, 5), maybe: !!x?.maybe })) })),
     showNames: typeof p.showNames === 'boolean' ? p.showNames : null, names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
 }
 const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), ticket: r?.ticket === true, listed: typeof r?.listed === 'boolean' ? r.listed : undefined, votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
@@ -338,7 +351,7 @@ async function refresh(c, inv, tell) {
   if (r.gone) { await run(env.DB, 'UPDATE invites SET gone = 1, checked = ? WHERE id = ?', Date.now(), inv.id); return { ...inv, gone: 1 }; }
   const p = !r.error && clean(r.event, inv.url);
   if (!p) { await run(env.DB, 'UPDATE invites SET checked = ? WHERE id = ?', Date.now(), inv.id); return inv; }
-  const reply = cleanReply(r.reply), key = (x) => JSON.stringify([x.cancelled, x.location, x.options.map((o) => [o.id, o.date, o.time]), x.chosen]);
+  const reply = cleanReply(r.reply), key = (x) => JSON.stringify([x.cancelled, x.location, x.options.map((o) => [o.id, o.date, o.time, o.last || '']), x.chosen]);
   if (tell && s.email && p.next && !inv.data.next) await queue(env, s, { to: s.email, subject: `Next one: ${p.title}`, text: `${p.host} has a date for the next ${p.title}.\n\nReply from your engine:\n${origin}/host/invites/add?url=${encodeURIComponent(p.next)}` });
   else if (tell && s.email && key(p) !== key(inv.data)) {
     const f = p.options.find((o) => o.id === p.chosen);
@@ -384,7 +397,7 @@ async function invites(c, path, method) {
     return go(`${action}?m=saved`);
   }
   const f = await refresh(c, inv);
-  return html(V.remotePage(f.data, { reply: f.reply, gone: f.gone, action, clashes: await clashes(env.DB, f.data, inv.id), msg: MSG[url.searchParams.get('m')] }));
+  return html(V.remotePage(f.data, { reply: f.reply, gone: f.gone, join: !f.gone && !f.data.over && !f.data.cancelled && f.reply.status !== 'no' && `${new URL(inv.url).origin}/r/${inv.token}`, action, clashes: await clashes(env.DB, f.data, inv.id), msg: MSG[url.searchParams.get('m')] }));
 }
 
 /* ---------- host ---------- */
@@ -398,15 +411,16 @@ function readEvent(f) {
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
   const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
-  Object.assign(e.details, details({ out: f.get('out'), tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
+  Object.assign(e.details, details({ out: f.get('out'), trip: f.get('out') && f.get('trip'), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
   if (!sceneFits(SCENES.find(([k]) => k === e.details.scene) || SCENES[0], e.details.out)) e.details.scene = e.details.out ? 'stage' : 'cards';
   if (!hostBuys(e.details)) delete e.details.pay;
   if (!e.details.tickets || e.details.tickets === 'door') delete e.details.buyby;
-  const ids = f.getAll('oid'), t = f.getAll('time'), seen = new Set();
-  e.options = f.getAll('date').map((date, i) => ({ id: +ids[i] || null, date: String(date), time: TIME.test(t[i]) ? t[i] : '' }));
+  if (e.details.trip) { e.repeat = ''; e.start = f.getAll('start').map(Number); }
+  const ids = f.getAll('oid'), t = f.getAll('time'), last = e.details.trip ? f.getAll('last').map(String) : [], seen = new Set();
+  e.options = f.getAll('date').map((date, i) => ({ id: +ids[i] || null, date: String(date), time: TIME.test(t[i]) ? t[i] : '', last: last[i] && last[i] !== String(date) ? last[i] : '' }));
   const bad = e.options.some((o) => !validDate(o.date));
-  e.options = e.options.filter((o) => !seen.has(o.date + o.time) && seen.add(o.date + o.time)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
-  return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : typed && !link ? "That ticket link doesn't look right. Copy the whole address from the ticket page." : e.details.buyby && e.options.every((o) => e.details.buyby > o.date) ? 'The ticket deadline is after the event. Pick an earlier day.' : '' };
+  e.options = e.options.filter((o) => !seen.has(o.date + o.time + o.last) && seen.add(o.date + o.time + o.last)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
+  return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.some((o) => o.last && !validDate(o.last)) ? 'Check the day you get back.' : e.options.some((o) => o.last && o.last < o.date) ? 'One of those trips gets back before it leaves. Check the two dates.' : e.options.some((o) => o.last && Date.parse(o.last) - Date.parse(o.date) > 60 * 864e5) ? 'Sixty days is the longest trip one invite can hold.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : typed && !link ? "That ticket link doesn't look right. Copy the whole address from the ticket page." : e.details.buyby && e.options.every((o) => e.details.buyby > o.date) ? 'The ticket deadline is after the event. Pick an earlier day.' : '' };
 }
 const COLS = ['title', 'description', 'location', 'hide_location', 'show_names', 'plus_ones', 'min_people', 'hours', 'theme', 'vibe', 'details', 'repeat', 'open', 'area', 'shareable'];
 const PAST = "One of those dates has already gone by. Nobody's that late.";
@@ -495,38 +509,42 @@ async function events(c, path, method, who) {
     let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', error, back: who.at }), 400);
     if (who.owner && (await owned(db, who.owner)).filter((x) => !x.over && !x.cancelled).length >= MOST) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', back: who.at, error: `You already have ${MOST} coming up, which is the most one person can host here. Even extroverts rest.` }), 400);
     const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, owner, owner_name, ${COLS}) VALUES (?,?,?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), who.owner, who.name, ...COLS.map((k) => col(e, k)));
-    await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(row.id, o.date, o.time)));
+    await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time, last) VALUES (?,?,?,?)').bind(row.id, o.date, o.time, o.last)));
     if (e.options.length === 1) await run(db, 'UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = ?1) WHERE id = ?1', row.id);
+    if (e.details.trip) await startPlan(db, row.id, (TEMPLATES[e.t]?.plan || []).filter((_, i) => e.start.includes(i)));
     return go(`${who.at}/e/${slug}?m=created`);
   }
-  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask))?$/), ev = m && await own(m[1]);
+  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask|plan|tell))?$/), ev = m && await own(m[1]);
   if (!ev) return missing();
   const home = `${who.at}/e/${ev.slug}`, act = m[2], again = () => load(db, 'id', ev.id);
   if (act === 'edit' && !ev.cancelled) {
     if (method === 'GET') return html(editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { at: who.at, action: home + '/edit', editing: true, back: home }));
-    const f = await req.formData(); let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, ev.tz, e.hours) < Date.now() && !ev.options.some((x) => x.date === o.date))) error = PAST; if (error) return html(editor({ ...e, chosen: ev.chosen }, { at: who.at, action: home + '/edit', editing: true, error, back: home }), 400);
+    const f = await req.formData(); let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, ev.tz, e.hours) < Date.now() && !ev.options.some((x) => x.date === o.date && (x.last || '') === o.last))) error = PAST; if (error) return html(editor({ ...e, chosen: ev.chosen }, { at: who.at, action: home + '/edit', editing: true, error, back: home }), 400);
     const q = [db.prepare(`UPDATE events SET ${COLS.map((k) => k + ' = ?')}, seq = seq + 1, purged = 0 WHERE id = ?`).bind(...COLS.map((k) => col(e, k)), ev.id)];
     if (ev.final) {
-      const o = e.options[0]; q.push(db.prepare('UPDATE options SET date = ?, time = ? WHERE id = ?').bind(o.date, o.time, ev.final.id));
+      const o = e.options[0]; q.push(db.prepare('UPDATE options SET date = ?, time = ?, last = ? WHERE id = ?').bind(o.date, o.time, o.last, ev.final.id));
       if (o.date !== ev.final.date || o.time !== ev.final.time) q.push(db.prepare('UPDATE guests SET reminded = 0 WHERE event_id = ?').bind(ev.id));
     } else {
       // A date keeps its votes only while it's still the same day; a new day is a new question.
       const keep = new Set();
-      for (const o of e.options) { const was = ev.options.find((x) => x.id === o.id && x.date === o.date) || ev.options.find((x) => x.date === o.date && x.time === o.time);
-        if (was && !keep.has(was.id)) { keep.add(was.id); q.push(db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(o.time, was.id)); } else q.push(db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(ev.id, o.date, o.time)); }
+      for (const o of e.options) { const was = ev.options.find((x) => x.id === o.id && x.date === o.date && x.last === o.last) || ev.options.find((x) => x.date === o.date && x.time === o.time && x.last === o.last);
+        if (was && !keep.has(was.id)) { keep.add(was.id); q.push(db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(o.time, was.id)); } else q.push(db.prepare('INSERT INTO options (event_id, date, time, last) VALUES (?,?,?,?)').bind(ev.id, o.date, o.time, o.last)); }
       for (const x of ev.options) if (!keep.has(x.id)) q.push(db.prepare('DELETE FROM options WHERE id = ?').bind(x.id));
     }
     await db.batch(q);
+    if (ev.final && when(e.options[0]) !== when(ev.final)) await datesMoved(db, ev, when(ev.final));
     if (f.get('notify')) await tellAll(c, await again(), 'changed');
     return go(home + '?m=saved');
   }
-  if (!act) return html(V.manage(ev, s, origin, { at: who.at, msg, failed: await all(db, 'SELECT email, error FROM outbox WHERE event_id = ? AND error IS NOT NULL', ev.id) }));
+  if (!act) return html(V.manage(ev, s, origin, { at: who.at, msg, plan: planFor(ev, s, { host: true }), planSaid: PLAN_SAID[url.searchParams.get('p')] || '', planAt: +url.searchParams.get('i') || 0, failed: await all(db, 'SELECT email, error FROM outbox WHERE event_id = ? AND error IS NOT NULL', ev.id) }));
   if (method !== 'POST') return go(home);
+  if (act === 'plan') return planPost(c, ev, null, home);
   const f = await req.formData();
   if (act === 'delete') { await run(db, 'DELETE FROM events WHERE id = ?', ev.id); return go(who.at + '?m=deleted'); }
   if (act === 'remove') {
     // Someone the host took off the list shouldn't be offered the same event again.
     if (ev.open) await run(db, "INSERT INTO asks (event_id, email, name, note, status, created) SELECT event_id, email, name, '', 'no', ?2 FROM guests WHERE id = ?1 AND event_id = ?3 AND email IN (SELECT email FROM known) ON CONFLICT DO UPDATE SET status = 'no'", int(f.get('guest'), 0, 2 ** 52), Date.now(), ev.id);
+    if (ev.guests.some((g) => g.id === +f.get('guest'))) await forgetPlanOf(db, [+f.get('guest')]);
     await run(db, 'DELETE FROM guests WHERE id = ? AND event_id = ?', int(f.get('guest'), 0, 2 ** 52), ev.id); return go(home + '?m=removed'); }
   if (act === 'ticket') { await run(db, 'UPDATE guests SET ticket = ? WHERE id = ? AND event_id = ?', f.get('on') ? 1 : 0, int(f.get('guest'), 0, 2 ** 52), ev.id); return go(home + '#replies'); }
   if (ev.cancelled) return go(home);
@@ -552,9 +570,10 @@ async function events(c, path, method, who) {
     const got = await run(db, 'UPDATE events SET chosen = ?, seq = seq + 1 WHERE id = ? AND chosen IS NULL', o.id, ev.id); if (!got.meta.changes) return go(home);
     const soon = startOf({ date: o.date, time: time || '09:00' }, ev.tz) - Date.now() < 864e5 ? 1 : 0;
     await db.batch([db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(time, o.id), db.prepare(`UPDATE guests SET reminded = ?, status = COALESCE((SELECT answer FROM votes WHERE guest_id = guests.id AND option_id = ?), 'no') WHERE event_id = ?`).bind(soon, o.id, ev.id)]);
-    await tellAll(c, await again(), 'locked'); return go(home + '?m=locked');
+    await letGo(db, ev); await tellAll(c, await again(), 'locked'); return go(home + '?m=locked');
   }
   if (act === 'cancel') { await run(db, 'UPDATE events SET cancelled = 1, seq = seq + 1 WHERE id = ?', ev.id); await tellAll(c, await again(), 'cancelled', str(f.get('text'), 1000)); await tellAskers(c, ev); return go(home + '?m=cancelled'); }
+  if (act === 'tell') { const t = str(f.get('text'), 3000); if (t && ev.details.trip) { await run(db, 'UPDATE events SET told = ? WHERE id = ?', Date.now(), ev.id); await tellAll(c, ev, 'message', t, (g) => g.status !== 'no'); } return go(home + '?m=sent'); }
   if (act === 'message') { const t = str(f.get('text'), 3000); if (t) await tellAll(c, ev, 'message', t, (g) => !f.get('skip_no') || g.status !== 'no'); return go(home + '?m=sent'); }
   return go(home);
 }
@@ -572,7 +591,7 @@ async function tick(env) {
       if (nx) for (const x of await all(db, 'SELECT * FROM followers WHERE series = ?', nx.series)) await queue(env, s, nextUp(nx, s, origin, x));
     }
     if (ev.last + s.keep_days * 864e5 < now) {
-      await db.batch([db.prepare(`UPDATE guests SET email = NULL, note = '' WHERE event_id = ?`).bind(ev.id), db.prepare('DELETE FROM outbox WHERE event_id = ?').bind(ev.id), db.prepare('DELETE FROM asks WHERE event_id = ?').bind(ev.id), db.prepare('UPDATE events SET purged = 1 WHERE id = ?').bind(ev.id)]);
+      await db.batch([...purgePlan(db, ev.id), db.prepare(`UPDATE guests SET email = NULL, note = '' WHERE event_id = ?`).bind(ev.id), db.prepare('DELETE FROM outbox WHERE event_id = ?').bind(ev.id), db.prepare('DELETE FROM asks WHERE event_id = ?').bind(ev.id), db.prepare('UPDATE events SET purged = 1 WHERE id = ?').bind(ev.id)]);
       continue;
     }
     if (!ev.final || ev.cancelled || ev.over || !mailOn(s)) continue;

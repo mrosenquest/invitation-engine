@@ -11,7 +11,8 @@ Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime d
 - Other people's engines read the JSON in `/api`. Add fields, don't rename or remove them, and treat everything they send as untrusted.
 - Ticket fields live in `details` and pass through `SHAPE` in `src/util.js`, including the link, which must stay http or https. `pay` is only ever shown to people who've replied. Ticket and money wording stays plain, and the site never handles payment.
 - A friend's event has an `owner`. Friends reach events only through `own()` in `events()`, and any new query over events has to respect the owner.
-- A guest's name reaches other guests only through `publicView`, and only if `listed` is set, which means they were told and didn't opt out.
+- `src/trips.js` is the plan for a trip: what's on it, who can change it, and how it looks. Everything people do to it goes through `change()`, which checks whose it is. Days are counted from the start of the trip, never stored as dates. A new place that deletes guests has to call `forgetPlanOf` first.
+- A guest's name reaches other guests only through `publicView` and `planFor`, and only if `listed` is set, which means they were told and didn't opt out.
 - Guest emails and notes must never appear in `/api` or on a guest page.
 - `src/visits.js` counts opens of public pages only, listed in `PAGES`. Never add a guest page to that list, and never store anything that tells one visitor from another.
 - The demo in `src/demo.js` reuses the real pages with made-up data, and slots tips in after exact bits of their HTML. Change a heading and the tests will say which tip lost its place.
