@@ -13,6 +13,9 @@ const HEADERS = {
   'content-security-policy': "default-src 'none'; style-src 'self'; font-src 'self'; script-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
 };
 const html = (b, status = 200, extra = {}) => new Response(b, { status, headers: { ...HEADERS, ...extra } });
+// Every page asks search engines to leave it out, unless it's the front page, About or the demo's welcome, on the maker's own
+// site. Somebody else's copy is theirs, and not for us to put in a search engine. Invites and personal pages are never listed.
+const front = (b, env) => env.MADE_BY && !env.BETA ? html(b.replace('<meta name="robots" content="noindex">', ''), 200, { 'x-robots-tag': 'all' }) : html(b);
 const json = (b, status = 200) => Response.json(b, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 const go = (to, extra = {}) => new Response(null, { status: 303, headers: { location: to, 'cache-control': 'no-store', 'referrer-policy': 'same-origin', ...extra } });
 const missing = () => html(V.simple('Not here', "That link doesn't go anywhere. It may have been deleted, or part of it got cut off."), 404);
@@ -734,15 +737,15 @@ async function answer(req, env, ctx) {
       if ((env.HOST_PASSWORD || '').length < 10) return html(V.simple('Almost there', 'Set a secret called HOST_PASSWORD, at least 10 characters long, on this Worker in Cloudflare (Settings, then Variables and Secrets). Then reload.'), 503);
       if (path === '/.well-known/invitation-engine') return json({ software: 'invitation-engine', protocol: 1 });
       // The front page opens even if the database doesn't. It only leaves out the way to get a lost link.
-      if (path === '/') { let mail = false; try { await ensure(env.DB); mail = mailOn(await settings(env.DB)); } catch (e) { console.warn('front', e.message); } return html(V.home(mail)); }
-      if (path === '/about') return html(V.aboutPage(url.origin));
+      if (path === '/') { let mail = false; try { await ensure(env.DB); mail = mailOn(await settings(env.DB)); } catch (e) { console.warn('front', e.message); } return front(V.home(mail), env); }
+      if (path === '/about') return front(V.aboutPage(url.origin), env);
       // Kept by the browser. Nothing is ever sent here, so there's nothing to load or save.
       if (path === '/usual') return method === 'GET' ? html(V.usualPage()) : go('/usual');
       // Made-up people only, so it runs without the database.
       if (path === '/demo' || path.startsWith('/demo/')) {
         if (method !== 'GET' && method !== 'POST') return html(V.simple('Not allowed', "That isn't something this page does."), 405);
         if (method === 'POST' && outsider(req, url)) return html(V.simple('That came from somewhere else', 'Go back, reload the page and try again.'), 403);
-        return await demo({ req, url, tz: validTz(req.cf?.timezone) ? req.cf.timezone : 'America/Chicago' }, path, method, { html, go, missing, readEvent, fromForm, calendar, elsewhere, inPlace: HAS, maker: env.MADE_BY });
+        return await demo({ req, url, tz: validTz(req.cf?.timezone) ? req.cf.timezone : 'America/Chicago' }, path, method, { html, go, missing, readEvent, fromForm, calendar, elsewhere, inPlace: HAS, maker: env.MADE_BY, front: (b) => front(b, env) });
       }
       await ensure(env.DB);
       const s = await settings(env.DB, req.cf), c = { req, env, s, url, origin: url.origin, secure: url.protocol === 'https:' ? '; Secure' : '' };

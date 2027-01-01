@@ -18,6 +18,7 @@ Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime d
 - A new event starts with `checked` at 0 and can't be shared until the host has had a last look. What that page asks about is `toCheck` in `src/util.js`, and the page is `checkPage` in `src/views.js`.
 - A host's own place is in `settings` for the owner and on their `hosts` row for a friend. Read it through `placeOf()`, which only finds their own. `elsewhere()` clears it from an invite that's somewhere else.
 - A guest's usual answers live in their browser's storage, in `public/app.js`, and nowhere else. Never send them, never read them on the server, and keep them out of the demo.
+- Pages say `noindex` unless they go out through `front()` in `src/index.js`. Never send an invite, a reply or a personal page through it. `public/robots.txt` lets everyone read, so that an AI somebody asks for help can. Don't disallow invites there: link previews would stop working, and it would hide the `noindex`.
 - Guest emails and notes must never appear in `/api` or on a guest page.
 - `src/visits.js` counts opens of public pages only, listed in `PAGES`. Never add a guest page to that list, and never store anything that tells one visitor from another.
 - The demo in `src/demo.js` reuses the real pages with made-up data, and slots tips in after exact bits of their HTML. Change a heading and the tests will say which tip lost its place.

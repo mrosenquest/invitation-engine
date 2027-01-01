@@ -172,7 +172,7 @@ export async function demo(c, path, method, kit) {
   const then = (to, m, ...changes) => { for (const [k, v] of changes) { did.delete(k); did.set(k, v); } const n = wrote(did); return go(`${to}?m=${m}${n ? `&d=${n}` : ''}`); };
   const answer = (v) => ['yes', 'maybe', 'no'].includes(v) ? v : null;
   let m;
-  if (path === '/demo') return html(V.demoHome(kit.maker));
+  if (path === '/demo') return kit.front(V.demoHome(kit.maker));
 
   /* making one */
   if (path === '/demo/new') {

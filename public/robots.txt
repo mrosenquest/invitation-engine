@@ -1,0 +1,5 @@
+# The public pages are here to be read, by people and by any AI they ask for help.
+# Invites aren't listed anywhere. Each one opens only from its own link, and asks search engines to leave it out.
+User-agent: *
+Content-Signal: ai-input=yes
+Allow: /
