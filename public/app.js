@@ -68,3 +68,7 @@ if (hello) {
   if (!met) hello.showModal();
 }
 reveal();
+
+// The part about TVs and consoles only matters with a screen and controllers in the room.
+const scene = document.querySelector('[name=scene]'), deck = document.getElementById('deck');
+if (scene && deck) scene.addEventListener('change', () => { deck.hidden = scene.value !== 'console'; if (!deck.hidden) live.textContent = "There's a new section, What's on deck"; });

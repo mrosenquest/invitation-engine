@@ -206,6 +206,13 @@ A trip's host gets a cost page, apart from the invite, that works out what a per
 - Checked by: `searches carry the place, the dates and the head count`, `a search never says who is going`, `a guest gets searches, and the advice that goes with them`, `two places to stay count once, from cheapest to dearest`, `shared costs spread out as more people come`, `guests see no costs until the host says so`, `and then only the outline`, `people can share a perk, and say they have been before`, `perks and tips go when the person does`
 - By eye: Tap every search link and see that the site still fills itself in. Read the fare and insurance advice against the sources named in `src/extras.js` twice a year.
 
+### 22. Nobody has to guess what to bring
+
+On a video game night, the invite says how many TVs and consoles there are and what's being played. Guests who've replied can offer a console, a game, a controller or anything else, and the host can ask for something without asking anyone in particular. It's all optional, and the page says so. If someone can't come, what they offered comes off the list, and the host can see that it did.
+
+- Checked by: `the invite says what's on deck`, `guests say what they're bringing`, `a guest can cover what the host asked for`, `what someone was bringing leaves when they do`, `names stay off the bring list for anyone off the guest list`, `before replying, nobody's offers show`
+- By eye: With nothing on the list, it reads as an offer and never as homework.
+
 ## What it isn't
 
 Good ideas for some other product:

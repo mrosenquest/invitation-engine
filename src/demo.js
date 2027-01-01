@@ -5,6 +5,7 @@ import { tally, bySoon, publicView, askView, replyView } from './db.js';
 import { fromTemplate, TEMPLATES } from './templates.js';
 import * as V from './views.js';
 import { planFor } from './trips.js';
+import { gaming } from './util.js';
 import { addUp, dayIn } from './visits.js';
 
 const ORIGIN = 'https://invite.example.com', HOST = 'Sam', YOU = 'Jules', YOUR = 'jules@example.com';
@@ -64,6 +65,8 @@ function world(tz, did) {
       [5, 'do', 'The lighthouse', { day: 2, time: '14:00', who: [0, 1] }], [6, 'do', 'Pie, in the town that only does pie', { state: 'idea', by: 1, day: 3, who: [2] }], [7, 'job', 'Snacks for the ride', { who: [2] }], [8, 'job', 'First aid kit', {}], [9, 'perk', 'Hotel status, with late checkout', { by: 2, room: 4, note: 'Works if the rooms are on my booking.' }], [10, 'been', "I've been there before", { by: 1, who: [2], note: 'Go up the lighthouse early. Bring a wind layer.' }]],
       budget: '{"show":true,"cap":60000}', costs: [[1, 1, '', 0, 0, 'person'], [2, 0, 'Food and groceries', 3500, 5500, 'pday', { pays: 'own' }], [3, 0, 'Gas or charging', 9000, 9000, 'group', { pays: 'back' }], [4, 0, 'Tolls and parking', null, null, 'group']],
       news: [[5, 'moved', `${new Date(Date.now() + 40 * 864e5).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' })}, 2 pm`], [6, 'new', '']] }),
+    make(9, 'video', 'gamenite22', [[26, '18:30']], [[0, YOU, 'yes'], [1, 'Kit', 'yes'], [2, 'Theo', 'yes'], [3, 'Ash', 'maybe']], { details: { tvs: '2', consoles: '3', systems: 'Switch 2\nGameCube\nSteam Deck', games: 'Mario Kart\nSmash Bros\nJackbox' }, items: [
+      [1, 'extra', 'More controllers', { who: [2] }], [2, 'extra', 'A power strip'], [3, 'console', 'A PlayStation', { by: 1, note: 'With two controllers.' }], [4, 'game', 'Overcooked', { by: 3 }]] }),
   ].filter((e) => !did.has('x' + e.id));
 }
 // An invite from somebody else's site, answered from this one.
@@ -88,6 +91,7 @@ export const TIPS = {
   ],
   'host/e': [
     ['<h2>What it might cost</h2>', 'Is this splitting the bill?', "No. It's a private page for working out what people should expect to spend. Nobody pays anything here, and it doesn't track who owes what."],
+    ["<h2>Who's bringing what</h2>", 'Who adds to this?', "Guests do, if they feel like it. You can also ask for something, like more controllers, and whoever has one can say so. If they can't make it after all, what they offered comes off the list."],
     ['<h2>The plan</h2>', 'Who can change this?', "Anyone coming can add to it. Rides and jobs go straight on. Places to stay and things to do are ideas until you settle them. If the dates move, the days move along with them."],
     ["<h2>Tell everyone what's changed</h2>", 'Do people get an email every time something changes?', 'No. Changes wait for them on their own page. When enough has moved to be worth an email, the words are already here, and you decide whether to send it.'],
     ['<h2>Dates</h2>', 'How does picking a date work?', "Guests mark what works. Best date goes on top, and it says so when you've got enough people. Pick one, and everyone who voted hears about it. Try it."],
@@ -204,7 +208,7 @@ export async function demo(c, path, method, kit) {
   // Joining and settling stick. Anything typed doesn't, because it would have to go in the address.
   const planned = (ev, at, who) => { const a = f.get('do'), i = ev.items.find((x) => x.id === +f.get('item')), yes = { in: 'y', still: 'y', out: 'n' }[a], set = { settle: 'y', unsettle: 'n' }[a];
     if (a === 'seen') return then(at, 'ticked', ['u' + ev.id, 'y']); if (!i) return then(at, 'kept'); return yes ? then(at, 'ticked', [(who === 'host' ? 'h' : 'i') + i.id, yes]) : set && who === 'host' ? then(at, 'ticked', ['q' + i.id, set]) : then(at, 'kept'); };
-  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell|costs)$/))) { const ev = bySlug(m[1]); return !ev?.details.trip ? missing() : m[2] === 'costs' ? (post ? then(`/demo/host/e/${m[1]}/costs`, 'kept') : show(V.costsPage(ev, s, { at: '/host' }), 'host', 'host/costs')) : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
+  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell|costs)$/))) { const ev = bySlug(m[1]); return !ev || !(ev.details.trip || (m[2] === 'plan' && gaming(ev.details))) ? missing() : m[2] === 'costs' ? (post ? then(`/demo/host/e/${m[1]}/costs`, 'kept') : show(V.costsPage(ev, s, { at: '/host' }), 'host', 'host/costs')) : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
 
   /* being a guest */
   const mine = (ev) => ev.guests.find((g) => g.id === ev.id * 100), fresh = evs.find((e) => e.id === 4 && !e.cancelled && !mine(e)), openEv = evs.find((e) => e.open && !e.cancelled && !mine(e) && !did.has(`a${e.id * 100 + 90}`));

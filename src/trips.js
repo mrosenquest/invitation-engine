@@ -1,9 +1,10 @@
 // Trips. An invite with a plan that everyone coming can add to, and that's allowed to change.
 // Each thing on the plan is an idea, settled, or off. Nothing is ever lost: taking something off can be undone.
 // Days are counted from the start of the trip, so when the dates move, the plan moves with them.
-import { h, Raw, clock, when, webLink, startOf, TIME } from './util.js';
+import { h, Raw, clock, when, webLink, startOf, TIME, gaming } from './util.js';
 import { all, one, run } from './db.js';
 import { insuranceView, toolsView } from './extras.js';
+import { GEAR, deckView } from './deck.js';
 import { searchView, searchDates, spotFor, searches } from './search.js';
 
 export const KINDS = {
@@ -18,11 +19,13 @@ export const KINDS = {
 // Things people volunteer about themselves. They're never on the calendar, never cost anything, and go when the person does.
 const ASIDE = new Set(['perk', 'been']);
 const ROOMY = new Set(['ride', 'stay', 'perk']);
+// Which kinds of thing an event can hold, if any. Video game nights use the same list for who's bringing what.
+export const kindsOf = (d) => d?.trip ? KINDS : gaming(d) ? GEAR : null;
 export const MOST_ITEMS = 80, MOST_EACH = 20;
 export const PLAN_SAID = {
   added: "It's on the page for everyone to see.", nolink: "Added. The link didn't look right, so it was left out.", edited: 'Changed.', editednolink: "Changed. The link didn't look right, so it was left out.", in: "You're down for it.", out: 'Taken back. No explaining to do.',
   still: 'Good. Nothing else to do.', full: 'That one filled up. Nothing of yours has changed.', stale: "Somebody changed this while you were typing, so yours wasn't saved. Here's how it stands now.", settled: 'Settled.', unsettled: 'Back to being an idea.',
-  off: 'Off the plan. It can be put back.', back: 'Back on the plan.', done: 'Done. One less thing.', undone: 'Back on the list.', lots: "That's as much as one plan can hold. Take something off first.", told: 'On its way.', seen: '',
+  off: 'Taken off. It can be put back.', back: "It's back on.", done: 'Done. One less thing.', undone: 'Back on the list.', lots: "That's as much as one plan can hold. Take something off first.", told: 'On its way.', seen: '',
 };
 
 /* ---------- days ---------- */
@@ -58,16 +61,17 @@ export function newsSince(ev, since, me) {
 }
 // The plan as one person sees it. A name only shows if that guest is on the guest list. The host sees them all.
 export function planFor(ev, s, { g, host } = {}) {
-  if (!ev.details.trip) return null;
+  const kinds = kindsOf(ev.details); if (!kinds) return null;
   const boss = ev.owner_name || s.host, act = !!(host || (g && g.status !== 'no')) && !ev.cancelled && !ev.over, who = new Map(ev.guests.map((x) => [x.id, x]));
   const name = (x) => x && (host || (ev.show_names && x.listed) || x.id === g?.id) ? x.name : '';
-  const items = ev.items.map((i) => {
+  const items = ev.items.filter((i) => Object.hasOwn(kinds, i.kind)).map((i) => {
     const people = [...(i.host_in ? [{ name: boss, plus: 0, maybe: false, me: !!host }] : []), ...i.people.filter((p) => who.has(p.guest_id)).map((p) => { const x = who.get(p.guest_id); return { name: name(x), plus: x.plus_ones, maybe: x.status === 'maybe', me: x.id === g?.id }; })];
     const heads = people.reduce((n, p) => n + 1 + p.plus, 0), join = g && i.people.find((p) => p.guest_id === g.id), own = host ? !!i.host : !!g && i.by === g.id;
     const shift = join && ev.news.find((n) => n.item_id === i.id && n.did === 'moved' && n.at > join.at);
     return { id: i.id, kind: i.kind, title: i.title, day: i.day, time: i.time, on: onText(ev, i), at: clock(i.time), late: i.day > span(ev), cost: i.cost, link: i.link, note: i.note, place: i.place, nights: i.nights, room: i.room, state: i.state, rev: i.rev, done: !!i.done, by: i.host ? boss : name(who.get(i.by)), left: i.room ? Math.max(0, i.room - heads) : null, over: i.room ? Math.max(0, heads - i.room) : 0,
-      people, in: host ? !!i.host_in : !!join, own, edit: act && (host || own), back: act && (host || (own && i.off !== 'h')), moved: shift && shift.was !== whenText(ev, i) ? shift.was : '' };
+      people, in: host ? !!i.host_in : !!join, own, edit: act && (host || own), back: act && (host || (own && i.off !== 'h')), moved: shift && shift.was !== whenText(ev, i) ? shift.was : '', ...(kinds === GEAR ? { ask: !!i.host, maybe: who.get(i.by)?.status === 'maybe' } : {}) };
   }).sort(inOrder);
+  if (kinds === GEAR) return { items, games: true, act, host: !!host, boss, news: [] };
   return { items, trip: ev.details.trip, act, host: !!host, boss, solo: !!ev.details.solo, days: [...Array(span(ev))].map((_, i) => dayName(ev, i + 1)), news: g && act ? newsSince(ev, Math.max(g.seen, g.created), g.id) : [], ends: host && act ? looseEnds(ev, items) : [], find: act ? findFor(ev, g) : null };
 }
 // What a search starts from. Flights are for one party at a time, and a place to stay is for everybody.
@@ -83,13 +87,13 @@ function looseEnds(ev, items) {
   return [ideas && `${ideas === 1 ? 'One idea' : `${ideas} ideas`} to decide on.`, free && `${free === 1 ? "One job nobody's" : `${free} jobs nobody has`} taken.`, late && `${late === 1 ? "One thing doesn't" : `${late} things don't`} fit the dates.`, ride.length && `Going, but not down for a ride: ${names(ride)}.`, bed.length && `Going, but not down for a place to sleep: ${names(bed)}.`].filter(Boolean);
 }
 // For invites, and for other engines. Before someone replies they see only what the host settled, and nothing at all if the address is hidden.
-const OPEN = ['kind', 'title', 'day', 'on', 'at', 'cost', 'link', 'note', 'place', 'nights', 'room', 'left', 'over', 'state', 'done', 'by'], BRIEF = ['kind', 'title', 'day', 'on', 'at', 'cost', 'state'];
+const OPEN = ['kind', 'title', 'day', 'on', 'at', 'cost', 'link', 'note', 'place', 'nights', 'room', 'left', 'over', 'state', 'done', 'by', 'ask', 'maybe'], BRIEF = ['kind', 'title', 'day', 'on', 'at', 'cost', 'state', 'ask'];
 export function publicPlan(ev, s, replied) {
   const p = planFor(ev, s); if (!p || (!replied && ev.hide_location)) return [];
   const mine = new Set(ev.items.filter((i) => i.host).map((i) => i.id)), some = (i, keys) => Object.fromEntries(keys.map((k) => [k, i[k]]));
   return replied ? p.items.filter((i) => i.state !== 'off').map((i) => ({ ...some(i, OPEN), people: i.people.map(({ name, plus, maybe }) => ({ name, plus, maybe })) })) : p.items.filter((i) => i.state === 'set' && i.kind !== 'job' && !ASIDE.has(i.kind) && mine.has(i.id)).map((i) => some(i, BRIEF));
 }
-export const planText = (ev) => { const on = (ev.items || []).filter((i) => i.state === 'set' && i.kind !== 'job' && !ASIDE.has(i.kind)).sort(inOrder); return on.length ? `THE PLAN SO FAR\n${on.map((i) => `- ${[onText(ev, i), clock(i.time)].filter(Boolean).join(', ')}${i.day && onText(ev, i) || i.time ? ': ' : ''}${i.title}${i.cost ? ` (${i.cost} per person)` : ''}\n`).join('')}` : ''; };
+export const planText = (ev) => { if (!ev.details.trip) return ''; const on = (ev.items || []).filter((i) => i.state === 'set' && i.kind !== 'job' && !ASIDE.has(i.kind)).sort(inOrder); return on.length ? `THE PLAN SO FAR\n${on.map((i) => `- ${[onText(ev, i), clock(i.time)].filter(Boolean).join(', ')}${i.day && onText(ev, i) || i.time ? ': ' : ''}${i.title}${i.cost ? ` (${i.cost} per person)` : ''}\n`).join('')}` : ''; };
 
 /* ---------- changing it ---------- */
 const note = (db, ev, item, by, did, was = '') => db.prepare('INSERT INTO item_news (event_id, item_id, at, by, did, was) VALUES (?,?,?,?,?,?)').bind(ev.id, item, Date.now(), by, did, was);
@@ -101,23 +105,24 @@ function readItem(f, kind, ev) {
 const HEADS = '(SELECT i.host_in + COALESCE((SELECT SUM(1 + g.plus_ones) FROM item_people p JOIN guests g ON g.id = p.guest_id WHERE p.item_id = i.id AND p.guest_id <> ?2), 0)';
 // One door for everybody. `g` is the guest doing it, or nothing when it's the host. Returns what to say and which thing it's about.
 export async function change(db, ev, f, g) {
-  const host = !g, me = g ? g.id : 0, now = Date.now(), act = f.get('do'); if (ev.cancelled || ev.over || !ev.details.trip || (g && g.status === 'no')) return {};
+  const host = !g, me = g ? g.id : 0, now = Date.now(), act = f.get('do'), kinds = kindsOf(ev.details), gear = kinds === GEAR; if (ev.cancelled || ev.over || !kinds || (g && g.status === 'no')) return {};
   if (act === 'seen') { if (g) await run(db, 'UPDATE guests SET seen = ? WHERE id = ?', now, g.id); return {}; }
   if (act === 'add') {
-    const kind = f.get('kind'); if (!Object.hasOwn(KINDS, kind) || (g && ev.details.solo)) return {};
+    const kind = f.get('kind'); if (typeof kind !== 'string' || !Object.hasOwn(kinds, kind) || (g && ev.details.solo)) return {};
     const i = readItem(f, kind, ev); if (!i.title) return {};
     if (ev.items.length >= MOST_ITEMS || (g && ev.items.filter((x) => x.by === g.id).length >= MOST_EACH)) return { said: 'lots' };
     // A ride or a job is a fact. Where to sleep and what to do are ideas until the host settles them.
-    const state = kind === 'ride' || kind === 'job' || ASIDE.has(kind) || (host && f.get('set')) ? 'set' : 'idea';
+    const state = gear || kind === 'ride' || kind === 'job' || ASIDE.has(kind) || (host && f.get('set')) ? 'set' : 'idea';
     const row = await one(db, 'INSERT INTO items (event_id, kind, title, day, time, cost, link, note, room, place, nights, state, host, by, created) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id', ev.id, kind, i.title, i.day, i.time, i.cost, i.link, i.note, i.room, i.place, i.nights, state, host ? 1 : 0, g ? g.id : null, now);
     await note(db, ev, row.id, me, 'new').run(); return { said: i.bad ? 'nolink' : 'added', id: row.id };
   }
-  const i = ev.items.find((x) => x.id === +f.get('item')); if (!i) return {};
+  const i = ev.items.find((x) => x.id === +f.get('item')); if (!i || !Object.hasOwn(kinds, i.kind)) return {};
   const id = i.id, own = host || i.by === g.id, mine = g && i.people.some((p) => p.guest_id === g.id), set = async (sql, ...a) => (await run(db, `UPDATE items SET ${sql}, rev = rev + 1 WHERE id = ?`, ...a, id)).meta.changes;
   if (act === 'back') { if (i.state !== 'off' || !own || (g && i.off === 'h')) return {}; await set("state = was, off = ''"); await note(db, ev, id, me, 'back').run(); return { said: 'back', id }; }
   if (i.state === 'off') return { said: 'stale', id };
   if (act === 'in' || act === 'still') {
     if (act === 'still' && !mine) return {};
+    if (gear && (host || !i.host)) return {}; // Only what the host asked for can be taken on, and only by a guest.
     if (act === 'in' && (i.kind === 'ride' || ASIDE.has(i.kind)) && (host ? i.host : i.by === me)) return {};
     // Room is checked inside the write, so two people can't take the last seat.
     const fits = `EXISTS (SELECT 1 FROM items i WHERE i.id = ?1 AND i.state <> 'off' AND (i.room = 0 OR i.state = 'idea' OR ${HEADS}) + ?3 <= i.room))`;
@@ -129,7 +134,7 @@ export async function change(db, ev, f, g) {
   if (act === 'done' || act === 'undone') { if (i.kind !== 'job' || !(own || mine)) return {}; await set('done = ?', act === 'done' ? 1 : 0); return { said: act, id }; }
   if (!own) return {};
   if (act === 'off') { await set("was = state, state = 'off', off = ?", host ? 'h' : 'g'); await note(db, ev, id, me, 'off').run(); return { said: 'off', id }; }
-  if (act === 'settle' || act === 'unsettle') { const to = act === 'settle' ? 'set' : 'idea'; if (!host || i.state === to) return {}; await set('state = ?', to); await note(db, ev, id, me, to).run(); return { said: act + 'd', id }; }
+  if (act === 'settle' || act === 'unsettle') { const to = act === 'settle' ? 'set' : 'idea'; if (!host || gear || i.state === to) return {}; await set('state = ?', to); await note(db, ev, id, me, to).run(); return { said: act + 'd', id }; }
   if (act === 'edit') {
     const n = readItem(f, i.kind, ev); if (!n.title) return {};
     const got = await run(db, 'UPDATE items SET title = ?, day = ?, time = ?, cost = ?, link = ?, note = ?, room = ?, place = ?, nights = ?, rev = rev + 1 WHERE id = ? AND rev = ?', n.title, n.day, n.time, n.cost, n.link, n.note, n.room, n.place, n.nights, id, +f.get('rev'));
@@ -141,10 +146,11 @@ export async function change(db, ev, f, g) {
 }
 export const startPlan = (db, id, plan) => plan.length ? db.batch(plan.map(([kind, title, state]) => db.prepare('INSERT INTO items (event_id, kind, title, state, host, created) VALUES (?,?,?,?,1,?)').bind(id, kind, title, state || (kind === 'job' ? 'set' : 'idea'), Date.now()))) : null;
 export const datesMoved = (db, ev, was) => ev.details.trip ? note(db, ev, null, 0, 'dates', was).run() : null;
+// What goes home with the person who offered it.
+const LEAVES = "'ride', 'perk', 'been', 'console', 'game', 'extra'";
 // Anyone who can't make it lets go of what they'd taken, and a car whose driver isn't coming comes off the plan.
 export async function letGo(db, ev) {
-  if (!ev.details.trip) return;
-  const no = "(SELECT id FROM guests WHERE event_id = ?1 AND status = 'no')", cars = `event_id = ?1 AND kind IN ('ride', 'perk', 'been') AND state <> 'off' AND by IN ${no}`;
+  const no = "(SELECT id FROM guests WHERE event_id = ?1 AND status = 'no')", cars = `event_id = ?1 AND kind IN (${LEAVES}) AND state <> 'off' AND by IN ${no}`;
   await db.batch([db.prepare(`INSERT INTO item_news (event_id, item_id, at, by, did, was) SELECT event_id, id, ?2, by, 'off', '' FROM items WHERE ${cars}`).bind(ev.id, Date.now()),
     db.prepare(`UPDATE items SET was = state, state = 'off', off = 'g', rev = rev + 1 WHERE ${cars}`).bind(ev.id), db.prepare(`DELETE FROM item_people WHERE guest_id IN ${no}`).bind(ev.id)]);
 }
@@ -153,7 +159,7 @@ export async function forgetPlanOf(db, ids) {
   for (const id of ids) await db.batch([
     db.prepare("INSERT INTO item_news (event_id, item_id, at, by, did, was) SELECT event_id, id, ?2, NULL, 'off', '' FROM items WHERE by = ?1 AND kind = 'ride' AND state <> 'off'").bind(id, Date.now()),
     db.prepare("UPDATE items SET title = 'A ride', note = '', link = '', was = CASE state WHEN 'off' THEN was ELSE state END, state = 'off', off = 'h', rev = rev + 1 WHERE by = ? AND kind = 'ride'").bind(id),
-    db.prepare("DELETE FROM items WHERE by = ? AND kind <> 'ride' AND (state <> 'set' OR kind IN ('perk', 'been'))").bind(id), db.prepare("UPDATE items SET note = '', link = '', rev = rev + 1 WHERE by = ? AND state = 'set'").bind(id), db.prepare('UPDATE item_news SET by = NULL WHERE by = ?').bind(id)]);
+    db.prepare("DELETE FROM items WHERE by = ? AND kind <> 'ride' AND (state <> 'set' OR kind IN ('perk', 'been', 'console', 'game', 'extra'))").bind(id), db.prepare("UPDATE items SET note = '', link = '', rev = rev + 1 WHERE by = ? AND state = 'set'").bind(id), db.prepare('UPDATE item_news SET by = NULL WHERE by = ?').bind(id)]);
 }
 export const purgePlan = (db, id) => [db.prepare('DELETE FROM item_people WHERE item_id IN (SELECT id FROM items WHERE event_id = ?)').bind(id), db.prepare('DELETE FROM item_news WHERE event_id = ?').bind(id), db.prepare("UPDATE items SET note = '', link = '' WHERE event_id = ? AND host = 0").bind(id)];
 
@@ -191,6 +197,7 @@ function thing(i, p, at, o) {
 }
 // The whole plan. `p` comes from planFor, or from another engine, which can look but not touch.
 export function planView(p, { at = '', said = '', on, brief } = {}) {
+  if (p.games) return deckView(p, { at, said, on, brief });
   if (p.find?.edit) p.find.edit = at.replace(/plan$/, 'edit');
   const live = p.items.filter((i) => i.state !== 'off'), off = p.items.filter((i) => i.state === 'off' && i.back), add = p.act && (p.host || !p.solo), o = { at: on, said };
   const dated = live.filter((i) => i.state === 'set' && i.kind !== 'job' && !ASIDE.has(i.kind)), groups = [...new Set(dated.map((i) => i.on || ''))], lines = (k) => live.filter((i) => i.kind === k);

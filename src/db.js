@@ -1,7 +1,7 @@
 // Schema creates itself on first use, so a fresh clone needs no setup commands.
 import { loadPlan, publicPlan } from './trips.js';
 import { loadCosts, publicEstimate } from './costs.js';
-import { rid, validTz, startOf, endOf, details, DETAILS, REPEATS, validDate } from './util.js';
+import { rid, validTz, startOf, endOf, details, gaming, DETAILS, REPEATS, validDate } from './util.js';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, location TEXT NOT NULL,
@@ -105,7 +105,8 @@ export async function load(db, where, val) {
   for (const x of ev.guests) x.votes = {};
   const by = Object.fromEntries(ev.guests.map((x) => [x.id, x]));
   for (const x of v.results) by[x.guest_id].votes[x.option_id] = x.answer;
-  if (ev.details.trip) { await loadPlan(db, ev); await loadCosts(db, ev); }
+  if (ev.details.trip || gaming(ev.details)) await loadPlan(db, ev);
+  if (ev.details.trip) await loadCosts(db, ev);
   return tally(ev);
 }
 // Makes the next one in a repeating series. One transaction, and only if it hasn't been made already.
