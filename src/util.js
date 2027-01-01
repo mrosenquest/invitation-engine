@@ -95,6 +95,8 @@ const put = (v) => v instanceof Raw ? v.s : Array.isArray(v) ? v.map(put).join('
 export const h = (s, ...v) => new Raw(s.reduce((a, x, i) => a + x + (i < v.length ? put(v[i]) : ''), ''));
 
 const ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
+// The box says "per person", but people type things like "$900 for all of us". Only a bare price gets the words added.
+export const priced = (c) => /[a-z]{2,}/i.test(String(c).replace(/\b(about|around|roughly|approx|maybe|under|over|up|to|or|from|night|nightly|day|daily|usd|cad|mxn|eur|gbp|aud|jpy|dollars?|bucks|euros?|pounds?)\b/gi, '')) ? c : `${c} per person`;
 export const rid = (n) => {
   let out = '';
   while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n))) if (b < 248 && out.length < n) out += ABC[b % 31];

@@ -27,6 +27,8 @@ export function readPrice(text, cur) {
   for (const [s, c] of Object.entries(SIGN)) if (t.includes(s) && c !== cur) return null;
   const n = t.match(/(\d[\d,]*(?:\.\d{1,2})?)(?:\s*(?:-|–|to|or)\s*\D{0,2}(\d[\d,]*(?:\.\d{1,2})?))?/); if (!n) return null;
   const a = amount(n[1]), b = n[2] ? amount(n[2]) : a; if (a === null || b === null) return null;
+  // "$900 for all of us" is one price to share, whatever the box says.
+  if (/\b(total|altogether|shared|split|whole|all of us|for all|for everyone|between us)\b|\bin all\b/i.test(t)) return { low: Math.min(a, b), high: Math.max(a, b), per: /night/i.test(t) && !/nights/i.test(t) ? 'night' : 'group' };
   return { low: Math.min(a, b), high: Math.max(a, b), per: /night/i.test(t) ? 'pnight' : /\bday|daily/i.test(t) ? 'pday' : 'person' };
 }
 export function linesOf(ev, b) {
@@ -59,11 +61,13 @@ export function estimate(ev, b = budgetOf(ev.budget), n = headsFor(ev, b), lines
   const low = ORDER.reduce((s, k) => s + parts[k][0], 0), high = ORDER.reduce((s, k) => s + parts[k][1], 0), up = 1 + b.cushion / 100;
   return { n, low: low, high: high * up, plain: high, cushion: high * (up - 1), parts, pays, gift, some, booked, unknown, choices, shared: lines.some((l) => l.role !== 'no' && l.role !== 'some' && l.low && SHARED.has(l.per)), any: high > 0 || gift[1] > 0 };
 }
-// What guests see, if the host says so. No titles, so nothing about the plan leaks, and no one person's costs.
-export function publicEstimate(ev, host) {
+// What guests see, if the host says so. Costs the host added themselves keep their names, unless the place is still hidden.
+// Things on the plan only show as a kind, so nothing about the plan leaks, and no one person's costs show.
+export function publicEstimate(ev, host, named) {
   if (!ev.details.trip || ev.cancelled) return null; const b = budgetOf(ev.budget); if (!b.show) return null;
-  const e = estimate(ev, b); if (!e.any) return null;
-  return { about: range(e.low, e.high, b.cur), people: e.n, parts: ORDER.filter((k) => e.parts[k][1]).map((k) => ({ name: NAMES[k], about: range(...e.parts[k], b.cur) })), cushion: b.cushion, some: e.some[1] ? range(...e.some, b.cur) : '', open: e.unknown.length > 0, back: e.pays.back ? range(...e.pays.back, b.cur) : '', gift: e.gift[1] > 0 };
+  const lines = linesOf(ev, b), e = estimate(ev, b, undefined, lines); if (!e.any) return null;
+  const mine = lines.filter((l) => !l.item && l.role === 'all' && l.high && l.pays !== 'gift').map((l) => ({ name: l.label, about: range(each(l, l.low, e.n, span(ev)), each(l, l.high, e.n, span(ev)), b.cur) })), show = named && mine.length <= 5;
+  return { about: range(e.low, e.high, b.cur), people: e.n, parts: [...ORDER.filter((k) => e.parts[k][1] && !(show && k === 'other')).map((k) => ({ name: NAMES[k], about: range(...e.parts[k], b.cur) })), ...(show ? mine : [])], cushion: b.cushion, some: e.some[1] ? range(...e.some, b.cur) : '', open: lines.some((l) => l.low === null && l.role !== 'no' && l.role !== 'some'), back: e.pays.back ? range(...e.pays.back, b.cur) : '', gift: e.gift[1] > 0 };
 }
 export const estimateView = (e, host) => e && h`<section class="tix"><h2>What it might cost</h2><p class="lead">About ${e.about} per person, with ${e.people} people.</p><dl class="cost sums">${e.parts.map((p) => h`<div><dt>${p.name}</dt><dd>${p.about}</dd></div>`)}</dl>
   ${e.cushion > 0 && h`<p>The top figure has ${e.cushion}% added for surprises.</p>`}${e.back && h`<p>About ${e.back} of that would be paid back to whoever books it.</p>`}${e.gift && h`<p>Some of it is on ${host}, and isn't counted here.</p>`}${e.some && h`<p>Optional things could add about ${e.some}.</p>`}${e.open && h`<p>A few prices aren't known yet, so it could go up.</p>`}
@@ -127,7 +131,7 @@ export function costsBody(ev, at, home, said, host) {
   ${span(ev) > 1 && insuranceView(e.any ? range(e.low * INSURE[0], e.plain * INSURE[1], b.cur) : '')}
   <h2>How to count</h2><form method="post" action="${at}"><input type="hidden" name="do" value="settings">${sel('heads', 'Plan for how many people, you included?', b.heads, [[0, 'You, and everyone going so far'], ...[...Array(29)].map((_, n) => [n + 2, `${n + 2} people`])])}
   ${sel('cushion', 'Room for surprises', b.cushion, [[0, 'None'], [10, '10% on top'], [20, '20% on top'], [30, '30% on top']])}<label>Hoping to stay under, per person <small>optional</small><input name="cap" inputmode="decimal" maxlength="10" value="${b.cap ? plain(b.cap) : ''}"></label>${sel('cur', 'Currency', b.cur, CURS.map((c) => [c, c]))}<p class="hint">Put everything in one currency. This doesn't convert.</p><button>Save</button></form>
-  <h2>Show guests?</h2><p>${b.show ? 'Guests see the per-person figure, and roughly what it goes toward.' : 'Guests see nothing from this page. You can show them the per-person figure and roughly what it goes toward.'} They never see your notes, your limit or the list above.</p>${b.show ? h`<form method="post" action="${at}"><input type="hidden" name="do" value="show"><button>Stop showing it</button></form>` : h`<form method="post" action="${at}"><input type="hidden" name="do" value="show"><input type="hidden" name="on" value="1"><button>Show guests the estimate</button></form>`}
+  <h2>Show guests?</h2><p>${b.show ? 'Guests see the per-person figure and what it goes toward, including the names of costs you added here.' : 'Guests see nothing from this page. You can show them the per-person figure and what it goes toward, including the names of costs you added here.'} They never see your limit, how sure you are or who's paying whom.</p>${b.show ? h`<form method="post" action="${at}"><input type="hidden" name="do" value="show"><button>Stop showing it</button></form>` : h`<form method="post" action="${at}"><input type="hidden" name="do" value="show"><input type="hidden" name="on" value="1"><button>Show guests the estimate</button></form>`}
   <p class="hint last">This is an estimate. It doesn't take payments or keep track of who owes what. These do that part well.</p>${billsView()}<p><a class="tap" href="${home}">Back to ${ev.title}</a></p>`;
 }
 // The short version, for the event's own page.

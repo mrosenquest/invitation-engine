@@ -65,7 +65,7 @@ In Cloudflare, open the Worker, then **Settings > Domains & Routes > Add > Custo
 ## What it does with people's information
 
 - Emails go out for a confirmation, changes, one reminder the day before, one about tickets if they still need theirs, and messages you write about that event. Guests hear about the next one in a series only if they ask. Anyone who asks to come to something gets one answer.
-- Guest emails and notes are deleted 30 days after the event. You can change the number. If a guest asks to see other things they could come to, their name, email and whose guest they were are kept until they turn it off.
+- Guest emails and notes are deleted 30 days after the event. You can change the number. Names and answers stay on your list unless the guest deletes their reply. If a guest asks to see other things they could come to, their name, email and whose guest they were are kept until they turn it off.
 - No trackers, tracking pixels or third-party scripts. If you turn it on, the site counts how often its public pages (the front page, About and the demo) get opened. It keeps the day, the page, which site the link was on, and a number: never who, and never on an invite.
 - Cloudflare keeps its own request logs, internet addresses included, for up to a week. Only you can open them.
 - Cookies only remember a guest's own replies, on their own phone.

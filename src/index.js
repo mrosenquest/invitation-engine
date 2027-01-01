@@ -3,7 +3,7 @@ import { ensure, settings, setting, load, publicView, askView, openTo, replyView
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, askMail } from './mail.js';
 import * as V from './views.js';
 import { demo } from './demo.js';
-import { change, letGo, forgetPlanOf, purgePlan, startPlan, startRoles, datesMoved, planFor, PLAN_SAID, kindsOf } from './trips.js';
+import { change, letGo, forgetPlanOf, purgePlan, startPlan, startRoles, datesMoved, carsOf, planFor, PLAN_SAID, kindsOf } from './trips.js';
 import { changeCosts } from './costs.js';
 import { count, tallyUp, SKIP } from './visits.js';
 import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
@@ -21,7 +21,10 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', cargone: "Saved. Your ride is off the plan, and anyone who had a seat will see that on their page.", fixed: 'Changed. A fresh link is on its way to your inbox.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+
+// Says how many people just got an email, so nobody has to wonder or send it twice.
+const heard = (url) => { const m = url.searchParams.get('m'), n = int(url.searchParams.get('n'), 0, 300), who = n === 1 ? '1 person' : `${n} people`; return !n ? MSG[m] : m === 'sent' ? `On its way to ${who}.` : `${MSG[m] || ''} Emailed ${who}.`.trim(); };
 
 /* ---------- replies: one path for people and for other engines ---------- */
 function readReply(b, ev) {
@@ -47,6 +50,7 @@ async function sharedBy(s, ev, code) {
   const g = ev.shareable && typeof code === 'string' && /^[a-z0-9]{1,11}-[0-9a-f]{12}$/.test(code) && ev.guests.find((x) => x.id === parseInt(code, 36));
   return g && same(code, await shareCode(s, g)) ? g : null;
 }
+const SHARING = (ev) => `If two of you share an address, each reply needs its own${ev.plus_ones ? ', or one of you can bring the other as a plus one' : ''}.`;
 async function addReply(c, ev, b, engine) {
   const { env, s, origin } = c, r = readReply(b, ev), email = engine ? null : str(b.email, 200).toLowerCase();
   if (shut(ev)) return { error: shut(ev) };
@@ -54,10 +58,10 @@ async function addReply(c, ev, b, engine) {
   if (!engine && !EMAIL.test(email)) return { error: "That email address doesn't look right." };
   const old = email && ev.guests.find((g) => g.email === email);
   if (old) {
-    if (!mailOn(s)) return { error: `That email has already replied. Use the private link from last time, or ask ${s.host}.` };
+    if (!mailOn(s)) return { error: `That email has already replied. Use the private link from last time, or ask ${s.host}. ${SHARING(ev)}` };
     const recent = await one(env.DB, 'SELECT v FROM settings WHERE k = ?', 'link:' + old.id);
     if (!recent || Date.now() - recent.v > 6e5) { await setting(env.DB, 'link:' + old.id, String(Date.now())); await queue(env, s, write('link', ev, s, origin, old)); }
-    return { error: 'That email has already replied. We sent the private link to it again, so you can change your answer from there.' };
+    return { error: `That email has already replied. We sent the private link to it again, so you can change that answer from there. ${SHARING(ev)}` };
   }
   if (ev.guests.length >= 300 || ev.guests.filter((g) => g.created > Date.now() - 6e5).length >= 40) return { error: 'Too many replies at once. Try again in a few minutes.' };
   const by = await sharedBy(s, ev, b.via), token = rid(28), need = r.status === 'yes' && ev.spots ? 1 + r.plus : 0;
@@ -82,18 +86,41 @@ async function changeReply(c, ev, g, b) {
   const need = r.status === 'yes' && ev.spots && !c.host && 1 + r.plus > (g.status === 'yes' ? 1 + g.plus_ones : 0) ? 1 + r.plus : 0;
   const [u] = await env.DB.batch([env.DB.prepare(`UPDATE guests SET name = ?, note = ?, plus_ones = ?, status = ?, ticket = COALESCE(?, ticket), listed = COALESCE(?, listed) WHERE id = ?${need ? ` AND ${ROOM}` : ''}`).bind(r.name, r.note, r.plus, r.status, r.ticket, r.listed, g.id, ...(need ? [ev.id, g.id, need, ev.spots] : [])), ...votes(env.DB, g.id, ev, r)]);
   if (!u.meta.changes) return { error: full(await load(env.DB, 'id', ev.id), c.s) };
+  const cars = r.status === 'no' ? carsOf(ev, g) : [];
   if (r.status === 'no') await letGo(env.DB, ev);
-  if (!c.host) await alertHost(c, ev, { ...g, name: r.name }, r, 'changed their reply');
-  return {};
+  if (!c.host) await alertHost(c, ev, { ...g, name: r.name }, r, 'changed their reply', null, stranded(cars));
+  return { m: cars.length ? 'cargone' : 'saved' };
 }
+// For the host, when a car leaves the plan with people in it.
+const stranded = (cars) => cars.filter((x) => x.who.length).map((x) => `${x.who.join(', ')} had a seat in ${x.title}, which is off the plan now. Their page says so, but they haven't been emailed.`).join('\n');
+// Someone who was still expected has deleted their reply. The host hears once, and nothing else about them is kept.
+async function alertGone(c, ev, g) {
+  if (ev.over || ev.cancelled || g.status === 'no') return; const to = await inbox(c, ev); if (!to) return;
+  const was = ev.final ? { yes: 'They were down as going', maybe: 'They were a maybe' }[g.status] : 'They had marked some dates', lost = stranded(carsOf(ev, g));
+  await queue(c.env, c.s, { event: ev.id, to, subject: `${g.name} deleted their reply: ${ev.title}`, text: `${was || 'They had replied'}${g.status === 'yes' && g.plus_ones ? `, plus ${g.plus_ones}` : ''}. Count them out unless they reply again.${lost ? `\n\n${lost}` : ''}\n\n${c.origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
+}
+// Puts a mistyped email right. Whoever owns the wrong address may have been sent the private link, so that link stops working.
+async function fixEmail(c, ev, g, typed) {
+  const { env, s, origin } = c, db = env.DB, email = str(typed, 200).toLowerCase(), token = rid(28), old = g.email;
+  if (shut(ev)) return { error: shut(ev) };
+  if (!EMAIL.test(email)) return { error: "That email address doesn't look right." };
+  if (email === old) return { token: g.token, m: 'saved' };
+  let u; try { u = await run(db, 'UPDATE guests SET email = ?, token = ?, fixed = fixed + 1 WHERE id = ? AND fixed < 3', email, token, g.id); } catch (e) { if (/UNIQUE/.test(e.message)) return { error: 'That email has already replied.' }; throw e; }
+  if (!u.meta.changes) return { error: `That's been changed a few times now. Delete this reply and send a new one, or ask ${ev.owner_name || s.host}.` };
+  await db.batch([db.prepare('DELETE FROM outbox WHERE guest_id = ? AND email = ?').bind(g.id, old), db.prepare('UPDATE OR IGNORE followers SET email = ? WHERE series = ? AND email = ?').bind(email, ev.series || ev.slug, old),
+    db.prepare('UPDATE OR IGNORE known SET email = ?1 WHERE email = ?2 AND NOT EXISTS (SELECT 1 FROM guests WHERE email = ?2)').bind(email, old), db.prepare('DELETE FROM known WHERE email = ?1 AND NOT EXISTS (SELECT 1 FROM guests WHERE email = ?1) AND NOT EXISTS (SELECT 1 FROM hosts WHERE email = ?1)').bind(old)]);
+  await queue(env, s, write('confirm', ev, s, origin, { ...g, email, token }));
+  return { token, m: mailOn(s) ? 'fixed' : 'saved' };
+}
+const remember = (c, ev, token) => ({ 'set-cookie': `r_${ev.slug}=${token}; Path=/e/${ev.slug}; Max-Age=31536000; HttpOnly; SameSite=Lax${c.secure}` });
 async function inbox({ env, s }, ev) {
   const h = ev.owner && await one(env.DB, 'SELECT * FROM hosts WHERE email = ?', ev.owner);
   return ev.owner ? h && h.alerts && h.email : s.alerts === '1' && s.email;
 }
-async function alertHost(c, ev, g, r, did, by) {
+async function alertHost(c, ev, g, r, did, by, more) {
   const { env, s, origin } = c, to = await inbox(c, ev); if (!to) return;
   const a = ev.final ? { yes: 'Going', maybe: 'Maybe', no: "Can't make it" }[r.status] : ev.options.filter((o) => r.votes[o.id] !== 'no').map((o) => `${when(o)}${r.votes[o.id] === 'maybe' ? ' (if need be)' : ''}`).join('\n') || 'None of the dates work';
-  await queue(env, s, { event: ev.id, to, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${by ? `\nInvited by ${by.name}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
+  await queue(env, s, { event: ev.id, to, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${by ? `\nInvited by ${by.name}` : ''}${r.note ? `\n\n"${r.note}"` : ''}${more ? `\n\n${more}` : ''}\n\n${origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
 }
 // The plan on a guest's page, and what they do to it. `at` is whichever address they're reading it from.
 const planOn = (c, ev, g) => ({ plan: planFor(ev, c.s, { g }), planSaid: PLAN_SAID[c.url.searchParams.get('p')] || '', planAt: +c.url.searchParams.get('i') || 0 });
@@ -106,7 +133,7 @@ async function byToken(db, token) {
   const ev = g && await load(db, 'id', g.event_id);
   return ev ? { ev, g: ev.guests.find((x) => x.token === token) } : {};
 }
-const tellAll = async ({ env, s, origin }, ev, kind, extra, only = () => true) => { for (const g of ev.guests) if (g.email && only(g)) await queue(env, s, write(kind, ev, s, origin, g, extra)); };
+const tellAll = async ({ env, s, origin }, ev, kind, extra, only = () => true) => { let n = 0; for (const g of ev.guests) if (g.email && only(g)) { await queue(env, s, write(kind, ev, s, origin, g, extra)); n++; } return mailOn(s) ? n : 0; };
 
 const tellAskers = async ({ env, s, origin }, ev) => { for (const a of ev.asks) await queue(env, s, askMail('cancelled', ev, s, origin, a)); await run(env.DB, "UPDATE asks SET status = 'no', note = '' WHERE event_id = ? AND status = 'new'", ev.id); };
 
@@ -157,7 +184,7 @@ async function mine(c, path, method) {
     const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, ...o }), code);
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
     const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
-    return r.error ? show({ error: r.error }, 400, b) : go(`/mine/e/${g.id}?m=saved`);
+    return r.error ? show({ error: r.error }, 400, b) : go(`/mine/e/${g.id}?m=${r.m}`);
   }
   m = path.match(/^\/mine\/([a-z0-9]{40})(\/delete|\/phones)?$/);
   const pass = m && await one(db, 'SELECT * FROM passes WHERE token = ? AND phone = 0 AND created > ?', m[1], now - PASS);
@@ -170,7 +197,9 @@ async function mine(c, path, method) {
     const mineEvs = await owned(db, pass.email);
     if (mineEvs.some((e) => !e.over && !e.cancelled)) return html(V.simple('Not just yet', "You're hosting something that hasn't happened, and people may be counting on it. Cancel it first, then come back.", false, { href: '/mine', text: 'Back to your page' }), 409);
     await db.batch([db.prepare('DELETE FROM events WHERE owner = ?').bind(pass.email), db.prepare('DELETE FROM hosts WHERE email = ?').bind(pass.email)]);
-    await forgetPlanOf(db, (await all(db, 'SELECT id FROM guests WHERE email = ?', pass.email)).map((x) => x.id));
+    const mineToo = await all(db, 'SELECT id, event_id FROM guests WHERE email = ?', pass.email);
+    for (const x of mineToo) { const ev = await load(db, 'id', x.event_id); await alertGone(c, ev, ev.guests.find((y) => y.id === x.id)); }
+    await forgetPlanOf(db, mineToo.map((x) => x.id));
     await db.batch(['guests', 'followers', 'outbox', 'passes', 'known', 'asks'].map((t) => db.prepare(`DELETE FROM ${t} WHERE email = ?`).bind(pass.email)));
     await forgetHosts(db);
     return html(V.simple('All gone', 'Every reply, and your email address with it.'), 200, drop);
@@ -264,32 +293,38 @@ async function guest(c, path, method) {
     if (f.get('website')) return go(`/e/${ev.slug}`);
     const r = await addReply(c, ev, b, false);
     if (r.error) return html(V.invitePage(p, { ...base, via: await sharedBy(s, ev, b.via) ? b.via : '', error: r.error, values: b }), 400);
-    return go(`/r/${r.token}?m=${r.status || 'replied'}`, { 'set-cookie': `r_${ev.slug}=${r.token}; Path=/e/${ev.slug}; Max-Age=31536000; HttpOnly; SameSite=Lax${c.secure}` });
+    return go(`/r/${r.token}?m=${r.status || 'replied'}`, remember(c, ev, r.token));
   }
-  if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics|\/plan)?$/))) {
+  if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics|\/plan|\/email)?$/))) {
     const ev = await load(env.DB, 'slug', m[1]), t = cookie(req, 'r_' + m[1]), g = ev && t && ev.guests.find((x) => x.token === t);
     if (!g) return ev ? go(`/e/${m[1]}`) : missing();
     if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/e/${ev.slug}/me`) : go(`/e/${ev.slug}/me`);
-    if (m[2]) return ev.final ? calendar(ev, origin) : missing();
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), base: `/e/${ev.slug}/me`, phone: true, me: true, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    // For the first day, this phone can also put a mistyped email right. After that it takes the private link.
+    const recent = g.email && g.created > Date.now() - DAY;
+    if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
+    if (m[2] && (method !== 'POST' || !recent)) return go(`/e/${ev.slug}/me`);
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), base: `/e/${ev.slug}/me`, phone: true, me: true, ...(recent && { email: g.email }), slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    if (m[2]) { const typo = (await req.formData()).get('email'), r = await fixEmail(c, ev, g, typo); return r.error ? show({ error: r.error, typo }, 400) : go(`/r/${r.token}?m=${r.m}`, remember(c, ev, r.token)); }
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')] });
     const b = fromForm(await req.formData()), r = await changeReply({ ...c, host: false }, ev, g, b);
-    return r.error ? show({ error: r.error }, 400, b) : go(`/e/${ev.slug}/me?m=saved`);
+    return r.error ? show({ error: r.error }, 400, b) : go(`/e/${ev.slug}/me?m=${r.m}`);
   }
   if ((m = path.match(/^\/stop\/([a-z0-9]{28})$/))) {
     if (method === 'POST') { await run(env.DB, 'DELETE FROM followers WHERE token = ?', m[1]); return html(V.simple('Done', "You won't hear about the next one. Your address has been deleted from that list.")); }
     return await one(env.DB, 'SELECT 1 x FROM followers WHERE token = ?', m[1]) ? html(V.stopPage(path)) : html(V.simple('Already done', "You're not on that list."));
   }
-  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics|\/plan)?$/))) {
+  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics|\/plan|\/email)?$/))) {
     const { ev, g } = await byToken(env.DB, m[1]); if (!ev) return missing();
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/r/${m[1]}`) : go(`/r/${m[1]}`);
-    if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await forgetPlanOf(env.DB, [g.id]); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
-      return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', 'Your reply and email address have been deleted.')); }
-    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), open: c.host, token: m[1], slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    const tells = !ev.over && !ev.cancelled && g.status !== 'no' && !!await inbox(c, ev);
+    if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await alertGone(c, ev, g); await forgetPlanOf(env.DB, [g.id]); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
+      return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', `Your name, email address, answer and note have been deleted.${tells ? ` ${ev.owner_name || s.host} gets an email saying so.` : ''}`, false, shut(ev) ? undefined : { href: `/e/${ev.slug}?new=1`, text: 'Reply again' })); }
+    const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, true), vals || replyView(g), { share, ...planOn(c, ev, g), open: c.host, token: m[1], email: g.email, tells, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
+    if (m[2]) { if (method !== 'POST' || !g.email) return go(`/r/${m[1]}`); const typo = (await req.formData()).get('email'), r = await fixEmail(c, ev, g, typo); return r.error ? show({ error: r.error, typo }, 400) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${r.token}?m=${r.m}`, remember(c, ev, r.token)); }
     if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')], fresh: url.searchParams.get('m') === 'yes' });
     const b = fromForm(await req.formData()), r = await changeReply(c, ev, g, b);
-    return r.error ? show({ error: r.error }, 400, b) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${m[1]}?m=saved`);
+    return r.error ? show({ error: r.error }, 400, b) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${m[1]}?m=${r.m}`);
   }
 }
 
@@ -496,7 +531,7 @@ async function hosts(c) {
 // Making and running events. `who.owner` is null for the site's owner, or a friend's email.
 // Every event a friend can name goes through own(), which only finds their own.
 async function events(c, path, method, who) {
-  const { req, env, s, url, origin } = c, db = env.DB, msg = MSG[url.searchParams.get('m')];
+  const { req, env, s, url, origin } = c, db = env.DB, msg = heard(url), said = (m, n) => go(`${home}?m=${m}${n ? `&n=${n}` : ''}`);
   const others = !!who.owner || !!await one(db, 'SELECT 1 x FROM hosts LIMIT 1');
   const editor = (e, o) => V.editor(e, { mail: mailOn(s), others, ...o });
   const own = async (slug) => { const ev = slug && await load(db, 'slug', slug); return ev && (!who.owner || ev.owner === who.owner) ? ev : null; };
@@ -507,7 +542,7 @@ async function events(c, path, method, who) {
       const base = fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} };
       // The house stays the same from one night to the next. The food and the plan don't.
       if (at) { const { food, drinks, flow, bring, rules, scene, ...house } = at.details; base.details = { ...base.details, ...house }; base.location = at.location; base.hide_location = at.hide_location; }
-      return html(editor(from ? { ...from, details: { ...from.details, buyby: '' }, options: [], chosen: null } : base, { at: who.at, action: who.at + '/new', back: who.at, last })); }
+      return html(editor(from ? { ...from, details: { ...from.details, buyby: '' }, options: [{ date: '', time: (from.final || from.options[0])?.time || '' }], chosen: null } : base, { at: who.at, action: who.at + '/new', back: who.at, last })); }
     let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', error, back: who.at }), 400);
     if (who.owner && (await owned(db, who.owner)).filter((x) => !x.over && !x.cancelled).length >= MOST) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', back: who.at, error: `You already have ${MOST} coming up, which is the most one person can host here.` }), 400);
     const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, owner, owner_name, ${COLS}) VALUES (?,?,?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), who.owner, who.name, ...COLS.map((k) => col(e, k)));
@@ -535,10 +570,9 @@ async function events(c, path, method, who) {
       for (const x of ev.options) if (!keep.has(x.id)) q.push(db.prepare('DELETE FROM options WHERE id = ?').bind(x.id));
     }
     await db.batch(q);
-    if (ev.final && when(e.options[0]) !== when(ev.final)) await datesMoved(db, ev, when(ev.final));
+    if (ev.final && when(e.options[0]) !== when(ev.final)) await datesMoved(db, ev, when(ev.final), f.get('notify') && mailOn(s));
     if (e.details.style === 'roles') await startRoles(db, ev.id);
-    if (f.get('notify')) await tellAll(c, await again(), 'changed');
-    return go(home + '?m=saved');
+    return said('saved', f.get('notify') ? await tellAll(c, await again(), 'changed') : 0);
   }
   if (act === 'costs') {
     if (!ev.details.trip) return go(home);
@@ -579,11 +613,11 @@ async function events(c, path, method, who) {
     const got = await run(db, 'UPDATE events SET chosen = ?, seq = seq + 1 WHERE id = ? AND chosen IS NULL', o.id, ev.id); if (!got.meta.changes) return go(home);
     const soon = startOf({ date: o.date, time: time || '09:00' }, ev.tz) - Date.now() < 864e5 ? 1 : 0;
     await db.batch([db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(time, o.id), db.prepare(`UPDATE guests SET reminded = ?, status = COALESCE((SELECT answer FROM votes WHERE guest_id = guests.id AND option_id = ?), 'no') WHERE event_id = ?`).bind(soon, o.id, ev.id)]);
-    await letGo(db, ev); await tellAll(c, await again(), 'locked'); return go(home + '?m=locked');
+    await letGo(db, ev); return said('locked', await tellAll(c, await again(), 'locked'));
   }
-  if (act === 'cancel') { await run(db, 'UPDATE events SET cancelled = 1, seq = seq + 1 WHERE id = ?', ev.id); await tellAll(c, await again(), 'cancelled', str(f.get('text'), 1000)); await tellAskers(c, ev); return go(home + '?m=cancelled'); }
-  if (act === 'tell') { const t = str(f.get('text'), 3000); if (t && ev.details.trip) { await run(db, 'UPDATE events SET told = ? WHERE id = ?', Date.now(), ev.id); await tellAll(c, ev, 'message', t, (g) => g.status !== 'no'); } return go(home + '?m=sent'); }
-  if (act === 'message') { const t = str(f.get('text'), 3000); if (t) await tellAll(c, ev, 'message', t, (g) => !f.get('skip_no') || g.status !== 'no'); return go(home + '?m=sent'); }
+  if (act === 'cancel') { await run(db, 'UPDATE events SET cancelled = 1, seq = seq + 1 WHERE id = ?', ev.id); const n = await tellAll(c, await again(), 'cancelled', str(f.get('text'), 1000)); await tellAskers(c, ev); return said('cancelled', n); }
+  if (act === 'tell') { const t = str(f.get('text'), 3000); if (!t || !ev.details.trip) return go(home); await run(db, 'UPDATE events SET told = ? WHERE id = ?', Date.now(), ev.id); return said('sent', await tellAll(c, ev, 'message', t, (g) => g.status !== 'no')); }
+  if (act === 'message') { const t = str(f.get('text'), 3000); return t ? said('sent', await tellAll(c, ev, 'message', t, (g) => !f.get('skip_no') || g.status !== 'no')) : go(home); }
   return go(home);
 }
 

@@ -14,7 +14,7 @@ The signature. Every invite draws the room from what the host filled in.
 
 - Draw only what's true. No animals in the details, no animal on the plan.
 - Numbers on the plan match the numbers in the list.
-- Seats fill as people reply. Eight seats, never more.
+- Seats fill as people reply. Eight seats, never more, and fewer if the host only has room for a few.
 - The lamp is dim until a guest replies, then it comes up. That's the one big animation. Don't add a second.
 - Thin even lines, seen from above, rounded corners. The cat is the only solid shape.
 

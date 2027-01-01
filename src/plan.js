@@ -53,6 +53,8 @@ const SCENE = {
 };
 const tidy = (s) => new Raw(s.replace(/(\.\d*?[1-9])0+(?=\D)|\.0+(?=\D)/g, '$1'));
 const glow = (id) => h`<radialGradient id="${id}"><stop offset="0" class="g0"/><stop offset=".55" class="g1"/><stop offset="1" class="g2"/></radialGradient>`;
+// Eight seats, or fewer when the host only has room for a few. Spread out, so four people still sit around the table.
+const room = (p, all) => { const n = +(p.spots ?? p.details?.spots) || 8, k = Math.min(8, n); return { spots: [...Array(k)].map((_, i) => all[Math.floor(i * 8 / k)]), count: Math.min(k, p.chosen ? p.going : p.replies) || 0, k }; };
 const seats = (list, count) => h`<g class="seats">${list.map(([x, y], i) => h`<circle cx="${x}" cy="${y}" r="8"${i < count && h` class="taken"`}/>`)}</g>`;
 
 // More than one car on the plan, so draw them, each with its own seats. Two go one behind the other, and three or four park in a square.
@@ -68,10 +70,10 @@ function convoy(cars) {
   return { art: art + '<path class="dash" d="M112 140H268"/>', dots, say: `${cars.length} cars on the road. ${cars.slice(0, MOST_CARS).map((c) => `${Math.min(c.taken, c.seats)} of ${c.seats} seats taken in ${c.title}`).join(', ')}` };
 }
 function outing(p, on) {
-  const d = p.details, num = numbers(d), has = (k) => there(d, k), key = SCENE[d.scene] ? d.scene : 'stage', [spots, art] = SCENE[key], count = Math.min(8, p.chosen ? p.going : p.replies) || 0;
+  const d = p.details, num = numbers(d), has = (k) => there(d, k), key = SCENE[d.scene] ? d.scene : 'stage', [all, art] = SCENE[key], { spots, count, k } = room(p, all);
   const cars = key === 'van' ? carsIn(p.plan) : [], row = cars.length > 1 && convoy(cars);
   const what = ['a street lamp', !row && `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && 'a bathroom', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterward'].filter(Boolean).join(', ');
-  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing: ${what}. ${row ? row.say : `${count} of 8 seats filled`}.`}">
+  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing: ${what}. ${row ? row.say : `${count} of ${k} seats filled`}.`}">
   <defs>${glow('glow')}</defs><circle class="glow" cx="46" cy="46" r="150" fill="url(#glow)"/>
   <g class="rug"><rect x="106" y="74" width="168" height="132" rx="${OPEN.has(key) ? 14 : 0}"/></g>
   <g class="ln"><path d="M14 224H346"/><path class="dash" d="M14 240H346"/>
@@ -90,11 +92,11 @@ function outing(p, on) {
 export function plan(p, { on = false, bare = false } = {}) {
   if (p.details?.out && !bare) return outing(p, on);
   const d = p.details || {}, num = bare ? {} : numbers(d), has = (k) => bare || there(d, k);
-  const key = SCENE[d.scene] ? d.scene : 'cards', [spots, art] = SCENE[key], pets = has('animals') && (bare ? 'cat' : d.animals.toLowerCase());
+  const key = SCENE[d.scene] ? d.scene : 'cards', [all, art] = SCENE[key], pets = has('animals') && (bare ? 'cat' : d.animals.toLowerCase());
   const dog = pets && /\b(dog|dogs|pup|puppy)\b/.test(pets), cat = pets && (!dog || /\b(cat|cats|kitten|kittens)\b/.test(pets));
-  const count = Math.min(8, p.chosen ? p.going : p.replies) || 0;
+  const { spots, count, k } = room(p, all);
   const what = ['a lamp and a good chair', 'a sofa under the window', `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, has('food') && 'snacks along the wall', dog && 'a dog lying by the door', cat && 'an animal asleep on the floor', has('access') && 'a bathroom', 'a door, slightly open'].filter(Boolean).join(', ');
-  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Floor plan of the party: ${what}.${bare ? '' : ` ${count} of 8 seats filled.`}`}">
+  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Floor plan of the party: ${what}.${bare ? '' : ` ${count} of ${k} seats filled.`}`}">
   <defs>${glow('glow')}<clipPath id="room"><path d="M14 14H346V214H14Z"/></clipPath></defs>
   <g clip-path="url(#room)"><circle class="glow" cx="50" cy="50" r="190" fill="url(#glow)"/></g>
   <g class="rug"><rect x="118" y="84" width="144" height="112" rx="14"/></g>

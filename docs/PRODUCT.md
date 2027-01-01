@@ -69,14 +69,14 @@ Queer elder millennial. That's the point of view behind the words and the choice
 
 No account, no password, no app, no phone number. Everything else is optional.
 
-- Checked by: `single-date reply`, `guest votes`, `bad email refused`, `an invite only insists on a name and an email`
+- Checked by: `single-date reply`, `guest votes`, `bad email refused`, `an invite only insists on a name and an email`, `a guest sees where their emails go`, `a mistyped email can be put right`, `sharing an address gets a way forward`
 - By eye: The invite explains itself to someone who has never seen one of these.
 
 ### 2. Never spam
 
 Guests hear about what they said yes, maybe or no to, and nothing else: a confirmation, news from the host, one reminder, and one more if there's a ticket they still need. They hear about the next one in a series only if they ask to. Someone who asks to come to an open event gets one answer. Open events themselves are never announced by email. Nothing promotional, ever, including for this project.
 
-- Checked by: `confirmation went out and left no copy`, `reminder sent once`, `one email about tickets, only to who needs it`, `asking twice sends one link`, `stop link works`, `asking emails the host once`, `a pass is kind, and already written`
+- Checked by: `confirmation went out and left no copy`, `reminder sent once`, `one email about tickets, only to who needs it`, `asking twice sends one link`, `stop link works`, `asking emails the host once`, `a pass is kind, and already written`, `a move that was emailed is not offered again`, `the host is told how many were emailed`, `three corrections is the most`
 - By eye: Any new email is on the list above. If it isn't, the list, the README, the About page and the note under the reply button change too, or the email doesn't ship.
 
 ### 3. Guests' details stay with the host
@@ -87,21 +87,21 @@ Email addresses and notes never reach other guests, other engines or a public pa
 
 ### 4. It forgets
 
-Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Guests can delete themselves sooner. The one exception is a guest's own choice: ask to see open events, and the site keeps their name, email and whose guest they were until they turn it off.
+Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Names and answers stay on the host's list. Guests can delete all of it sooner, and a host who was expecting them gets one email saying so. The one exception is a guest's own choice: ask to see open events, and the site keeps their name, email and whose guest they were until they turn it off.
 
-- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`, `deleting a reply takes your name off the plan, and keeps what was settled`, `and a ride keeps nothing of its driver`, `a plan forgets who did what, with the emails`, `deleting a trip deletes its plan`
+- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`, `deleting a reply takes your name off the plan, and keeps what was settled`, `and a ride keeps nothing of its driver`, `a plan forgets who did what, with the emails`, `deleting a trip deletes its plan`, `deleting says what goes, and who hears`, `a deleted reply tells the host`
 
 ### 5. Changing your mind is easy, and doing damage isn't
 
 A private link or a remembered phone can change an answer. Deleting things, stopping emails or hosting takes a fresh link.
 
-- Checked by: `the phone remembers`, `a remembered phone can change an answer`, `but holds no keys`, `a day-old link can look but not delete`, `a remembered phone needs a fresh link to host`, `same email cannot overwrite`, `guessing gets nowhere`
+- Checked by: `the phone remembers`, `a remembered phone can change an answer`, `but holds no keys`, `a day-old link can look but not delete`, `a remembered phone needs a fresh link to host`, `same email cannot overwrite`, `guessing gets nowhere`, `the old private link stops working`, `after a day it takes the private link`
 
 ### 6. The invite answers the worry first
 
 Where to go, how to get there, what it's like, what there is to eat and drink, what it costs, how to leave. The picture shows only what the host said is true.
 
-- Checked by: `vibe and details show, blanks do not`, `floor plan draws only what is there`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`
+- Checked by: `vibe and details show, blanks do not`, `floor plan draws only what is there`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`, `the picture has as many seats as the host does`
 - By eye: The numbers on the picture match the list, and nothing overlaps or gets cut off.
 
 ### 7. No pressure, in any direction
@@ -149,7 +149,7 @@ Free to run without email, about $5 a month plus a domain with it. Set up from a
 
 Small, quick and readable in the dark. Replying works even with scripts turned off. Invites travel by text, from the host's own phone, so the link looks like an invitation when it lands. The site never texts anyone itself.
 
-- Checked by: `texting an invite fills in the message`, `a guest texts their own link`, `a texted link has a picture`, `one dropped visit can't break the site for the next person`, `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`
+- Checked by: `texting an invite fills in the message`, `a guest texts their own link`, `a texted link has a picture`, `one dropped visit can't break the site for the next person`, `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`, `the main button can be tapped on every kind of invite`
 - By eye: Look at every changed page at 390 pixels wide, light and dark. Date and time boxes behave on an iPhone.
 
 ### 14. The host's side is locked
@@ -194,16 +194,16 @@ Every long page works both ways. Quick shows what matters and says what's folded
 
 ### 20. Plans can change, gently
 
-A trip has a plan: rides, places to sleep, things to do, and who's handling what. Everyone coming can add to it. Something is an idea until it's settled, and anything can be undone. When the dates move, the plan moves with them. Changes wait on each guest's own page, and nobody is emailed about them unless the host decides to send one. If something a guest said yes to has moved, it asks whether it still works, and "no" needs no reason. Nobody is assigned anything, and nobody is counted or ranked by what they take on.
+A trip has a plan: rides, places to sleep, things to do, and who's handling what. Everyone coming can add to it. Something is an idea until it's settled, and anything can be undone. When the dates move, the plan moves with them. Changes wait on each guest's own page, and nobody is emailed about them unless the host decides to send one. If someone's ride comes off the plan, their page says so and the host can see it too. If something a guest said yes to has moved, it asks whether it still works, and "no" needs no reason. Nobody is assigned anything, and nobody is counted or ranked by what they take on.
 
-- Checked by: `guests add to the plan, and the host settles the ideas`, `guests can't settle, change or remove what isn't theirs`, `one seat, two people at once, one gets in`, `a change waits on your page until you say got it`, `something you said yes to asks again if it moves`, `two people typing at once lose nothing`, `off the plan is not gone`, `when the dates move, the plan moves with them`, `plan changes never email anyone by themselves`, `a driver who can't come takes their car, and passengers find out`, `a host can keep the plan to themselves`
+- Checked by: `guests add to the plan, and the host settles the ideas`, `guests can't settle, change or remove what isn't theirs`, `one seat, two people at once, one gets in`, `a change waits on your page until you say got it`, `something you said yes to asks again if it moves`, `two people typing at once lose nothing`, `off the plan is not gone`, `when the dates move, the plan moves with them`, `plan changes never email anyone by themselves`, `a driver who can't come takes their car, and passengers find out`, `a host can keep the plan to themselves`, `a passenger finds out, even if they never looked`, `a driver is told who is riding with them`
 - By eye: With thirty things on it, the plan still reads in order, it's clear what's settled and what isn't, and everything settled shows with its price before you open anything.
 
 ### 21. It helps people spend money well, and never earns from it
 
-A trip's host gets a cost page, apart from the invite, that works out what a person should expect to spend. It's an estimate. It never holds money, splits a bill or tracks who owes whom, and it links to tools that do. Guests see a figure only if the host shows one, and never the workings. Searches open on other sites with a place, dates and a head count filled in, and nothing about who's asking. There are no affiliate links, ever. Advice about fares, booking direct and insurance is plain, general, and says to check the real rules. Perks and "I've been before" are volunteered, never asked of anyone in particular.
+A trip's host gets a cost page, apart from the invite, that works out what a person should expect to spend. It's an estimate. It never holds money, splits a bill or tracks who owes whom, and it links to tools that do. Guests see a figure only if the host shows one, with the names of any costs the host added, and never the rest of the workings. Searches open on other sites with a place, dates and a head count filled in, and nothing about who's asking. There are no affiliate links, ever. Advice about fares, booking direct and insurance is plain, general, and says to check the real rules. Perks and "I've been before" are volunteered, never asked of anyone in particular.
 
-- Checked by: `searches carry the place, the dates and the head count`, `a search never says who is going`, `a guest gets searches, and the advice that goes with them`, `two places to stay count once, from cheapest to dearest`, `shared costs spread out as more people come`, `guests see no costs until the host says so`, `and then only the outline`, `people can share a perk, and say they have been before`, `perks and tips go when the person does`
+- Checked by: `searches carry the place, the dates and the head count`, `a search never says who is going`, `a guest gets searches, and the advice that goes with them`, `two places to stay count once, from cheapest to dearest`, `shared costs spread out as more people come`, `guests see no costs until the host says so`, `and then only the outline`, `people can share a perk, and say they have been before`, `perks and tips go when the person does`, `guests see the names of costs the host added`, `but not while the place is hidden`, `a price in words is left alone`
 - By eye: Tap every search link and see that the site still fills itself in. Read the fare and insurance advice against the sources named in `src/extras.js` twice a year.
 
 ### 22. Nobody is talked into driving

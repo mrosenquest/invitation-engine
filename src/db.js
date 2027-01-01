@@ -42,6 +42,8 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   ['events', 'owner', 'TEXT'], ['events', 'owner_name', 'TEXT'], ['outbox', 'sender', 'TEXT'], ['outbox', 'reply', 'TEXT'],
   // ticket: they've bought it, or paid the host back. nudged: they've had the one email about it.
   ['guests', 'ticket', 'INTEGER NOT NULL DEFAULT 0'], ['guests', 'nudged', 'INTEGER NOT NULL DEFAULT 0'],
+  // fixed: how many times they've corrected their email address. Three is the most, so it can't be used to write to strangers.
+  ['guests', 'fixed', 'INTEGER NOT NULL DEFAULT 0'],
   // listed: they were told other guests can see names, and didn't opt out. Anyone who wasn't told stays off the list.
   ['guests', 'listed', 'INTEGER NOT NULL DEFAULT 0'],
   // open: '' for only who's invited, 'known' for this host's past guests, 'all' for anyone invited to something here. area: roughly where.
@@ -133,7 +135,7 @@ export function publicView(ev, s, origin, replied) {
     location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
     plusOnes: !!ev.plus_ones, minPeople: ev.min_people, open: ev.open, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, last, yes, maybe }) => ({ id, date, time, last: last || '', yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
-    trip: ev.details.trip || '', plan: publicPlan(ev, s, replied), estimate: publicEstimate(ev, ev.owner_name || s.host),
+    trip: ev.details.trip || '', plan: publicPlan(ev, s, replied), estimate: publicEstimate(ev, ev.owner_name || s.host, replied || !ev.hide_location),
     showNames: !!ev.show_names, names: replied && ev.show_names ? ev.guests.filter((g) => g.listed).filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
 }

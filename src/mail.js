@@ -41,7 +41,7 @@ const know = (ev) => {
 // A friend's event speaks in the friend's name, and replies go to them.
 const voice = (s, ev) => ev.owner_name ? { ...s, host: ev.owner_name, site: s.host } : s;
 const sent = (ev) => ev.owner_name ? { sender: ev.owner_name, reply: ev.owner.includes('@') ? ev.owner : null } : {};
-const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your address is deleted ${s.keep_days} days after it's over, unless you asked to see other things you could come to.${s.site ? ` This invite is on ${s.site}'s site, so ${s.site} can see replies too.` : ''}`;
+const foot = (s, origin, g) => `\n\nChange your answer, or delete your details:\n${origin}/r/${g.token}\n\nEverything you've replied to here, in one place:\n${origin}/mine\n\n${s.host} only emails you about this event. Your email address and note are deleted ${s.keep_days} days after it's over, unless you asked to see other things you could come to. Your name and answer stay on ${s.host}'s list unless you delete your reply.${s.site ? ` This invite is on ${s.site}'s site, so ${s.site} can see replies too.` : ''}`;
 const Q = { yes: "You're in", maybe: "You're a maybe", no: "You can't make it" };
 
 export function write(kind, ev, s0, origin, g, extra = '') {

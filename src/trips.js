@@ -1,7 +1,7 @@
 // Trips. An invite with a plan that everyone coming can add to, and that's allowed to change.
 // Each thing on the plan is an idea, settled, or off. Nothing is ever lost: taking something off can be undone.
 // Days are counted from the start of the trip, so when the dates move, the plan moves with them.
-import { h, Raw, clock, when, webLink, startOf, TIME, gaming, bits } from './util.js';
+import { priced, h, Raw, clock, when, webLink, startOf, TIME, gaming, bits } from './util.js';
 import { all, one, run } from './db.js';
 import { insuranceView, toolsView } from './extras.js';
 import { GEAR, deckView } from './deck.js';
@@ -57,12 +57,15 @@ export async function loadPlan(db, ev) {
 // What's different since a moment in time, one line per thing. Something that moved and moved back isn't news.
 export function newsSince(ev, since, me) {
   const out = [], fresh = ev.news.filter((n) => n.at > since && (me === undefined || n.by !== me));
-  const dates = fresh.filter((n) => n.did === 'dates'); if (dates.length && ev.final) out.push({ text: `The dates: ${when(ev.final)}.${dates[0].was && dates[0].was !== when(ev.final) ? ` It was ${dates[0].was}.` : ''}` });
+  // 'dates-told' is a move the host emailed everyone about as it happened, so there's nothing left for them to send.
+  const dates = fresh.filter((n) => n.did === 'dates' || n.did === 'dates-told'); if (dates.length && ev.final && !(me === undefined && dates.at(-1).did === 'dates-told')) out.push({ text: `The dates: ${when(ev.final)}.${dates[0].was && dates[0].was !== when(ev.final) ? ` It was ${dates[0].was}.` : ''}` });
   for (const i of ev.items) {
     if (ALONE.has(i.kind)) continue;
     const mine = fresh.filter((n) => n.item_id === i.id); if (!mine.length) continue;
     const isNew = mine.some((n) => n.did === 'new'), moved = mine.find((n) => n.did === 'moved'), price = mine.find((n) => n.did === 'price'), at = whenText(ev, i);
-    if (i.state === 'off') { if (!isNew) out.push({ id: i.id, text: `Off the plan: ${i.title}.` }); continue; }
+    // Anyone who had a seat or a bed hears about it, even if they never pressed Got it after it was added.
+    const had = me !== undefined && i.people.some((x) => x.guest_id === me);
+    if (i.state === 'off') { if (!isNew || had) out.push({ id: i.id, text: `Off the plan: ${i.title}.${had && i.kind === 'ride' ? " You had a seat, so you'll need another way there." : ''}` }); continue; }
     const now = [moved && moved.was !== at && `Now ${at}. It was ${moved.was}.`, price && price.was !== (i.cost || 'not listed') && `Cost is now ${i.cost || 'not listed'}. It was ${price.was}.`].filter(Boolean).join(' ');
     if (isNew) out.push({ id: i.id, text: `${i.state === 'idea' ? 'New idea' : i.kind === 'job' ? 'Needs doing' : 'New'}: ${i.title}.` });
     else if (mine.some((n) => n.did === 'set') && i.state === 'set') out.push({ id: i.id, text: `Settled: ${i.title}${at === 'no time yet' ? '' : `, ${at}`}.` });
@@ -122,7 +125,7 @@ export function publicPlan(ev, s, replied) {
   const mine = new Set(ev.items.filter((i) => i.host).map((i) => i.id)), some = (i, keys) => Object.fromEntries(keys.map((k) => [k, i[k]]));
   return replied ? p.items.filter((i) => i.state !== 'off').map((i) => ({ ...some(i, OPEN), people: i.people.map(({ name, plus, maybe, on }) => ({ name, plus, maybe, on })) })) : p.items.filter((i) => i.state === 'set' && !WORK.has(i.kind) && !ASIDE.has(i.kind) && mine.has(i.id)).map((i) => some(i, BRIEF));
 }
-export const planText = (ev) => { if (!ev.details.trip) return ''; const on = (ev.items || []).filter((i) => i.state === 'set' && !WORK.has(i.kind) && !ASIDE.has(i.kind)).sort(inOrder); return on.length ? `THE PLAN SO FAR\n${on.map((i) => `- ${[onText(ev, i), clock(i.time)].filter(Boolean).join(', ')}${i.day && onText(ev, i) || i.time ? ': ' : ''}${i.title}${i.cost ? ` (${i.cost} per person)` : ''}\n`).join('')}` : ''; };
+export const planText = (ev) => { if (!ev.details.trip) return ''; const on = (ev.items || []).filter((i) => i.state === 'set' && !WORK.has(i.kind) && !ASIDE.has(i.kind)).sort(inOrder); return on.length ? `THE PLAN SO FAR\n${on.map((i) => `- ${[onText(ev, i), clock(i.time)].filter(Boolean).join(', ')}${i.day && onText(ev, i) || i.time ? ': ' : ''}${i.title}${i.cost ? ` (${priced(i.cost)})` : ''}\n`).join('')}` : ''; };
 
 /* ---------- changing it ---------- */
 const note = (db, ev, item, by, did, was = '') => db.prepare('INSERT INTO item_news (event_id, item_id, at, by, did, was) VALUES (?,?,?,?,?,?)').bind(ev.id, item, Date.now(), by, did, was);
@@ -195,7 +198,9 @@ export async function change(db, ev, f, g) {
 export const startPlan = (db, id, plan) => plan.length ? db.batch(plan.map(([kind, title, state]) => db.prepare('INSERT INTO items (event_id, kind, title, state, host, created) VALUES (?,?,?,?,1,?)').bind(id, kind, title, state || (kind === 'job' ? 'set' : 'idea'), Date.now()))) : null;
 // Puts the usual roles on a trip that has none yet, whether it's new or just switched over. Any that were ever there are left alone.
 export const startRoles = (db, id, now = Date.now()) => db.batch(ROLES.map(([title, note, room, mins, ends]) => db.prepare("INSERT INTO items (event_id, kind, title, note, room, mins, ends, state, host, created) SELECT ?1, 'role', ?2, ?3, ?4, ?5, ?6, 'set', 1, ?7 WHERE NOT EXISTS (SELECT 1 FROM items WHERE event_id = ?1 AND kind = 'role' AND created < ?7)").bind(id, title, note, room, mins, ends || 0, now)));
-export const datesMoved = (db, ev, was) => ev.details.trip ? note(db, ev, null, 0, 'dates', was).run() : null;
+export const datesMoved = (db, ev, was, told) => ev.details.trip ? note(db, ev, null, 0, told ? 'dates-told' : 'dates', was).run() : null;
+// Cars a guest put on the plan that other people have seats in. Nobody should be left standing on a curb.
+export const carsOf = (ev, g) => (ev.items || []).filter((i) => i.kind === 'ride' && i.by === g.id && i.state !== 'off').map((i) => ({ title: i.title, who: i.people.map((p) => ev.guests.find((x) => x.id === p.guest_id)?.name).filter(Boolean), host: !!i.host_in })).filter((c) => c.who.length || c.host);
 // What goes home with the person who offered it.
 const LEAVES = "'ride', 'perk', 'been', 'drive', 'help', 'console', 'game', 'extra'";
 // Anyone who can't make it lets go of what they'd taken, and a car whose driver isn't coming comes off the plan.
@@ -235,7 +240,7 @@ function lookUp(i, f) {
   return h`<p class="row left">${links.map(([t, by, u]) => h`<a class="btn" href="${u}" rel="noreferrer nofollow">${i.kind === 'do' ? t : `${t} in ${where}`} <small>on ${by}</small></a>`)}</p>`;
 }
 function thing(i, p, at, o) {
-  const K = KINDS[i.kind], idea = i.state === 'idea', who = crowd(i.people || []), info = [[i.on, i.at].filter(Boolean).join(', '), i.place, i.nights > 0 && `${i.nights} ${i.nights === 1 ? 'night' : 'nights'}`, i.cost && `${i.cost} per person`].filter(Boolean).join('. ');
+  const K = KINDS[i.kind], idea = i.state === 'idea', who = crowd(i.people || []), info = [[i.on, i.at].filter(Boolean).join(', '), i.place, i.nights > 0 && `${i.nights} ${i.nights === 1 ? 'night' : 'nights'}`, i.cost && `${priced(i.cost)}`].filter(Boolean).join('. ');
   const driver = (i.kind === 'ride' || ASIDE.has(i.kind)) && i.own, can = p.act && !driver && !i.done, full = !i.in && !idea && i.left === 0;
   return h`<li id="i${i.id}"${i.done && h` class="done"`}>${o.at === i.id && o.said && h`<p class="banner" role="status">${o.said}</p>`}<h4>${i.title}</h4><p class="hint">${idea ? 'An idea' : i.kind === 'been' ? 'Ask them' : i.kind === 'perk' ? 'To share' : i.kind === 'job' ? (i.done ? 'Done' : who ? 'Taken care of' : 'Nobody yet') : 'Settled'}${i.by !== undefined && h`. Added by ${i.own ? 'you' : i.by || 'a guest'}`}</p>
   ${info && h`<p>${info}.</p>`}${i.note && h`<p class="pre">${i.note}</p>`}${i.link && h`<p><a class="tap" href="${i.link}" rel="noreferrer nofollow">More at ${new URL(i.link).hostname.replace(/^www\./, '')}</a></p>`}
@@ -254,11 +259,11 @@ export function planView(p, { at = '', said = '', on, brief } = {}) {
   const helped = said && [PLAN_SAID.help, PLAN_SAID.nohelp].includes(said) && said;
   const gist = (k) => k === 'role' ? lines(k).map(roleGist).join('. ') : lines(k).map((i) => `${i.title}${ASIDE.has(k) && (i.own || i.by) ? ` (${[i.own ? 'you' : i.by, ...(i.people || []).filter((x) => x.name || x.me).map((x) => x.me ? 'you' : x.name)].join(', ')})` : ''}${free(i) ? `, ${free(i).toLowerCase()}` : i.state === 'idea' ? ' (an idea)' : ''}`).join('. ');
   const some = Object.keys(KINDS).filter((k) => !ALONE.has(k)).filter((k) => k === 'role' ? (p.style === 'roles' && !brief) || (loose && lines(k).length > 0) : lines(k).length || (!brief && (loose ? k === 'ride' || k === 'job' : k !== 'stay' || p.trip !== 'day')));
-  if (brief) return live.length ? h`<section id="plan"><h2>The plan so far</h2><ul class="plan-days">${[...live].map((i) => h`<li>${[i.on, i.at].filter(Boolean).join(', ')}${(i.on || i.at) && ': '}${i.title}${i.cost && `. ${i.cost} per person`}</li>`)}</ul><p class="hint">The rest shows once you've replied. It can change as people weigh in, and you'll see what did.</p>${styleBrief(p.style) && h`<p>${styleBrief(p.style)}</p>`}</section>` : h`<section id="plan"><h2>The plan</h2>${styleBrief(p.style) && h`<p>${styleBrief(p.style)}</p>`}<p>It shows once you've replied. It can change as people weigh in, and you'll see what did.</p></section>`;
+  if (brief) return live.length ? h`<section id="plan"><h2>The plan so far</h2><ul class="plan-days">${[...live].map((i) => h`<li>${[i.on, i.at].filter(Boolean).join(', ')}${(i.on || i.at) && ': '}${i.title}${i.cost && `. ${priced(i.cost)}`}</li>`)}</ul><p class="hint">The rest shows once you've replied. It can change as people weigh in, and you'll see what did.</p>${styleBrief(p.style) && h`<p>${styleBrief(p.style)}</p>`}</section>` : h`<section id="plan"><h2>The plan</h2>${styleBrief(p.style) && h`<p>${styleBrief(p.style)}</p>`}<p>It shows once you've replied. It can change as people weigh in, and you'll see what did.</p></section>`;
   return h`<section id="plan"><h2>The plan</h2>${said && !drove && !helped && !live.some((i) => i.id === on) && h`<p class="banner" role="status">${said}</p>`}
   ${p.act && h`<p class="hint">${p.host ? "Everyone who's replied can see this. You settle the ideas." : `Everyone who's replied can see this${add ? ' and add to it' : ''}. ${p.boss} settles the ideas. Your name shows next to what you take, unless you're off the guest list, and then it says "a guest".`}</p>`}
   ${p.style && helpers(p, at, helped)}${p.ends?.length > 0 && h`<div class="ends"><h3>Loose ends</h3><ul>${p.ends.map((t) => h`<li>${t}</li>`)}</ul></div>`}
-  ${dated.length > 0 && !loose && fold('days', groups.some(Boolean) ? 'Day by day' : 'Settled so far', dated.map((i) => i.title).join('. '), groups.map((d) => h`${(d || groups.length > 1) && h`<h4>${d || 'No day yet'}</h4>`}<ul class="plan-days">${dated.filter((i) => (i.on || '') === d).map((i) => h`<li>${i.at && h`<b>${i.at}</b> `}${i.title}${i.cost && `. ${i.cost} per person`}</li>`)}</ul>`), true)}
+  ${dated.length > 0 && !loose && fold('days', groups.some(Boolean) ? 'Day by day' : 'Settled so far', dated.map((i) => i.title).join('. '), groups.map((d) => h`${(d || groups.length > 1) && h`<h4>${d || 'No day yet'}</h4>`}<ul class="plan-days">${dated.filter((i) => (i.on || '') === d).map((i) => h`<li>${i.at && h`<b>${i.at}</b> `}${i.title}${i.cost && `. ${priced(i.cost)}`}</li>`)}</ul>`), true)}
   ${some.map((k) => { const K = KINDS[k], quick = add ? K.quick.filter((t) => !p.items.some((i) => i.title === t)).slice(0, 5) : []; return fold('p-' + k, k === 'job' && loose ? 'The list' : K.name, gist(k), h`${k === 'role' && !loose && h`<p class="hint">Take one for the whole trip, or just some days. ${p.shared}</p>`}${lines(k).length ? h`<ul class="things">${[...lines(k).filter((i) => i.state === 'set' && !i.done), ...lines(k).filter((i) => i.state === 'idea'), ...lines(k).filter((i) => i.state === 'set' && i.done)].map((i) => k === 'role' ? roleView(i, p, at, o) : thing(i, p, at, o))}</ul>` : h`<p>${K.empty}</p>`}
   ${p.find && !loose && !WORK.has(k) && !ASIDE.has(k) && searchView(k, p.find, p.items.filter((i) => i.kind === 'perk' && i.state !== 'off').map((i) => `${i.title}${i.own ? ' (yours)' : i.by ? ` (${i.by})` : ''}`))}
   ${quick.length > 0 && h`<form method="post" action="${at}" class="quick"><input type="hidden" name="do" value="add"><input type="hidden" name="kind" value="${k}"><p class="hint">One tap adds it${p.host ? '' : WORK.has(k) || ASIDE.has(k) ? '' : ' as an idea'}.</p><div>${quick.map((t) => h`<button name="title" value="${t}">${t}</button>`)}</div></form>`}
@@ -268,5 +273,5 @@ export function planView(p, { at = '', said = '', on, brief } = {}) {
 }
 export const newsView = (p, at) => p?.news.length > 0 && h`<section class="tix news"><h2>Since you last looked</h2><ul>${p.news.map((n) => h`<li>${n.id ? h`<a href="#i${n.id}">${n.text}</a>` : n.text}</li>`)}</ul><form method="post" action="${at}"><input type="hidden" name="do" value="seen"><button>Got it</button></form></section>`;
 // For the host: an update that's already written, sent only when they press the button.
-export const tellView = (ev, at) => { const n = newsSince(ev, Math.max(ev.told, Math.min(...ev.guests.map((g) => g.created)))); return n.length > 0 && h`<section><h2>Tell everyone what's changed</h2><p>Guests see changes when they open their page. Nobody has been emailed about these, so send one when it's worth it.</p><form method="post" action="${at}"><label>Your update<textarea name="text" rows="${Math.min(12, n.length + 4)}" required maxlength="3000">${updateText(n)}</textarea></label><button>Email this to everyone coming</button></form></section>`; };
+export const tellView = (ev, at) => { const n = newsSince(ev, Math.max(ev.told, Math.min(...ev.guests.map((g) => g.created)))); return n.length > 0 && h`<section><h2>Tell everyone what's changed</h2><p>Guests see changes when they open their page. These haven't been emailed to anyone, so send one when it's worth it.</p><form method="post" action="${at}"><label>Your update<textarea name="text" rows="${Math.min(12, n.length + 4)}" required maxlength="3000">${updateText(n)}</textarea></label><button>Email this to everyone coming${ev.guests.some((g) => g.email && g.status === 'maybe') && ', and the maybes'}</button></form></section>`; };
 const updateText = (n) => `A few things on the plan have changed:\n\n${n.map((x) => `- ${x.text}`).join('\n')}\n\nThe whole plan is on your page, at the link below.`;

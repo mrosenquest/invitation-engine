@@ -109,7 +109,7 @@ try {
   check('an invite is light enough for a bad signal', size > 160e3 && `${Math.round(size / 1e3)} KB, the most is 160`);
 
   // 5. Accessibility, in a real browser: every room, light and dark, with everything opened up.
-  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard', 'a host can stop within two screens', 'quick and everything both work', 'a safety line shows even when its part is closed', "a mistake opens the part it's in", 'nothing sticks out of a part that closes', 'the hello shows once and gets out of the way'];
+  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard', 'a host can stop within two screens', 'quick and everything both work', 'a safety line shows even when its part is closed', "a mistake opens the part it's in", 'nothing sticks out of a part that closes', 'the hello shows once and gets out of the way', 'the main button can be tapped on every kind of invite'];
   let browser; try { const { chromium } = await import('playwright-core'), own = chromium.executablePath(); browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : existsSync(own) ? {} : { channel: 'chrome' }); } catch {}
   if (!browser) { skipped.push(...CHECKS); console.log('  skipped accessibility: no Chrome found. Install it, or put its path in CHROME.'); }
   else {
@@ -148,6 +148,10 @@ try {
       const again = M.getByRole('button', { name: 'Who made this?' }); await again.click(); if (!await up()) wrong.push('it could not be reopened'); await M.mouse.click(5, 5); if (await up()) wrong.push('a tap outside did not close it');
       await again.click(); await M.getByRole('button', { name: 'Look around' }).click(); if (await up()) wrong.push('its button did not close it');
       await M.setViewportSize({ width: 320, height: 400 }); await again.click(); if (await M.evaluate(() => { const d = document.getElementById('hello'), r = d.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth || r.bottom > innerHeight || d.scrollWidth > d.clientWidth; })) wrong.push('it does not fit a small screen'); check(CHECKS[10], wrong.join(', ')); }
+    { // A picture that spills over the button looks fine and still swallows the tap, and a keyboard never notices.
+      const T = await (await browser.newContext({ viewport: view, hasTouch: true, isMobile: true })).newPage(), dead = [];
+      for (const [k, r] of Object.entries(pages).filter(([k]) => k.startsWith('invite: '))) { await T.goto(base + r.path); const b = T.locator('a[href="#reply"]').first(); if (!await b.count()) continue; const x = await b.boundingBox(); await T.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2); await wait(80); if (!await T.evaluate(() => scrollY)) dead.push(k.slice(8)); }
+      check(CHECKS[11], dead.slice(0, 5).join(', ')); }
     await browser.close();
   }
 
