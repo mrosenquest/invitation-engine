@@ -78,12 +78,13 @@ export const might = (ev, g) => ev.final ? g.status === 'yes' || g.status === 'm
 // What a host's own place is made of. It's the same from one night to the next, so it can be kept. Food and the plan can't.
 export const HOUSE = ['map', 'access', 'animals', 'train', 'bus', 'bike', 'car', 'door', 'home'];
 // The last look before an invite can be shared: the parts guests plan around. Stairs and animals are asked about at home even
-// when they're blank, because a thorough-looking invite that doesn't mention them reads as "none".
+// when they're blank, because a thorough-looking invite that doesn't mention them reads as "none". How many people, plus ones and the
+// guest list are on it every time, since a template sets those too and the host may never have opened that part of the form.
 const PLANS_AROUND = ['access', 'animals', 'food', 'drinks', 'space', 'flow', 'meet', 'after'], PLEDGES = new Set(['leave', 'late', 'quiet', 'cost', 'bail']);
 export function toCheck(ev) {
   const d = ev.details || {}, out = !!d.out;
   return { keys: PLANS_AROUND.filter((k) => fits(k, out) && (d[k] || k === 'access' || k === 'animals')), pledges: rulesOf(d).filter(([k]) => PLEDGES.has(k)),
-    money: !!(d.tickets || d.price || (out && !d.trip)), hours: !d.trip && ev.options.some((o) => o.time), few: ev.min_people > 1 };
+    money: !!(d.tickets || d.price || (out && !d.trip)), hours: !d.trip && ev.options.some((o) => o.time) };
 }
 export const rulesOf = (d) => { const on = new Set(String(d?.rules || '').split(',')); return RULES.filter(([k]) => on.has(k)); };
 export const REPEATS = [['', "Doesn't repeat"], ['week', 'Every week'], ['two', 'Every other week'], ['month', 'Every month, same weekday']];

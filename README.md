@@ -17,7 +17,7 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
 - **Text it from your own phone.** One button opens Messages with the invite written. It comes from you, not a strange number, and the link shows up with a picture.
 - **Quick or thorough.** Hosts can pick a date and stop, or open everything and fuss. Guests can read it all, or skip to answering.
-- **One last look.** Before an invite can be shared, you see the facts guests will plan around, a line each, already filled in. Right? One tap. Wrong? Change it there.
+- **One last look.** Before an invite can be shared, you see the facts guests will plan around, a line each, already filled in, along with who can come and who sees who. Right? One tap. Wrong? Change it there.
 - **Your place, once.** Keep your address, directions, stairs and animals, and they fill themselves in next time. Host somewhere else and they clear.
 - **Your usual, on your own phone.** Guests can have their browser remember their name, their email and things like "I don't eat meat". The site never holds a copy, so it still isn't an account.
 - **Say what it's like.** Add a one-line vibe, plus the space, food, drinks, animals, bathrooms and access, and what to bring. Leave any blank and it won't show.

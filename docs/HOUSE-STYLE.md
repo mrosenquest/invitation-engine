@@ -31,9 +31,11 @@ Each template changes what's in the middle of the room: a card table, easels in 
 
 ## Quick and everything
 
-Long pages fold. A closed part shows its name and what's inside, in the host's own words, so closed is a summary and never a mystery. One switch opens or closes the lot. The host's form asks for a name, a date and a place, then offers Create. Everything after that is a bonus.
+Long pages fold. A closed part shows its name and what's inside, in the host's own words, so closed is a summary and never a mystery. On an invite it's whole sentences, stairs and animals first, and then a line naming what's left. What counts as worth knowing early is `MUST` in `src/views.js`. One switch opens or closes the lot. The host's form asks for a name, a date and a place, then offers Create. Everything after that is a bonus.
 
-Then one last look, before anything can be shared. It's a list to read down, not a form to fill in: each fact on its own line in the words guests will see, closed unless it's blank. It asks about stairs and animals at home even when the host hasn't, and it never asks "Are you sure?"
+Then one last look, before anything can be shared. It's a list to read down, not a form to fill in: each fact on its own line in the words guests will see, closed unless it's blank. It asks about stairs and animals at home even when the host hasn't, it always says who can come and who sees who, and it never asks "Are you sure?" Two phone screens is the most it gets.
+
+Replying is short. The answer, a name and an email come first. Anything about next time waits until they've answered.
 
 ## Going out
 
@@ -99,7 +101,7 @@ A dry, considerate host who has thought about this more than they'll admit. Quee
 
 - Say the useful thing first. A joke can follow if it's short.
 - Give permission. "Maybe is a fine answer."
-- Say what's welcome, not what won't go wrong. "There's a quiet spot. Use it any time." Reassure once, where it matters, and trust people after that.
+- Say what's welcome, not what won't go wrong. "There's a quiet spot. Use it any time." Reassure once, where it matters, and trust people after that. If the description says come whenever, the rules don't have to. If a checkbox says it, the sentence above it can go.
 - Where there's a model, say something about consent. Keep it plain, short and friendly, with nothing that could be read two ways. "Please respect the model's boundaries."
 - Never coax. No "Don't miss out", no countdowns, no "Are you sure?"
 - A no gets the warmest reply on the site.

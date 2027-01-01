@@ -60,6 +60,7 @@ Queer elder millennial. That's the point of view behind the words and the choice
 3. Does it ask guests for anything new? If so, it had better be worth it.
 4. Would it work for a stranger's copy, not just this one?
 5. Does it break a promise below?
+6. Has a real host or guest run into this? If nobody has, write it down and wait. That it would be interesting to build isn't a reason.
 
 ## Promises
 
@@ -69,7 +70,9 @@ Queer elder millennial. That's the point of view behind the words and the choice
 
 No account, no password, no app, no phone number. Everything else is optional. Anyone tired of typing it can have their own browser fill in their usual answers, like a name, an allergy, or staying off the list. That's kept on their phone and never on the site, it's off until they ask for it, and one tap forgets it.
 
-- Checked by: `usual answers fill in, and stay in the browser`, `single-date reply`, `guest votes`, `bad email refused`, `an invite only insists on a name and an email`, `a guest sees where their emails go`, `a mistyped email can be put right`, `sharing an address gets a way forward`
+The form asks for those three things first. A note is optional and always in view, because that's where an allergy goes, and the ready answers wait behind one tap. Who sees their name, and what happens to their email, is said before the button. Offers about next time come after the reply, once.
+
+- Checked by: `usual answers fill in, and stay in the browser`, `single-date reply`, `guest votes`, `bad email refused`, `an invite only insists on a name and an email`, `a guest sees where their emails go`, `a mistyped email can be put right`, `sharing an address gets a way forward`, `replying takes about one screen`, `offers about next time wait until after the reply`, `and only come up once`, `a host looking at a guest's reply never gets them`, `and answering for someone else skips them`
 - By eye: The invite explains itself to someone who has never seen one of these.
 
 ### 2. Never spam
@@ -108,16 +111,16 @@ Where to go, how to get there, what it's like, what there is to eat and drink, w
 
 No is a good answer and gets the warmest reply. No countdowns, no "Are you sure?", no exclamation marks, no emoji. It sounds like [the house style](HOUSE-STYLE.md).
 
-- Checked by: `a no is met kindly`, `maybe still works when full`, `nobody is shouted at or hurried`
-- By eye: New words sound like a dry, considerate host. Read them out loud.
+- Checked by: `a no is met kindly`, `maybe still works when full`, `nobody is shouted at or hurried`, `no invite says the same kind thing twice`
+- By eye: New words sound like a dry, considerate host. Read them out loud. Nothing is reassured twice, and an ordinary night out doesn't read like a support group.
 
 ### 8. A host can pick a kind of night, pick a date and stop
 
-Templates do the writing. A template can only guess, so every new invite gets one last look before it can be shared: the facts guests will plan around, a line each, already filled in. If they're right, that's one tap. Options have character, and there's always room for your own words. Blanks don't show.
+Templates do the writing. A template can only guess, so every new invite gets one last look before it can be shared: the facts guests will plan around, a line each, already filled in. That includes everything the host is agreeing to: what it costs and who buys, how long it runs, how many can come, whether they can bring people, and whether guests see each other's names. If it's right, that's one tap. Options have character, and there's always room for your own words. Blanks don't show.
 
 A host can keep their own place: the address, directions, stairs and animals. It fills in the next invite at home. Change the place on an invite and the rest of it clears, so nobody's home address ends up on somebody else's party.
 
-- Checked by: `a new invite stops for one last look`, `nothing can be shared before it`, `it shows what guests will plan around, already filled in`, `changing something there changes the invite`, `and then it can be shared`, `saying it all looks right changes nothing, for every kind`, `the last look is short`, `a host's place is kept from the last look`, `and fills in the next one at home`, `unless they say not to`, `an outing never gets it`, `somewhere else means the home address doesn't come along`, `a place can be forgotten`, `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `a game test starts from video game night`, `and a tabletop one starts from board games`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
+- Checked by: `a new invite stops for one last look`, `nothing can be shared before it`, `it shows what guests will plan around, already filled in`, `changing something there changes the invite`, `and then it can be shared`, `saying it all looks right changes nothing, for every kind`, `the last look is short`, `the last look says who can come, and who sees who`, `a plus one never surprises the host`, `a host's place is kept from the last look`, `and fills in the next one at home`, `unless they say not to`, `an outing never gets it`, `somewhere else means the home address doesn't come along`, `a place can be forgotten`, `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `a game test starts from video game night`, `and a tabletop one starts from board games`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
 - By eye: A new question has ready answers, and is easy to skip.
 
 ### 9. Safety, health and money are said plainly
@@ -189,16 +192,18 @@ A host can let past guests ask to come. The ones who said they'd like to see tho
 
 ### 19. Quick or thorough, their pick
 
-Every long page works both ways. Quick shows what matters and says what's folded away. Everything opens it all. Hosts start on Quick, since the template has done the writing. Guests start on Everything, so nobody misses the stairs, and a button at the top goes straight to answering. Quick never hides a date, a price or a safety line.
+Every long page works both ways. Quick shows what matters and says what's folded away. Everything opens it all. Hosts start on Quick, since the template has done the writing. Guests start on Everything, so nobody misses the stairs, and a button at the top goes straight to answering. Quick is the short version, and not just the long one cut off. It leads with stairs and animals, in full, then an age limit, nudity, photos or anything else a person should know before saying yes, then food and drinks. What it leaves out, it names. It never hides a date, a price or a safety line.
 
-- Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `nothing sticks out of a part that closes`, `after replying, the form waits to be asked`
+- Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `Quick puts stairs and animals first`, `and names what it leaves out`, `Quick never hides an age limit, nudity or a rule about photos`, `nothing in Quick is cut off`, `nothing sticks out of a part that closes`, `after replying, the form waits to be asked`
 - By eye: The line under each closed part is enough to decide whether to open it.
 
 ### 20. Plans can change, gently
 
 A trip has a plan: rides, places to sleep, things to do, and who's handling what. Everyone coming can add to it. Something is an idea until it's settled, and anything can be undone. When the dates move, the plan moves with them. Changes wait on each guest's own page, and nobody is emailed about them unless the host decides to send one. If someone's ride comes off the plan, their page says so and the host can see it too. If something a guest said yes to has moved, it asks whether it still works, and "no" needs no reason. Nobody is assigned anything, and nobody is counted or ranked by what they take on.
 
-- Checked by: `guests add to the plan, and the host settles the ideas`, `guests can't settle, change or remove what isn't theirs`, `one seat, two people at once, one gets in`, `a change waits on your page until you say got it`, `something you said yes to asks again if it moves`, `two people typing at once lose nothing`, `off the plan is not gone`, `when the dates move, the plan moves with them`, `plan changes never email anyone by themselves`, `a driver who can't come takes their car, and passengers find out`, `a host can keep the plan to themselves`, `a passenger finds out, even if they never looked`, `a driver is told who is riding with them`
+Trips are for trips. An ordinary invite never shows any of this, to the host or a guest.
+
+- Checked by: `guests add to the plan, and the host settles the ideas`, `guests can't settle, change or remove what isn't theirs`, `one seat, two people at once, one gets in`, `a change waits on your page until you say got it`, `something you said yes to asks again if it moves`, `two people typing at once lose nothing`, `off the plan is not gone`, `when the dates move, the plan moves with them`, `plan changes never email anyone by themselves`, `a driver who can't come takes their car, and passengers find out`, `a host can keep the plan to themselves`, `a passenger finds out, even if they never looked`, `a driver is told who is riding with them`, `an ordinary invite has nothing from trips`
 - By eye: With thirty things on it, the plan still reads in order, it's clear what's settled and what isn't, and everything settled shows with its price before you open anything.
 
 ### 21. It helps people spend money well, and never earns from it
@@ -246,7 +251,7 @@ Good ideas for some other product:
 
 1. Run `npm run preflight`. It runs every test, checks the promises above, and rehearses the upgrade from the version that's live.
 2. Go through the `By eye` list it prints. Look at real pages.
-3. Read the five questions at the top again, now that the thing exists.
+3. Read the six questions at the top again, now that the thing exists.
 4. If something here is no longer true, stop. Either the build is wrong or this page is, and changing this page is the owner's decision.
 5. Say what was checked, what wasn't, and any promise it bends. Then ask the owner before pushing, every time, because a push goes live.
 

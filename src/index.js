@@ -24,7 +24,7 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', cargone: "Saved. Your ride is off the plan, and anyone who had a seat will see that on their page.", fixed: 'Changed. A fresh link is on its way to your inbox.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', kept: 'Kept. It fills itself in next time you have people over.', forgot: 'Forgotten. Invites you already made keep what they say.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', cargone: "Saved. Your ride is off the plan, and anyone who had a seat will see that on their page.", fixed: 'Changed. A fresh link is on its way to your inbox.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', kept: 'Kept. It fills itself in next time you have people over.', forgot: 'Forgotten. Invites you already made keep what they say.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', later: "Done. When there's something you can ask about, it'll be with all your invites.", openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
 
 // Says how many people just got an email, so nobody has to wonder or send it twice.
 const heard = (url) => { const m = url.searchParams.get('m'), n = int(url.searchParams.get('n'), 0, 300), who = n === 1 ? '1 person' : `${n} people`; return !n ? MSG[m] : m === 'sent' ? `On its way to ${who}.` : `${MSG[m] || ''} Emailed ${who}.`.trim(); };
@@ -73,6 +73,7 @@ async function addReply(c, ev, b, engine) {
   catch (e) { if (/UNIQUE/.test(e.message)) return { error: 'That email has already replied.' }; throw e; }
   if (!g) return { error: full(await load(env.DB, 'id', ev.id), s) };
   const v = votes(env.DB, g.id, ev, r); if (v.length) await env.DB.batch(v);
+  // The form doesn't ask about open events any more, but one that was already on someone's screen might.
   if (email) { await run(env.DB, 'DELETE FROM asks WHERE event_id = ? AND email = ?', ev.id, email); if (mailOn(s)) await meet(env.DB, ev, email, r.name, b.open === true); }
   await queue(env, s, write('confirm', ev, s, origin, g));
   if (b.follow && email && ev.repeat) await run(env.DB, 'INSERT INTO followers (series, email, name, token) VALUES (?,?,?,?) ON CONFLICT DO NOTHING', ev.series || ev.slug, email, r.name, rid(28));
@@ -281,7 +282,7 @@ async function guest(c, path, method) {
   let m;
   if ((m = path.match(/^\/e\/([a-z0-9]{10})$/))) {
     const ev = await load(env.DB, 'slug', m[1]); if (!ev) return missing();
-    const base = { action: `/e/${ev.slug}`, mail: mailOn(s), offer: mailOn(s), keep: s.keep_days, usual: true, og: { origin, title: ev.cancelled ? `Canceled: ${ev.title}` : `${ev.title}: ${ev.final ? brief(ev.final) : 'help pick a date'}`, text: `${ev.final ? `${when(ev.final)}.` : 'Help pick a date.'}${ev.vibe ? ` ${ev.vibe}` : ''}` } };
+    const base = { action: `/e/${ev.slug}`, mail: mailOn(s), keep: s.keep_days, usual: true, other: url.searchParams.has('new'), og: { origin, title: ev.cancelled ? `Canceled: ${ev.title}` : `${ev.title}: ${ev.final ? brief(ev.final) : 'help pick a date'}`, text: `${ev.final ? `${when(ev.final)}.` : 'Help pick a date.'}${ev.vibe ? ` ${ev.vibe}` : ''}` } };
     const p = publicView(ev, s, origin, false);
     // One link for the whole series: once a date has gone by, it opens the next one.
     if (method === 'GET' && ev.over && ev.next_slug) return go(`/e/${ev.next_slug}`);
@@ -296,8 +297,8 @@ async function guest(c, path, method) {
     const f = await req.formData(), b = fromForm(f);
     if (f.get('website')) return go(`/e/${ev.slug}`);
     const r = await addReply(c, ev, b, false);
-    if (r.error) return html(V.invitePage(p, { ...base, via: await sharedBy(s, ev, b.via) ? b.via : '', error: r.error, values: b }), 400);
-    return go(`/r/${r.token}?m=${r.status || 'replied'}`, remember(c, ev, r.token));
+    if (r.error) return html(V.invitePage(p, { ...base, other: f.has('other'), via: await sharedBy(s, ev, b.via) ? b.via : '', error: r.error, values: b }), 400);
+    return go(`/r/${r.token}?m=${r.status || 'replied'}${f.has('other') ? '&new=1' : ''}`, remember(c, ev, r.token));
   }
   if ((m = path.match(/^\/e\/([a-z0-9]{10})\/me(\/invite\.ics|\/plan|\/email)?$/))) {
     const ev = await load(env.DB, 'slug', m[1]), t = cookie(req, 'r_' + m[1]), g = ev && t && ev.guests.find((x) => x.token === t);
@@ -317,16 +318,23 @@ async function guest(c, path, method) {
     if (method === 'POST') { await run(env.DB, 'DELETE FROM followers WHERE token = ?', m[1]); return html(V.simple('Done', "You won't hear about the next one. Your address has been deleted from that list.")); }
     return await one(env.DB, 'SELECT 1 x FROM followers WHERE token = ?', m[1]) ? html(V.stopPage(path)) : html(V.simple('Already done', "You're not on that list."));
   }
-  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics|\/plan|\/email)?$/))) {
+  if ((m = path.match(/^\/r\/([a-z0-9]{28})(\/delete|\/invite\.ics|\/plan|\/email|\/open)?$/))) {
     const { ev, g } = await byToken(env.DB, m[1]); if (!ev) return missing();
     if (m[2] === '/invite.ics') return ev.final ? calendar(ev, origin) : missing();
     if (m[2] === '/plan') return method === 'POST' ? planPost(c, ev, g, `/r/${m[1]}`) : go(`/r/${m[1]}`);
     const tells = !ev.over && !ev.cancelled && g.status !== 'no' && !!await inbox(c, ev);
     if (m[2] === '/delete') { if (method !== 'POST') return go(`/r/${m[1]}`); await alertGone(c, ev, g); await forgetPlanOf(env.DB, [g.id]); await env.DB.batch([env.DB.prepare('DELETE FROM guests WHERE id = ?').bind(g.id), env.DB.prepare('DELETE FROM followers WHERE series = ? AND email = ?').bind(ev.series || ev.slug, g.email), env.DB.prepare('DELETE FROM asks WHERE event_id = ? AND email = ?').bind(ev.id, g.email)]);
       return await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) ? html(V.simple('Reply deleted', "You also asked to see things you can ask to come to, so this site still has your name and email address. You can turn that off, or delete the lot, from your invites page.", false, { href: '/mine', text: 'Your invites' })) : html(V.simple('All gone', `Your name, email address, answer and note have been deleted.${tells ? ` ${ev.owner_name || s.host} gets an email saying so.` : ''}`, false, shut(ev) ? undefined : { href: `/e/${ev.slug}?new=1`, text: 'Reply again' })); }
+    // Asking to see what else is on. The same choice is on their invites page, where it can be turned off again.
+    if (m[2] === '/open') { const may = method === 'POST' && mailOn(s) && g.email && !c.host; if (may) await meet(env.DB, ev, g.email, g.name, true); return go(`/r/${m[1]}${may ? '?m=later' : ''}`); }
     const share = await shareLink(c, ev, g), show = (o, code, vals) => html(V.replyPage(publicView(ev, s, origin, g), vals || replyView(g), { share, ...planOn(c, ev, g), open: c.host, token: m[1], email: g.email, tells, slug: ev.slug, mail: mailOn(s) && !!g.email, ...o }), code);
     if (m[2]) { if (method !== 'POST' || !g.email) return go(`/r/${m[1]}`); const typo = (await req.formData()).get('email'), r = await fixEmail(c, ev, g, typo); return r.error ? show({ error: r.error, typo }, 400) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${r.token}?m=${r.m}`, remember(c, ev, r.token)); }
-    if (method === 'GET') return show({ msg: MSG[url.searchParams.get('m')], fresh: url.searchParams.get('m') === 'yes' });
+    if (method === 'GET') {
+      // Offers about next time show once, right after replying, and only to the person who just did. Never to the host, whose browser
+      // would end up keeping a guest's answers, and never after replying for somebody else.
+      const q = url.searchParams.get('m'), now = ['yes', 'maybe', 'no', 'replied', 'later'].includes(q) && !c.host && !url.searchParams.has('new') && !shut(ev) && !!g.email;
+      return show({ msg: MSG[q], fresh: q === 'yes', keeps: now, offer: now && mailOn(s) && !await one(env.DB, 'SELECT 1 x FROM known WHERE email = ?', g.email) && `/r/${m[1]}/open` });
+    }
     const b = fromForm(await req.formData()), r = await changeReply(c, ev, g, b);
     return r.error ? show({ error: r.error }, 400, b) : c.host ? go(`/host/e/${ev.slug}?m=saved`) : go(`/r/${m[1]}?m=${r.m}`);
   }
@@ -554,7 +562,10 @@ function lookedOver(f, ev) {
   const t = toCheck(ev), d = { ...ev.details }; for (const k of t.keys) d[k] = str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200);
   const off = new Set(t.pledges.map(([k]) => k).filter((k) => !f.get('rule_' + k))); d.rules = rulesOf(d).map(([k]) => k).filter((k) => !off.has(k)).join(',');
   if (t.money) { d.tickets = str(f.get('tickets'), 10); d.price = oneLine(f.get('price'), 60); if (!hostBuys(d)) delete d.pay; if (!d.tickets || d.tickets === 'door') delete d.buyby; }
-  return { details: details(d), hours: t.hours ? Math.min(72, Math.max(0.5, Number(f.get('hours')) || ev.hours)) : ev.hours, min_people: t.few ? int(f.get('min_people'), 0, 500) : ev.min_people };
+  const e = { hours: t.hours ? Math.min(72, Math.max(0.5, Number(f.get('hours')) || ev.hours)) : ev.hours, min_people: ev.min_people, plus_ones: ev.plus_ones, show_names: ev.show_names };
+  // An unchecked box sends nothing, so `who` says the question was asked.
+  if (f.has('who')) { d.spots = str(f.get('spots'), 3); Object.assign(e, { min_people: int(f.get('min_people'), 0, 500), plus_ones: +!!f.get('plus_ones'), show_names: +!!f.get('show_names') }); }
+  return { ...e, details: details(d) };
 }
 // Making and running events. `who.owner` is null for the site's owner, or a friend's email.
 // Every event a friend can name goes through own(), which only finds their own.
@@ -615,7 +626,7 @@ async function events(c, path, method, who) {
     if (ev.checked || ev.cancelled) return go(home);
     const place = !ev.details.out && await placeOf(db, s, who);
     if (method === 'GET') return html(V.checkPage(ev, { at: who.at, action: home + '/check', edit: home + '/edit', keep: ev.details.out ? undefined : !place || same_(place.location) === same_(ev.location) }));
-    const f = await req.formData(), e = lookedOver(f, ev); await run(db, 'UPDATE events SET details = ?, hours = ?, min_people = ?, checked = 1, seq = seq + 1 WHERE id = ?', JSON.stringify(e.details), e.hours, e.min_people, ev.id);
+    const f = await req.formData(), e = lookedOver(f, ev); await run(db, 'UPDATE events SET details = ?, hours = ?, min_people = ?, plus_ones = ?, show_names = ?, checked = 1, seq = seq + 1 WHERE id = ?', JSON.stringify(e.details), e.hours, e.min_people, e.plus_ones, e.show_names, ev.id);
     const house = { location: ev.location, hide_location: ev.hide_location, details: pickHouse(e.details) };
     if (f.get('keep_place') && !ev.details.out && HAS(house)) await keepPlace(db, who, house);
     return go(`${home}?m=created`);

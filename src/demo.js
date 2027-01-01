@@ -131,7 +131,7 @@ export const TIPS = {
   ],
   'guest/i': [
     ['<main class="wrap">', "What's the picture?", 'The place, drawn from what the host said is true. No cat in the details, no cat on the plan. The numbers match the list below, and seats fill as people reply.'],
-    ['<label>Your name', 'Do I type this every time?', "Not if you'd rather not. On the real one you can have your usual answers filled in. Your own browser keeps them, so there's still no account, and the site never holds a copy."],
+    ['<label>Your name', 'Do I type this every time?', "Not if you'd rather not. On the real one, once you've replied, your own browser can keep your usual answers for next time. There's still no account, and the site never holds a copy."],
     ['<h2>Can you make it?</h2>', 'What happens to my email address?', `Only the host sees it. It's for this event, then it's deleted. "Can't" gets the nicest message on the site.`],
   ],
   'guest/e': [
@@ -187,7 +187,7 @@ export async function demo(c, path, method, kit) {
     // The last look comes between making it and sharing it, here as well. Whatever it asks about isn't carried along, so the new answers win.
     if (!f.has('looked')) { const asked = V.askedOn(e); return show(V.checkPage(e, { at, action, keep: e.details.out ? undefined : e.location === PLACE.location, hidden: typed.filter(([k]) => !asked.has(k)) }), 'host', 'check', { open: false }); }
     const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [], items: [], news: [], costs: [], budget: '{}' });
-    return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, offer: true, keep: 30, demo: V.demoTop(HOST, typed) }), 'host', '');
+    return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, keep: 30, demo: V.demoTop(HOST, typed) }), 'host', '');
   }
   if (path === '/demo/reply') return post ? show(V.demoReply(HOST), 'host', '') : go('/demo');
 
@@ -240,11 +240,11 @@ export async function demo(c, path, method, kit) {
   if ((m = path.match(/^\/demo\/guest\/i\/([a-z0-9]{10})$/))) {
     const ev = bySlug(m[1]) || (m[1] === 'demo' && null); if (!ev) return missing(); const g = mine(ev), as = { ...ev, guests: ev.guests };
     if (post) {
-      const b = fromForm(f), st = answer(b.status); if (ev.final && !st) return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, offer: true, keep: 30, quiet: true, values: b, error: "Pick whether you're in, a maybe, or can't make it." }), 'guest', 'guest/i', {}, 400);
+      const b = fromForm(f), st = answer(b.status); if (ev.final && !st) return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, keep: 30, quiet: true, values: b, error: "Pick whether you're in, a maybe, or can't make it." }), 'guest', 'guest/i', {}, 400);
       return then(`/demo/guest/e/${ev.id * 100}`, 'replied', ...(ev.final ? [['s' + ev.id * 100, st]] : [['s' + ev.id * 100, 'yes'], ...ev.options.map((o) => ['v' + o.id, answer(b.votes[o.id]) || 'no'])]));
     }
     if (g && !url.searchParams.has('new') && ev.id === 4) return go(`/demo/guest/e/${g.id}${d ? `?d=${d}` : ''}`);
-    return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, offer: true, keep: 30, quiet: true }), 'guest', 'guest/i');
+    return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, keep: 30, quiet: true }), 'guest', 'guest/i');
   }
   if ((m = path.match(/^\/demo\/guest\/e\/(\d{1,2})00(\/invite\.ics|\/plan)?$/))) {
     const ev = byId(m[1]), g = ev && mine(ev), at = `/demo/guest/e/${m[1]}00`; if (!g) return missing();

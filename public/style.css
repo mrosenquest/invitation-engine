@@ -98,7 +98,7 @@ code{font:.9em ui-monospace,Menlo,monospace;background:var(--line);padding:.1em 
 .chips div{display:flex;flex-wrap:wrap;gap:.45rem}.chips label{margin:0;font-weight:400;position:relative}.chips div input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;margin:0}
 .chips span{display:flex;align-items:center;min-height:2.75rem;padding:.4rem .95rem;line-height:1.25;border:1.5px solid var(--edge);border-radius:1.4rem;background:var(--field);cursor:pointer}
 .chips input:checked+span{background:var(--go);border-color:var(--go);color:var(--ongo);font-weight:600}.chips input:focus-visible+span{outline:3px solid var(--fg);outline-offset:2px}
-.chips .words{display:block;margin:.5rem 0 0}.chips .words textarea{margin-top:.35rem}.chips details{border:0;margin:.15rem 0 0;padding:0}.chips summary{font-weight:400;color:var(--soft);font-size:.9375rem;padding:.7rem 0;width:fit-content}.chips details>input,.chips details>textarea{margin:.7rem 0 0}.chips summary+input,.chips summary+textarea{margin-top:0!important}
+.chips .picked{margin-top:.6rem}.chips .picked[hidden]{display:none}.chips .words{display:block;margin:.5rem 0 0}.chips .words textarea{margin-top:.35rem}.chips details{border:0;margin:.15rem 0 0;padding:0}.chips summary{font-weight:400;color:var(--soft);font-size:.9375rem;padding:.7rem 0;width:fit-content}.chips details>input,.chips details>textarea{margin:.7rem 0 0}.chips summary+input,.chips summary+textarea{margin-top:0!important}
 /* what kind of night */
 .kinds{list-style:none;padding:0;margin:0 0 1.5rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:.9rem}
 .kinds a{display:flex;flex-direction:column;height:100%;background:var(--wall);color:var(--on);border-radius:1rem;padding:.6rem .95rem 1.1rem;text-decoration:none;overflow:hidden}.kinds b{font:700 1.0625rem/1.3 Corben,Georgia,serif;margin:.35rem 0 .3rem;text-wrap:balance}.kinds span{font-size:.9375rem;line-height:1.35}.kinds a:hover b{text-decoration:underline}
@@ -145,13 +145,14 @@ footer svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-wid
 /* Rings and outlines stick out a few pixels. Keep them inside the fold, or iPhones leave slivers behind when it closes. */
 .fold{margin:0 -.5rem;padding:0 .5rem;border:0}.fold>summary{list-style:none;border-top:1px solid var(--line);position:relative;padding:.95rem 2.25rem .95rem 0}.fold>summary::-webkit-details-marker{display:none}
 .fold>summary::after{content:"";position:absolute;right:.35rem;top:1.45rem;width:.6rem;height:.6rem;border:solid var(--fg);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}.fold[open]>summary::after{transform:rotate(-135deg);top:1.7rem}
-.fold h3,.fold>summary h2{margin:0;font:700 1.25rem/1.3 Corben,Georgia,serif}.fold>summary small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:.2rem;font-weight:400}.fold[open]>summary small{display:none}
+.fold h3,.fold>summary h2{margin:0;font:700 1.25rem/1.3 Corben,Georgia,serif}.fold>summary small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:.2rem;font-weight:400}.fold[open]>summary small{display:none}.full>summary small{display:block}.full>summary span{display:block;font-size:1rem;color:var(--fg)}.full>summary span+span{margin-top:.3rem}.full>summary .also{color:var(--soft);font-size:.9375rem}.fold.full[open]>summary small{display:none}
 .fold>div{padding:.25rem 0 1.25rem}.fold>div>:last-child{margin-bottom:0}.fold .reply{padding:0}.fold .reply h2{margin-top:.25rem}.fold.own{margin:1.5rem -.5rem;background:linear-gradient(var(--line) 0 0) bottom/calc(100% - 1rem) 1px no-repeat}
+.later{margin:1.75rem 0 2.25rem}.later p:has(>button){margin:0 0 .6rem}.later .hint{margin-bottom:1.25rem}.later>:last-child,.later>:last-child>:last-child{margin-bottom:0}
 .closed{display:none;font-weight:600}.fold:not([open])+.closed,.fold:not([open])+.closed+.closed{display:block}.fold+.count,.fold+.closed+.count{margin-top:1.25rem}
 .depth{display:inline-flex;gap:.4rem;margin:0 0 1.25rem}.depth[hidden]{display:none}.depth [aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
 .go.last{margin-top:2rem}
 /* the last look: every word shows, because the point is to read it */
-.look .fold>summary small{display:block;font-size:1.0625rem;color:var(--fg)}.look .fold>summary h2{font-size:1.0625rem}.look .fold>summary{padding-block:.7rem}.look .fold .chips{margin-bottom:.5rem}.look .keep{border-top:1px solid var(--line);padding-top:.6rem}
+.look .fold>summary small{display:block;font-size:1.0625rem;line-height:1.4;color:var(--fg)}.look .fold>summary h2{font-size:1.0625rem}.look .fold>summary{padding-block:.5rem}.look .fold>div{padding-bottom:.25rem}.look .fold .chips{margin-bottom:0}.look>.lead,.look>.hint{margin-bottom:.6rem}.look .keep{border-top:1px solid var(--line);padding-top:.6rem}
 button[hidden],.banner[hidden]{display:none}
 .tallies dd{flex:none;font-variant-numeric:tabular-nums}.tallies dt{overflow-wrap:anywhere}
 

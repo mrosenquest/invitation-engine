@@ -64,17 +64,24 @@ const USUAL = 'usual', usual = { get() { try { return JSON.parse(localStorage.ge
 const chips = (f, sel = '') => [...f.querySelectorAll(`[name=c_note]${sel}`)];
 // A note that isn't on offer here goes in their own words, so nothing about them is lost.
 const fillIn = (f, v) => {
-  f.elements.name.value = v.name || ''; f.elements.email.value = v.email || ''; const left = [];
-  for (const x of v.notes || []) { const c = chips(f).find((b) => b.value === x); if (c) { c.checked = true; for (let d = c.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; } else left.push(x); }
+  f.elements.name.value = v.name || ''; f.elements.email.value = v.email || ''; const left = [], picked = f.querySelector('.picked');
+  for (const x of v.notes || []) { const c = chips(f).find((b) => b.value === x); if (!c) { left.push(x); continue; } c.checked = true; if (picked) { picked.append(c.closest('label')); picked.hidden = false; } }
   f.elements.d_note.value = [...left, v.words].filter(Boolean).join('\n'); if (f.elements.unlisted) f.elements.unlisted.checked = !!v.unlisted;
 };
-const readOff = (f, sel, words) => ({ name: f.elements.name.value.trim(), email: f.elements.email.value.trim(), notes: chips(f, sel).filter((b) => b.checked).map((b) => b.value), words, unlisted: !!f.elements.unlisted?.checked });
-const offer = document.querySelector('[data-usual]');
-if (offer) {
-  const f = offer.closest('form'), have = usual.get(), other = new URLSearchParams(location.search).has('new');
+const readOff = (f, sel, words) => ({ name: f.elements.name.value.trim(), email: f.elements.email?.value.trim(), notes: chips(f, sel).filter((b) => b.checked).map((b) => b.value), words, unlisted: !!f.elements.unlisted?.checked });
+const filled = document.querySelector('[data-filled]'), later = document.querySelector('[data-usual]');
+if (filled) {
+  const f = filled.closest('form'), have = usual.get();
   // Answering for someone else, or fixing a mistake, is no time to fill anything in.
-  if (have && !other && !f.elements.name.value) { fillIn(f, have); f.querySelector('[data-filled]').hidden = false; } else if (!have && !other) offer.hidden = false;
-  f.addEventListener('submit', () => { if (!offer.hidden && offer.querySelector('[data-keep]').checked) usual.set(readOff(f, '[data-standing]', '')); });
+  if (have && !f.elements.other && !f.elements.name.value) { fillIn(f, have); filled.hidden = false; }
+}
+// Right after a reply, one button keeps what was just typed. What's theirs every time is kept, and what's about tonight isn't.
+if (later && !usual.get()) {
+  later.hidden = false; later.parentElement.hidden = false;
+  later.querySelector('[data-keep]').addEventListener('click', () => {
+    const f = document.getElementById('reply'), out = document.querySelector('[data-kept]'), kept = usual.set({ ...readOff(f, '[data-standing]', ''), email: later.dataset.email });
+    if (!kept) out.textContent = "This browser won't keep things, so there's nothing to fill in next time."; out.hidden = false; later.hidden = true; out.focus();
+  });
 }
 const mineToo = document.getElementById('usual');
 if (mineToo) {
