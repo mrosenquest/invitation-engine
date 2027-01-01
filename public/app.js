@@ -67,6 +67,41 @@ if (hello) {
 }
 reveal();
 
+// A guest's usual answers, kept in this browser and nowhere else. Nothing here talks to the site: it fills in boxes, and the
+// guest still presses send. In a private window, or with storage turned off, it quietly does nothing.
+const USUAL = 'usual', usual = { get() { try { return JSON.parse(localStorage.getItem(USUAL)); } catch { return null; } }, set(v) { try { if (v) localStorage.setItem(USUAL, JSON.stringify(v)); else localStorage.removeItem(USUAL); return true; } catch { return false; } } };
+const chips = (f, sel = '') => [...f.querySelectorAll(`[name=c_note]${sel}`)];
+// A note that isn't on offer here goes in their own words, so nothing about them is lost.
+const fillIn = (f, v) => {
+  f.elements.name.value = v.name || ''; f.elements.email.value = v.email || ''; const left = [];
+  for (const x of v.notes || []) { const c = chips(f).find((b) => b.value === x); if (c) { c.checked = true; for (let d = c.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; } else left.push(x); }
+  f.elements.d_note.value = [...left, v.words].filter(Boolean).join('\n'); if (f.elements.unlisted) f.elements.unlisted.checked = !!v.unlisted;
+};
+const readOff = (f, sel, words) => ({ name: f.elements.name.value.trim(), email: f.elements.email.value.trim(), notes: chips(f, sel).filter((b) => b.checked).map((b) => b.value), words, unlisted: !!f.elements.unlisted?.checked });
+const offer = document.querySelector('[data-usual]');
+if (offer) {
+  const f = offer.closest('form'), have = usual.get(), other = new URLSearchParams(location.search).has('new');
+  // Answering for someone else, or fixing a mistake, is no time to fill anything in.
+  if (have && !other && !f.elements.name.value) { fillIn(f, have); f.querySelector('[data-filled]').hidden = false; } else if (!have && !other) offer.hidden = false;
+  f.addEventListener('submit', () => { if (!offer.hidden && offer.querySelector('[data-keep]').checked) usual.set(readOff(f, '[data-standing]', '')); });
+}
+const mineToo = document.getElementById('usual');
+if (mineToo) {
+  const out = mineToo.querySelector('[data-said]'), tell = (t) => { out.textContent = t; out.hidden = false; out.scrollIntoView({ block: 'center' }); }, have = usual.get();
+  document.getElementById('usual-off').hidden = true; mineToo.hidden = false; if (have) fillIn(mineToo, have);
+  mineToo.addEventListener('submit', (e) => { e.preventDefault(); tell(usual.set(readOff(mineToo, '', mineToo.elements.d_note.value.trim())) ? 'Kept here, and nowhere else.' : "This browser won't keep things, so there's nothing to fill in next time."); });
+  mineToo.querySelector('[data-wipe]').addEventListener('click', () => { usual.set(null); mineToo.reset(); tell('Forgotten.'); });
+}
+// Forgetting a phone forgets this too, unless they backed out of the question it asks first.
+document.addEventListener('submit', (e) => { if (!e.defaultPrevented && 'forget' in e.target.dataset) usual.set(null); });
+
+// The last look: each line says what it says now, not what it said when the page opened.
+const stop = (x) => /[.?!]$/.test(x) ? x : `${x}.`;
+document.querySelectorAll('.look').forEach((f) => f.addEventListener('input', (e) => {
+  const d = e.target.closest('.fold'); if (!d) return; const on = [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'min_people' ? +x.value > 0 && `Needs at least ${x.value} people` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
+  d.querySelector('summary small').textContent = on.filter(Boolean).map(stop).join(' ') || "Nothing here, so it won't show.";
+}));
+
 // The part about TVs and consoles only matters with a screen and controllers in the room.
 const scene = document.querySelector('[name=scene]'), deck = document.getElementById('deck');
 if (scene && deck) scene.addEventListener('change', () => { deck.hidden = scene.value !== 'console'; if (!deck.hidden) live.textContent = "There's a new section, What's on deck"; });

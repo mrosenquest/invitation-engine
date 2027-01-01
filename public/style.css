@@ -35,6 +35,7 @@ h2{font-size:1.4rem;line-height:1.25;margin:2.75rem 0 .75rem;text-wrap:balance}
 .beast{fill:var(--on)}.beast path:first-child{fill:none;stroke:var(--on);stroke-width:5.5;stroke-linecap:round}.beast .shut{fill:none;stroke:var(--wall);stroke-width:1.5;stroke-linecap:round}
 .nums circle{fill:var(--on)}.nums text{fill:var(--wall);font:700 12px Bricolage,sans-serif;text-anchor:middle}
 .lamp{width:7.5rem;height:7.5rem;display:block;overflow:visible;margin-left:-1rem}
+.sketch{margin:.9rem 0 0;font-size:.9375rem}
 @media(prefers-reduced-motion:no-preference){.plan .taken{animation:sit .5s backwards}.on .glow{animation:lamp 1.6s ease-out backwards}@keyframes lamp{from{opacity:.12}}@keyframes sit{from{fill:var(--wall)}}}
 
 main{padding:2rem 0 5rem}main>h2:first-child,main>form>h2:first-child,main>section:first-child>h2{margin-top:0}
@@ -111,6 +112,8 @@ h3{font-size:1.125rem;font-weight:700;line-height:1.35;margin:2rem 0 .4rem}
 .last{margin-top:2.5rem}
 .tix{border:1.5px solid var(--edge);border-radius:1rem;padding:1.15rem 1.2rem .35rem;margin:1.5rem 0 1.75rem}.tix h2{margin:0 0 .6rem}.tix p{margin-bottom:.7rem}
 .guests .row form{margin:0}
+/* what it costs, where you answer */
+.costs{font-weight:600;border:1.5px solid var(--edge);border-radius:.8rem;padding:.75rem 1rem}
 /* who sees your name */
 .names-note{margin:1.5rem 0 .25rem}
 /* very narrow screens, or very big text */
@@ -141,7 +144,9 @@ footer svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-wid
 .closed{display:none;font-weight:600}.fold:not([open])+.closed,.fold:not([open])+.closed+.closed{display:block}.fold+.count,.fold+.closed+.count{margin-top:1.25rem}
 .depth{display:inline-flex;gap:.4rem;margin:0 0 1.25rem}.depth[hidden]{display:none}.depth [aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
 .go.last{margin-top:2rem}
-button[hidden]{display:none}
+/* the last look: every word shows, because the point is to read it */
+.look .fold>summary small{display:block;font-size:1.0625rem;color:var(--fg)}.look .fold h3{font-size:1.0625rem}.look .fold>summary{padding-block:.7rem}.look .fold .chips{margin-bottom:.5rem}.look .keep{border-top:1px solid var(--line);padding-top:.6rem}
+button[hidden],.banner[hidden]{display:none}
 .tallies dd{flex:none;font-variant-numeric:tabular-nums}.tallies dt{overflow-wrap:anywhere}
 
 /* the plan for a trip */

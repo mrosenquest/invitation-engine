@@ -41,9 +41,18 @@ export function ticketFacts(d = {}, host, tz) {
   return [
     { own: 'Everyone buys their own ticket.', book: "It's free, but you need to reserve your own spot.", buy: `${host} is buying the tickets for whoever says yes.`, mine: `${host} already has the tickets.`, door: 'Pay at the door. Nothing to buy ahead.' }[t],
     d.price && `Cost per person: ${d.price}`,
-    hostBuys(d) && d.price && `You'd pay ${host} back for yours, so say yes when you're sure. Until then, maybe is fine.`,
+    hostBuys(d) && (d.price ? `You'd pay ${host} back for yours, so say yes when you're sure. Until then, maybe is fine.` : `${host} hasn't said what yours would cost. Ask before you say yes.`),
     day && t && t !== 'door' && (late ? `The deadline was ${day}. Check with ${host} before you count on a ticket.` : selfServe(d) ? `Get yours by ${day}.` : `Say yes by ${day}.`),
   ].filter(Boolean);
+}
+// The same thing in a line or two, for right above the answer buttons. Somebody who skips to answering still sees it.
+export function costLine(d = {}, host) {
+  const t = d.tickets, c = d.price && priced(d.price).replace(/\.$/, '');
+  if (t === 'own') return `You'd buy your own ticket${c ? `: ${c}` : ''}.`;
+  if (t === 'book') return "It's free, but you need to reserve your own spot.";
+  if (t === 'door') return `You'd pay at the door${c ? `: ${c}` : ''}.`;
+  if (hostBuys(d)) return `${host} ${t === 'mine' ? 'has' : 'is buying'} the tickets${c ? `: ${c}. You'd pay ${host} back` : ", and hasn't said what yours would cost. Ask before you say yes"}.`;
+  return c ? `What it costs: ${c}.` : '';
 }
 export const webLink = (v) => { try { const u = new URL(v); return (u.protocol === 'https:' || u.protocol === 'http:') && u.hostname.includes('.') && !u.username ? u.href.slice(0, 1000) : ''; } catch { return ''; } };
 
@@ -64,6 +73,18 @@ export const RULES = [
 export const cautions = (d) => { const t = String(d?.drinks || ''); return [
   /\bpoppers\b/i.test(t.replace(/jalape\S*\s+poppers/gi, '')) && !/\bno poppers\b/i.test(t) && "Never take poppers with Viagra, Cialis or anything like them: together they can drop your blood pressure dangerously. Don't swallow them.",
   /\bedibles\b/i.test(t) && !/\bno edibles\b/i.test(t) && 'Edibles can take two hours to hit. Wait before having more.'].filter(Boolean); };
+// Whether this guest might come: a yes, a maybe, or any date that could work. Only they see who else might.
+export const might = (ev, g) => ev.final ? g.status === 'yes' || g.status === 'maybe' : !Object.keys(g.votes || {}).length || Object.values(g.votes).some((v) => v !== 'no');
+// What a host's own place is made of. It's the same from one night to the next, so it can be kept. Food and the plan can't.
+export const HOUSE = ['map', 'access', 'animals', 'train', 'bus', 'bike', 'car', 'door', 'home'];
+// The last look before an invite can be shared: the parts guests plan around. Stairs and animals are asked about at home even
+// when they're blank, because a thorough-looking invite that doesn't mention them reads as "none".
+const PLANS_AROUND = ['access', 'animals', 'food', 'drinks', 'space', 'flow', 'meet', 'after'], PLEDGES = new Set(['leave', 'late', 'quiet', 'cost', 'bail']);
+export function toCheck(ev) {
+  const d = ev.details || {}, out = !!d.out;
+  return { keys: PLANS_AROUND.filter((k) => fits(k, out) && (d[k] || k === 'access' || k === 'animals')), pledges: rulesOf(d).filter(([k]) => PLEDGES.has(k)),
+    money: !!(d.tickets || d.price || (out && !d.trip)), hours: !d.trip && ev.options.some((o) => o.time), few: ev.min_people > 1 };
+}
 export const rulesOf = (d) => { const on = new Set(String(d?.rules || '').split(',')); return RULES.filter(([k]) => on.has(k)); };
 export const REPEATS = [['', "Doesn't repeat"], ['week', 'Every week'], ['two', 'Every other week'], ['month', 'Every month, same weekday']];
 const add = (date, n) => new Date(Date.parse(date + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
@@ -135,6 +156,8 @@ const part = (date, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ..
 export const bits = (date) => ({ dow: part(date, { weekday: 'short' }), day: part(date, { day: 'numeric' }), mon: part(date, { month: 'short' }) });
 export const clock = (t) => { if (!t) return ''; if (t === '12:00') return 'noon'; if (t === '00:00') return 'midnight'; const [H, M] = t.split(':').map(Number); return `${H % 12 || 12}${M ? ':' + String(M).padStart(2, '0') : ''} ${H < 12 ? 'am' : 'pm'}`; };
 const long = (d) => part(d, { weekday: 'long', month: 'long', day: 'numeric' });
+// For the card on a texted link, where there isn't much room.
+export const brief = (o) => { const d = (x) => { const b = bits(x); return `${b.dow}, ${b.mon} ${b.day}`; }; return `${d(o.date)}${o.last ? ` to ${d(o.last)}` : o.time ? `, ${clock(o.time)}` : ''}`; };
 // A trip has a last day as well.
 export const when = (o) => `${long(o.date)}${o.time ? ', ' + clock(o.time) : ''}${o.last ? `${o.time ? ',' : ''} to ${long(o.last)}` : ''}`;
 export const until = (o, hrs) => { if (!o.time || o.last || hrs >= 12) return ''; const [H, M] = o.time.split(':').map(Number), m = (H * 60 + M + Math.round(hrs * 60)) % 1440; return clock(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); };

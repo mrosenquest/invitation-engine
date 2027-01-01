@@ -1,7 +1,7 @@
 // Trips. An invite with a plan that everyone coming can add to, and that's allowed to change.
 // Each thing on the plan is an idea, settled, or off. Nothing is ever lost: taking something off can be undone.
 // Days are counted from the start of the trip, so when the dates move, the plan moves with them.
-import { priced, h, Raw, clock, when, webLink, startOf, TIME, gaming, bits } from './util.js';
+import { priced, h, Raw, clock, when, webLink, startOf, TIME, gaming, bits, might } from './util.js';
 import { all, one, run } from './db.js';
 import { insuranceView, toolsView } from './extras.js';
 import { GEAR, deckView } from './deck.js';
@@ -75,11 +75,11 @@ export function newsSince(ev, since, me) {
   }
   return out;
 }
-// The plan as one person sees it. A name only shows if that guest is on the guest list. The host sees them all.
-export function planFor(ev, s, { g, host } = {}) {
+// The plan as one person sees it. A name only shows if that guest is on the guest list, and only to people who might come. The host sees them all.
+export function planFor(ev, s, { g, host, see = !g || might(ev, g) } = {}) {
   const kinds = kindsOf(ev.details); if (!kinds) return null;
   const boss = ev.owner_name || s.host, act = !!(host || (g && g.status !== 'no')) && !ev.cancelled && !ev.over, who = new Map(ev.guests.map((x) => [x.id, x]));
-  const name = (x) => x && (host || (ev.show_names && x.listed) || x.id === g?.id) ? x.name : '';
+  const name = (x) => x && (host || (see && ev.show_names && x.listed) || x.id === g?.id) ? x.name : '';
   const items = ev.items.filter((i) => Object.hasOwn(kinds, i.kind)).map((i) => {
     const people = [...(i.host_in ? [{ name: boss, plus: 0, maybe: false, me: !!host, days: daysOf(i.host_days) }] : []), ...i.people.filter((p) => who.has(p.guest_id)).map((p) => { const x = who.get(p.guest_id); return { name: name(x), plus: x.plus_ones, maybe: x.status === 'maybe', me: x.id === g?.id, days: daysOf(p.days) }; })];
     const heads = people.reduce((n, p) => n + 1 + p.plus, 0), join = g && i.people.find((p) => p.guest_id === g.id), own = host ? !!i.host : !!g && i.by === g.id;
@@ -121,7 +121,7 @@ function looseEnds(ev, items) {
 // For invites, and for other engines. Before someone replies they see only what the host settled, and nothing at all if the address is hidden.
 const OPEN = ['kind', 'title', 'day', 'on', 'at', 'cost', 'link', 'note', 'place', 'nights', 'room', 'left', 'over', 'state', 'done', 'by', 'ask', 'maybe', 'wheel', 'mins', 'ends', 'open'], BRIEF = ['kind', 'title', 'day', 'on', 'at', 'cost', 'state', 'ask'];
 export function publicPlan(ev, s, replied) {
-  const p = planFor(ev, s); if (!p || (!replied && ev.hide_location)) return [];
+  const p = planFor(ev, s, { see: !!replied && might(ev, replied) }); if (!p || (!replied && ev.hide_location)) return [];
   const mine = new Set(ev.items.filter((i) => i.host).map((i) => i.id)), some = (i, keys) => Object.fromEntries(keys.map((k) => [k, i[k]]));
   return replied ? p.items.filter((i) => i.state !== 'off').map((i) => ({ ...some(i, OPEN), people: i.people.map(({ name, plus, maybe, on }) => ({ name, plus, maybe, on })) })) : p.items.filter((i) => i.state === 'set' && !WORK.has(i.kind) && !ASIDE.has(i.kind) && mine.has(i.id)).map((i) => some(i, BRIEF));
 }

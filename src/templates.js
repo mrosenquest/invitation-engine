@@ -51,6 +51,8 @@ export const NOTES_TRIP = {
   stay: [HELLO, "I'll get there late the first day.", 'I need a real bed.', "I'll want some quiet time.", 'I might head home early.', 'I snore.', ...EATS],
   camp: ['I can bring camping gear.', 'I might need to borrow some gear.', "I'll get there late the first day.", 'I need a real bed.', HELLO, "I've never camped before.", "I'll want some quiet time.", 'I might head home early.', 'I snore.', ...EATS],
 };
+// True of a person wherever they go, so a guest can keep these on their own phone. The rest are about one night.
+export const STANDING = [HELLO, "I don't drink.", "I don't eat meat.", "I'm allergic to cats.", 'I need a chair with a back.', 'I get carsick.', 'I need regular stops.', 'I need a real bed.', 'I snore.', "I'll mostly listen."];
 export const notesFor = (d = {}) => !d.out ? NOTES : d.trip ? NOTES_TRIP[d.scene === 'camp' ? 'camp' : d.trip] || NOTES_TRIP.stay : NOTES_OUT;
 
 // `d` starts ticked. `more` is offered as well, unticked, just for that kind of night.
@@ -99,16 +101,16 @@ export const TEMPLATES = {
     about: "Soup, potluck, takeout, whatever's easiest. Low effort, high comfort.",
     d: { space: ['One big table.'], flow: ["Food's out the whole time. Arrive whenever."], food: ['Something warm, in a bowl.', 'Something without meat.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { food: ['One big pot of soup.', "Potluck. Bring a thing or don't.", 'Takeout, on real plates.'], bring: ['Bread, if you pass some.'] } },
   // Going out. Same promises, somebody else's chairs.
-  concert: { out: 1, name: 'A show', line: 'Live music, earplugs, a spot near the back.', vibe: 'Loud, but nobody has to talk', theme: 'ink', scene: 'stage', hours: 3, min: 2, rules: 'leave,wander,after,cost', tickets: 'own',
+  concert: { out: 1, name: 'A show', line: 'Live music, earplugs, a spot near the back.', vibe: 'Loud, but nobody has to talk', theme: 'ink', scene: 'stage', hours: 3, min: 2, rules: 'leave,wander,cost', tickets: 'own',
     about: "A band I like. We'll stand near the back, where the sound is good and it's easy to step out.",
     d: { space: ['Loud. Earplugs are normal.'], flow: ['We meet outside and go in together.'], bring: ['Your ticket, on your phone.', 'Earplugs.'], meet: ["I'll be early, so you won't stand there alone."] }, more: { flow: ['We skip the opener.', 'We catch the opener.'], bring: ['I have spare earplugs.'] } },
-  theater: { out: 1, name: 'Theater or comedy', line: 'Sit in the dark. Let them do the talking.', vibe: 'Mostly silent, phones away', theme: 'tomato', scene: 'rows', hours: 2.5, min: 2, rules: 'after,cost', tickets: 'buy',
+  theater: { out: 1, name: 'Theater or comedy', line: 'Sit in the dark. Let them do the talking.', vibe: 'Mostly silent, phones away', theme: 'tomato', scene: 'rows', hours: 2.5, min: 2, rules: 'cost', tickets: 'buy',
     about: "Good seats, a few rows back, so you can just watch.",
     d: { space: ['Dark, with seats.'], flow: ['We meet outside and go in together.', "There's an intermission."], bring: ['A layer.'], meet: ['Out front, fifteen minutes before.'] }, more: { flow: ['No crowd work, I checked.', 'Latecomers wait in the lobby, so aim early.'] } },
-  cinema: { out: 1, name: 'At the movies', line: 'Two hours of company, no conversation.', vibe: 'Mostly silent, phones away', theme: 'plum', scene: 'rows', hours: 3, min: 2, rules: 'leave,after,cost', tickets: 'own',
+  cinema: { out: 1, name: 'At the movies', line: 'Two hours of company, no conversation.', vibe: 'Mostly silent, phones away', theme: 'plum', scene: 'rows', hours: 3, min: 2, rules: 'leave,cost', tickets: 'own',
     about: "One film, big screen. Sit with us or sit where you like to sit. We'll talk after, or we won't.",
     d: { space: ['Dark, with seats.'], flow: ['Go in whenever. Find me inside.', 'No talking during, plenty after.'], food: ['Popcorn, obviously.'], bring: ['A layer.'], meet: ["Running late? Go in, I'll find you."] }, more: { flow: ['There are twenty minutes of trailers.', 'Open captions.'] } },
-  museum: { out: 1, name: 'Museum, slowly', line: 'Look at things. Read every little sign.', vibe: 'Quiet on purpose, slightly nerdy', theme: 'lake', scene: 'gallery', hours: 2, min: 2, rules: 'leave,wander,after,cost', tickets: 'book',
+  museum: { out: 1, name: 'Museum, slowly', line: 'Look at things. Read every little sign.', vibe: 'Quiet on purpose, slightly nerdy', theme: 'lake', scene: 'gallery', hours: 2, min: 2, rules: 'leave,wander,cost', tickets: 'book',
     about: "A couple of rooms, not the whole building. Split up, read every sign, and meet at the café to report back.",
     d: { space: ['Quiet enough to talk.'], flow: ['We split up and meet at the café.', 'We stop when the first person is tired.'], bring: ['Comfortable shoes.'], access: ['Places to sit along the way.'], meet: ['Inside, by the entrance.'] }, more: { flow: ['We each pick one thing to show the others.', 'Gift shop is part of it.'] } },
   gogo: { out: 1, name: 'Figure drawing at a go-go bar', line: 'Oddly specific. Please tip the model.', vibe: 'Loud, but nobody has to talk', theme: 'ink', scene: 'gogo', hours: 2, min: 3, rules: 'leave,after,cost,dry',
@@ -121,7 +123,7 @@ export const TEMPLATES = {
   gamecafe: { out: 1, name: 'Board game café', line: "Someone else's games. Someone else's dishes.", vibe: 'Loud laughing, low-key', theme: 'marigold', scene: 'board', hours: 3, min: 3, rules: 'leave,listen,circle,cost',
     about: "A table, a wall of games, and staff who explain the rules so none of us have to.",
     d: { space: ['Quiet enough to talk.'], flow: ['Go in whenever. Find me inside.', 'Short games first.'], food: ["There's food there.", 'Separate checks.'], bring: ['Just yourself.'], meet: ['The table is under my name.'] }, more: { flow: ['We have the table for three hours.'] } },
-  dinner: { out: 1, name: 'A meal out', line: 'Breakfast, lunch or dinner, away from the speaker.', vibe: 'Talkative, low-key', theme: 'tomato', scene: 'dinner', hours: 2, min: 2, rules: 'listen,circle,after,cost',
+  dinner: { out: 1, name: 'A meal out', line: 'Breakfast, lunch or dinner, away from the speaker.', vibe: 'Talkative, low-key', theme: 'tomato', scene: 'dinner', hours: 2, min: 2, rules: 'listen,circle,cost',
     about: "Brunch, lunch, dinner, or pie at four in the afternoon. A small table somewhere we can hear each other. The menu's worth a look ahead of time, if you're someone who likes to decide early.",
     d: { space: ['Quiet enough to talk.'], flow: ["There's a reservation, so we can walk right in."], food: ['Separate checks.', 'Something without meat on the menu.'], bring: ['Just yourself.'], meet: ['The table is under my name.'] }, more: { flow: ['We order a lot and share.', 'Everyone orders their own.'], food: ['Prix fixe: a set menu at a set price.', 'Small plates, meant for sharing.', 'Order at the counter, then find a table.', 'Cash only.', 'The tip is already included.', 'They need the table back at a set time.', 'They charge for no-shows, so tell me if plans change.'] } },
   walk: { out: 1, name: 'A walk somewhere green', line: "Side by side, at an easy pace.", vibe: 'Quiet on purpose, low-key', theme: 'fern', scene: 'trail', hours: 2, min: 2, rules: 'leave,listen,wander',

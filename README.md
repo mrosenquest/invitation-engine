@@ -17,6 +17,9 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
 - **Text it from your own phone.** One button opens Messages with the invite written. It comes from you, not a strange number, and the link shows up with a picture.
 - **Quick or thorough.** Hosts can pick a date and stop, or open everything and fuss. Guests can read it all, or skip to answering.
+- **One last look.** Before an invite can be shared, you see the facts guests will plan around, a line each, already filled in. Right? One tap. Wrong? Change it there.
+- **Your place, once.** Keep your address, directions, stairs and animals, and they fill themselves in next time. Host somewhere else and they clear.
+- **Your usual, on your own phone.** Guests can have their browser remember their name, their email and things like "I don't eat meat". The site never holds a copy, so it still isn't an account.
 - **Say what it's like.** Add a one-line vibe, plus the space, food, drinks, animals, bathrooms and access, and what to bring. Leave any blank and it won't show.
 - **Transit first.** Spell out the train, the bus, the bike, the parking, the door and the way home. Add a street address and guests get one-tap transit directions. All of it can stay hidden until they reply.
 - **A floor plan of every party.** Drawn from what you fill in. Seats fill as people reply.
@@ -65,11 +68,11 @@ In Cloudflare, open the Worker, then **Settings > Domains & Routes > Add > Custo
 ## What it does with people's information
 
 - Emails go out for a confirmation, changes, one reminder the day before, one about tickets if they still need theirs, and messages you write about that event. Guests hear about the next one in a series only if they ask. Anyone who asks to come to something gets one answer.
-- Guest emails and notes are deleted 30 days after the event. You can change the number. Names and answers stay on your list unless the guest deletes their reply. If a guest asks to see other things they could come to, their name, email and whose guest they were are kept until they turn it off.
+- Guest emails and notes are deleted 30 days after the event. You can change the number. Who invited whom goes with them. Names go a year after the event, and you're left with how many came. Guests can delete their reply any time, and it all goes at once. If a guest asks to see other things they could come to, their name, email and whose guest they were are kept until they turn it off.
 - No trackers, tracking pixels or third-party scripts. If you turn it on, the site counts how often its public pages (the front page, About and the demo) get opened. It keeps the day, the page, which site the link was on, and a number: never who, and never on an invite.
 - Cloudflare keeps its own request logs, internet addresses included, for up to a week. Only you can open them.
-- Cookies only remember a guest's own replies, on their own phone.
-- Other guests can see names if you allow it, never emails. People are told before they answer, and anyone can keep their name off the list.
+- Cookies only remember a guest's own replies, on their own phone, until their email is deleted here. If a guest asks for their usual answers to be filled in, their own browser keeps those and the site doesn't.
+- Other guests can see names if you allow it, never emails, and only if they might come themselves. People are told before they answer, and anyone can keep their name off the list.
 - Cloudflare hosts the site and sends the mail, so it handles that data on your behalf.
 - Anyone with a guest's private link can change that guest's reply.
 

@@ -28,7 +28,7 @@ function world(tz, did) {
   const make = (id, key, slug, dates, guests, more = {}) => {
     const t = fromTemplate(key), { details = {}, asks = [], ...rest } = more;
     const options = dates.map(([n, time, back], i) => ({ id: id * 100 + i, date: day(n), time, last: back ? day(back) : '' }));
-    const ev = { ...t, id, slug, tz, options, location: '12 Example St', hide_location: 0, repeat: '', series: slug, next_slug: null, owner: null, owner_name: null, cancelled: +did.has('c' + id), seq: 0, open: '', area: '', shareable: 0, ...rest, details: { ...t.details, map: rest.location || '12 Example St', ...details } };
+    const ev = { ...t, id, slug, tz, options, location: '12 Example St', hide_location: 0, repeat: '', series: slug, next_slug: null, owner: null, owner_name: null, cancelled: +did.has('c' + id), seq: 0, open: '', area: '', shareable: 0, ...rest, checked: 1, details: { ...t.details, map: rest.location || '12 Example St', ...details } };
     ev.guests = guests.map(([n, name, said, x = {}]) => ({ id: id * 100 + n, token: `t${id * 100 + n}`, name, email: `${name.toLowerCase()}@example.com`, engine: 0, plus_ones: 0, note: '', ticket: 0, listed: 1, via: null, created: 0, ...x,
       ...(Array.isArray(said) ? { status: null, votes: Object.fromEntries(options.map((o, i) => [o.id, said[i]])) } : { status: said, votes: {} }) }));
     // The visitor is always guest 0. Where they start out uninvited or unanswered, they turn up once they've replied.
@@ -79,7 +79,7 @@ function priya(tz, did) {
   if (did.has('w')) return [];
   const t = fromTemplate('dinner'), date = new Date(Date.now() + 23 * 864e5).toLocaleDateString('en-CA', { timeZone: tz }), reply = { name: HOST, status: did.get('p') || 'yes', plusOnes: 0, note: '', votes: {}, listed: true };
   const ev = tally({ ...t, title: 'Dinner out', description: "A small table somewhere we can hear each other.", id: 9, slug: 'dinnerout2', tz, location: 'The corner place', hide_location: 0, repeat: '', open: '', cancelled: 0, options: [{ id: 900, date, time: '18:30' }], chosen: 900, asks: [], guests: [{ id: 901, name: HOST, status: reply.status, plus_ones: 0, votes: {}, listed: 1 }, { id: 902, name: 'Ash', status: 'yes', plus_ones: 0, votes: {}, listed: 1 }] });
-  return [{ id: 1, gone: 0, url: 'https://priya.example.com/e/dinnerout2', data: { ...publicView(ev, { host: 'Priya' }, 'https://priya.example.com', true) }, reply }];
+  return [{ id: 1, gone: 0, url: 'https://priya.example.com/e/dinnerout2', data: { ...publicView(ev, { host: 'Priya' }, 'https://priya.example.com', ev.guests[0]) }, reply }];
 }
 
 // Nine quiet days of visits to nobody's website.
@@ -105,13 +105,14 @@ export const TIPS = {
     ['who said yes has a ticket.</p>', 'Does this sell tickets?', "No. It says who's buying, what it costs and by when, and guests check off that they have theirs. The site never touches the money."],
     [`<p>Invited by ${YOU}</p>`, 'How does it know who invited whom?', "You let guests pass this one along, so each has their own link. Both people were told you'd see it. Other guests can't."],
     ['<h2>Share it</h2>', 'How do people get the invite?', 'You send it, however you already talk to them. The site never contacts anyone who hasn\'t replied, so nobody gets an email they didn\'t ask for.'],
-    ['<h2>Replies</h2>', 'Who else can see this?', "Only you. Guests can see each other's names if you allow it, and anyone can stay off that list. Emails and notes are deleted 30 days after the event."],
+    ['<h2>Replies</h2>', 'Who else can see this?', "Only you. Guests can see each other's names if you allow it, and anyone can stay off that list. Emails and notes are deleted 30 days after the event, and names after a year."],
   ],
   'host/costs': [
     ['<h2>Where it goes</h2>', 'Where do these numbers come from?', 'Prices people put on the plan, plus what the host adds here. Two places to stay count as one, from the cheapest to the dearest, until one is settled.'],
     ['<h2>If more or fewer come</h2>', 'Why does the price change with the head count?', 'A shared cabin or a tank of gas costs the same whoever turns up. The more people share it, the less each one pays.'],
   ],
   'host/settings': [['<h2 id="hosts">Friends who can host</h2>', "What's a set of keys?", 'Add a friend here and they can make events on your site, in their own name, from their own page. No password, nothing to install. You can take the keys back any time.']],
+  'host/place': [['<main class="wrap">', 'Who can see this?', "Only you, until it's on an invite. If you change the place on an invite, the rest of this clears, so your address can't end up on somebody else's party."]],
   'host/visits': [['<h2>How they got here</h2>', 'Does this track people?', "No. It knows a page was opened and which site the link was on. It can't tell one person from another, it never counts invites, and it's off until you turn it on."]],
   'new': [
     ['<h2>When</h2>', "Don't know the date yet?", 'Add a few. Guests mark which ones work, and you pick later.'],
@@ -125,6 +126,7 @@ export const TIPS = {
   ],
   'guest/i': [
     ['<main class="wrap">', "What's the picture?", 'The place, drawn from what the host said is true. No cat in the details, no cat on the plan. The numbers match the list below, and seats fill as people reply.'],
+    ['<label>Your name', 'Do I type this every time?', "Not if you'd rather not. On the real one you can have your usual answers filled in. Your own browser keeps them, so there's still no account, and the site never holds a copy."],
     ['<h2>Can you make it?</h2>', 'What happens to my email address?', `Only the host sees it. It's for this event, then it's deleted. "Can't" gets the nicest message on the site.`],
   ],
   'guest/e': [
@@ -141,7 +143,7 @@ function stage(html, { role, d, key, open = true, intro = '' }) {
   const keep = (to) => { const [u, hash] = to.split('#'); return `${u}${d ? `${u.includes('?') ? '&' : '?'}d=${d}` : ''}${hash ? '#' + hash : ''}`; };
   const inside = (to) => {
     const u = to.replace(ORIGIN, '');
-    if (/^\/(about|setup\.txt|style\.css|icon\.svg|app\.js)/.test(u)) return u;
+    if (/^\/(about|usual|setup\.txt|style\.css|icon\.svg|app\.js)/.test(u)) return u;
     if (u === '/demo') return u;
     if (u.startsWith('/demo')) return keep(u);
     if (/^\/(mine\/)?host\/new/.test(u)) return keep('/demo/new' + (u.match(/\?t=\w+/)?.[0] || ''));
@@ -151,7 +153,8 @@ function stage(html, { role, d, key, open = true, intro = '' }) {
     if (/^\/e\//.test(u)) return keep('/demo/guest/i' + u.slice(2).replace(/\?.*/, ''));
     return keep(`/demo/${role}`);
   };
-  let out = html.replace(/ (href|action)="(\/[^"]*|https:\/\/invite\.example\.com\/[^"]*)"/g, (_, k, u) => ` ${k}="${inside(u)}"`);
+  // Nothing in the demo may touch what a visitor really keeps in this browser.
+  let out = html.replaceAll(' data-forget', '').replace(/ (href|action)="(\/[^"]*|https:\/\/invite\.example\.com\/[^"]*)"/g, (_, k, u) => ` ${k}="${inside(u)}"`);
   out = out.replace(/<nav>(?:(?!<\/nav>)[\s\S])*?Demo\. [\s\S]*?<\/nav>/, '').replace(/<form method="post" action="[^"]*\/logout[^"]*">[\s\S]*?<\/form>/, '');
   // The first tip that fits this page starts open, so the most particular ones are listed first. After you've done something, what happened comes before any tip.
   const done = out.match(/<main class="wrap">\s*<p class="banner" role="status">[\s\S]*?<\/p>/)?.[0]; let first = open && !done;
@@ -175,8 +178,11 @@ export async function demo(c, path, method, kit) {
     const back = f.has('back'); f.delete('back');
     let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
     if (error || back) return show(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at, action, mail: true, error: back ? '' : error }), 'host', 'new', { open: false }, error && !back ? 400 : 200);
+    const typed = [...f].filter(([k, v]) => typeof v === 'string' && k !== 'looked').slice(0, 300);
+    // The last look comes between making it and sharing it, here as well. Whatever it asks about isn't carried along, so the new answers win.
+    if (!f.has('looked')) { const asked = V.askedOn(e); return show(V.checkPage(e, { at, action, hidden: typed.filter(([k]) => !asked.has(k)) }), 'host', 'check', { open: false }); }
     const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [], items: [], news: [], costs: [], budget: '{}' });
-    return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, offer: true, keep: 30, demo: V.demoTop(HOST, [...f].filter(([, v]) => typeof v === 'string').slice(0, 300)) }), 'host', '');
+    return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, offer: true, keep: 30, demo: V.demoTop(HOST, typed) }), 'host', '');
   }
   if (path === '/demo/reply') return post ? show(V.demoReply(HOST), 'host', '') : go('/demo');
 
@@ -184,6 +190,7 @@ export async function demo(c, path, method, kit) {
   if (path === '/demo/host') return show(V.dashboard([...evs].sort(bySoon), priya(tz, did), s, { msg }), 'host', 'host', { intro: V.demoIntro(`You're ${HOST}, and these are your events. Tap around. Everyone in here is made up.`) });
   if (path === '/demo/host/settings') return post ? then('/demo/host/settings', 'kept') : show(V.settingsPage(s, { msg, hosts: [{ name: 'Wren', email: 'wren@example.com', n: 1 }] }), 'host', 'host/settings');
   if (path === '/demo/host/visits') return post ? then('/demo/host/visits', 'kept') : show(V.visitsPage(addUp(opens(tz), tz), { msg, on: true }), 'host', 'host/visits');
+  if (path === '/demo/host/place') return post ? then('/demo/host/place', 'kept') : show(V.placePage({ location: '12 Example St', hide_location: 0, details: { map: '12 Example St', access: 'A few steps up.\nBathroom on the main floor.', animals: 'A cat who will ignore you.', train: 'Two blocks from the station. Use the north exit.' } }, { at: '/host', msg }), 'host', 'host/place');
   if (path.startsWith('/demo/host/settings/')) return post ? then('/demo/host/settings', 'kept') : go('/demo/host/settings');
   if (path.startsWith('/demo/host/invites')) {
     const [inv] = priya(tz, did), at = '/demo/host/invites/1'; if (path.endsWith('/delete') && post) return then('/demo/host', 'removed', ['w', 'y']);
@@ -193,7 +200,7 @@ export async function demo(c, path, method, kit) {
   if ((m = path.match(/^\/demo\/host\/r\/t(\d{3,4})$/))) {
     const ev = byId(Math.floor(m[1] / 100)), g = ev?.guests.find((x) => x.id === +m[1]); if (!g) return missing();
     if (post) return answer(f.get('status')) ? then(`/demo/host/e/${ev.slug}`, 'kept', ['s' + g.id, f.get('status')]) : then(`/demo/host/e/${ev.slug}`, 'kept');
-    return show(V.replyPage(publicView(ev, s, ORIGIN, true), replyView(g), { token: g.token, slug: ev.slug, mail: true }), 'host', '');
+    return show(V.replyPage(publicView(ev, s, ORIGIN, g), replyView(g), { token: g.token, slug: ev.slug, mail: true }), 'host', '');
   }
   if ((m = path.match(/^\/demo\/host\/r\/t(\d{3,4})\/delete$/))) { const ev = byId(Math.floor(m[1] / 100)); return ev && post ? then(`/demo/host/e/${ev.slug}`, 'removed', ['z' + m[1], 'y']) : go('/demo/host'); }
   if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask))?$/))) {
@@ -239,7 +246,7 @@ export async function demo(c, path, method, kit) {
     if (m[2] === '/plan') return post ? planned(ev, at, 'guest') : go(at);
     if (m[2]) return ev.final ? calendar(ev, ORIGIN) : missing();
     if (post) { const b = fromForm(f), st = answer(b.status); return ev.final ? (st ? then(at, 'saved', ['s' + g.id, st]) : go(at)) : then(at, 'saved', ...ev.options.map((o) => ['v' + o.id, answer(b.votes[o.id]) || 'no'])); }
-    return show(V.replyPage(publicView(ev, s, ORIGIN, true), replyView(g), { plan: planFor(ev, s, { g }), base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, msg, share: ev.shareable && !ev.over && !ev.cancelled && g.status !== 'no' ? `${ORIGIN}/e/${ev.slug}?from=jules` : '' }), 'guest', 'guest/e');
+    return show(V.replyPage(publicView(ev, s, ORIGIN, g), replyView(g), { plan: planFor(ev, s, { g }), base: `/mine/e/${g.id}`, phone: true, slug: ev.slug, mail: true, msg, share: ev.shareable && !ev.over && !ev.cancelled && g.status !== 'no' ? `${ORIGIN}/e/${ev.slug}?from=jules` : '' }), 'guest', 'guest/e');
   }
   if (path === '/demo/guest/open') return post ? then('/demo/guest', f.get('on') ? 'openon' : 'openoff', ['o', f.get('on') ? 'y' : 'n']) : go('/demo/guest');
   if ((m = path.match(/^\/demo\/guest\/open\/(\d)(\/undo)?$/))) {

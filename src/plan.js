@@ -6,10 +6,15 @@ import { carsIn } from './drive.js';
 const SPOT = { space: [116, 66], food: [290, 112], animals: [258, 196], access: [268, 34], bring: [70, 150], door: [118, 196] };
 // Out in the world: the place in the middle, where to meet, and what comes after.
 const OUT_SPOT = { space: [106, 74], access: [292, 20], food: [302, 86], bring: [24, 100], after: [297, 156], meet: [30, 158] };
-// Some answers mean there's nothing there to draw. "No steps to get in" isn't one of them, so stairs and bathrooms always count.
+// Access is drawn for what it says: a bathroom if one's mentioned, steps at the door if there are any. Anything else stays in the list.
+const steps = (v) => String(v || '').split('\n').some((l) => /\b(stairs?|steps?|flights?|walk-?up)\b/i.test(l) && !/\b(no|without( any)?|zero|step-?free) (steps?|stairs?)\b/i.test(l)), bath = (v) => /\b(bathrooms?|restrooms?|toilets?|washrooms?)\b/i.test(v || '');
+const STEPS = new Raw([216, 222, 228].map((y, i) => `<path d="M${56 - i * 4} ${y}H${104 + i * 4}"/>`).join('')), OUT_STEPS = new Raw([212, 217].map((y, i) => `<path d="M${174 - i * 4} ${y}H${206 + i * 4}"/>`).join(''));
+// Some answers mean there's nothing there to draw.
 const ABSENT = { food: /^(no|none|nope|n\/a|nothing|eat before|eat first|we eat)\b/i, animals: /^(no|none|nope|n\/a|nothing)\b/i, after: /^(no|none|nope|n\/a|nothing|straight home)\b/i, bring: /^(nothing|just yourself)\b/i };
-const there = (d, k) => !!d[k] && !(ABSENT[k] && (k !== 'bring' || d.out) && d[k].split('\n').every((l) => !l.trim() || ABSENT[k].test(l.trim())));
+const there = (d, k) => !!d[k] && (k !== 'access' || steps(d[k]) || bath(d[k])) && !(ABSENT[k] && (k !== 'bring' || d.out) && d[k].split('\n').every((l) => !l.trim() || ABSENT[k].test(l.trim())));
 export function numbers(d = {}) { const out = {}; const at = d.out ? OUT_SPOT : SPOT; let i = 0; for (const [k] of DETAILS) if (there(d, k) && at[k]) out[k] = ++i; return out; }
+// Where the number for access goes: by the bathroom, or by the door if it's only steps.
+const spotOf = (k, d) => k === 'access' && !bath(d.access) ? (d.out ? [226, 216] : [34, 230]) : (d.out ? OUT_SPOT : SPOT)[k];
 const ring = (n, cx, cy, rx, ry, a0 = -90) => [...Array(n)].map((_, i) => { const a = (a0 + i * 360 / n) * Math.PI / 180; return [+(cx + rx * Math.cos(a)).toFixed(1), +(cy + ry * Math.sin(a)).toFixed(1), a]; });
 const long = [[165, 103], [190, 103], [215, 103], [165, 177], [190, 177], [215, 177], [136, 140], [244, 140]];
 const sides = (x) => [[x, 113], [x, 167], [x - 25, 140], [x + 25, 140]];
@@ -73,21 +78,21 @@ function convoy(cars) {
 function outing(p, on) {
   const d = p.details, num = numbers(d), has = (k) => there(d, k), key = SCENE[d.scene] ? d.scene : 'stage', [all, art] = SCENE[key], { spots, count, k } = room(p, all);
   const cars = key === 'van' ? carsIn(p.plan) : [], row = cars.length > 1 && convoy(cars);
-  const what = ['a street lamp', !row && `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && 'a bathroom', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterward'].filter(Boolean).join(', ');
-  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing: ${what}. ${row ? row.say : `${count} of ${k} seats filled`}.`}">
+  const what = [!row && `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && bath(d.access) && 'a bathroom', has('access') && steps(d.access) && 'steps at the door', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterward'].filter(Boolean).join(', ');
+  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing, not to scale: ${what}. ${row ? row.say : `${count} of ${k} seats filled`}.`}">
   <defs>${glow('glow')}</defs><circle class="glow" cx="46" cy="46" r="150" fill="url(#glow)"/>
   <g class="rug"><rect x="106" y="74" width="168" height="132" rx="${OPEN.has(key) ? 14 : 0}"/></g>
   <g class="ln"><path d="M14 224H346"/><path class="dash" d="M14 240H346"/>
     <circle cx="46" cy="46" r="13"/><circle class="bulb" cx="46" cy="46" r="6"/><path d="M37 37L22 22"/><circle class="solid" cx="21" cy="21" r="4"/>
     ${OPEN.has(key) ? new Raw('<path class="dash" d="M176 206H120Q106 206 106 192V88Q106 74 120 74H260Q274 74 274 88V192Q274 206 260 206H204"/>') : new Raw('<path class="wall" d="M176 206H106V74H274V206H204"/>')}${tidy(row ? row.art : art)}
     ${d.tickets && h`<g transform="rotate(-6 190 40)"><path d="M156 25H224V33A6 6 0 0 0 224 45V53H156V45A6 6 0 0 0 156 33Z"/><path class="dash" d="M206 28V51"/><path d="M168 35H194M168 43H186"/></g>`}
-    ${has('access') && h`<rect x="292" y="20" width="50" height="44" rx="4"/><rect x="318" y="26" width="16" height="8" rx="2"/><ellipse cx="326" cy="43" rx="7" ry="9"/><circle cx="303" cy="48" r="5"/>`}
+    ${has('access') && steps(d.access) && OUT_STEPS}${has('access') && bath(d.access) && h`<rect x="292" y="20" width="50" height="44" rx="4"/><rect x="318" y="26" width="16" height="8" rx="2"/><ellipse cx="326" cy="43" rx="7" ry="9"/><circle cx="303" cy="48" r="5"/>`}
     ${has('food') && h`<rect x="302" y="86" width="36" height="42" rx="4"/><path d="M302 98H338"/><circle cx="314" cy="112" r="5"/><circle cx="328" cy="112" r="5"/><circle cx="309" cy="133" r="4"/><circle cx="331" cy="133" r="4"/>`}
     ${has('bring') && h`<path d="M28 110H62L66 136H24ZM37 110V104Q37 98 45 98T53 104V110"/>`}
     ${has('meet') && h`<path d="M50 190C38 176 36 172 36 167A14 14 0 0 1 64 167C64 172 62 176 50 190Z"/><circle cx="50" cy="167" r="5"/><path class="dash" d="M50 196C58 220 176 220 188 208"/>`}
     ${has('after') && h`<circle cx="318" cy="174" r="17"/><circle cx="311" cy="170" r="4"/><circle cx="325" cy="178" r="4"/><path class="dash" d="M193 208C210 220 306 220 316 196"/>`}
   </g>${row ? h`<g class="seats">${row.dots.map(([x, y, r, full]) => h`<circle cx="${x}" cy="${y}" r="${r}"${full && h` class="taken"`}/>`)}</g>` : seats(spots, count)}
-  <g class="nums">${Object.entries(num).map(([k, i]) => { const [x, y] = OUT_SPOT[k]; return h`<circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y + 4.5}">${i}</text>`; })}</g></svg>`;
+  <g class="nums">${Object.entries(num).map(([k, i]) => { const [x, y] = spotOf(k, d); return h`<circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y + 4.5}">${i}</text>`; })}</g></svg>`;
 }
 
 export function plan(p, { on = false, bare = false } = {}) {
@@ -97,8 +102,8 @@ export function plan(p, { on = false, bare = false } = {}) {
   const dog = pets && /\b(dog|dogs|pup|puppy)\b/.test(pets), cat = pets && (!dog || /\b(cat|cats|kitten|kittens)\b/.test(pets));
   const { spots, count, k } = room(p, all);
   const yard = key === 'patio' && !bare;
-  const what = [...(yard ? ['a porch light and a lounge chair', 'glass doors to the house'] : ['a lamp and a good chair', 'a sofa under the window']), `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, has('food') && (yard ? 'a grill' : 'snacks along the wall'), dog && 'a dog lying by the door', cat && 'an animal asleep on the floor', has('access') && 'a bathroom', yard ? 'a gate, slightly open' : 'a door, slightly open'].filter(Boolean).join(', ');
-  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Floor plan of the party: ${what}.${bare ? '' : ` ${count} of ${k} seats filled.`}`}">
+  const what = [`in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, has('food') && (yard ? 'a grill' : 'snacks along the wall'), dog && 'a dog lying by the door', cat && 'an animal asleep on the floor', has('access') && (bare || bath(d.access)) && 'a bathroom', has('access') && steps(d.access) && 'steps up to the door', yard ? 'a gate, slightly open' : 'a door, slightly open'].filter(Boolean).join(', ');
+  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Floor plan of the party, not to scale: ${what}.${bare ? '' : ` ${count} of ${k} seats filled.`}`}">
   <defs>${glow('glow')}<clipPath id="room"><path d="M14 14H346V214H14Z"/></clipPath></defs>
   <g clip-path="url(#room)"><circle class="glow" cx="50" cy="50" r="190" fill="url(#glow)"/></g>
   <g class="rug"><rect x="118" y="84" width="144" height="112" rx="14"/></g>
@@ -107,14 +112,14 @@ export function plan(p, { on = false, bare = false } = {}) {
     <path d="M100 214V174"/><path class="dash" d="M100 174A40 40 0 0 0 60 214"/><path class="dash" d="M80 222V232Q80 243 92 243H346"/>
     ${yard ? new Raw(`${tree(134, 38, 9)}${tree(243, 38, 9)}<path class="dash" d="M150 30H230M158 40H222"/><g transform="rotate(-30 84 92)"><rect x="60" y="80" width="48" height="24" rx="5"/><path d="M76 80V104M84 86V98M92 86V98M100 86V98"/></g>`) : new Raw(`<rect x="140" y="26" width="100" height="34" rx="9"/><path d="M152 26V46Q152 50 156 50H224Q228 50 228 46V26M190 26V50"/><g transform="rotate(-38 88 88)"><rect x="70" y="72" width="36" height="34" rx="9"/><path d="M77 72V92Q77 96 81 96H95Q99 96 99 92V72"/></g>`)}
     <circle cx="44" cy="44" r="15"/><circle class="bulb" cx="44" cy="44" r="6"/>${tidy(art)}
-    ${has('access') && h`<path d="M284 14V34M284 62V84H346"/><path class="dash" d="M284 34A28 28 0 0 1 312 62L284 62"/><rect x="322" y="20" width="18" height="9" rx="2"/><ellipse cx="331" cy="39" rx="8" ry="10"/><rect x="318" y="62" width="22" height="16" rx="4"/>`}
+    ${has('access') && steps(d.access) && STEPS}${has('access') && (bare || bath(d.access)) && h`<path d="M284 14V34M284 62V84H346"/><path class="dash" d="M284 34A28 28 0 0 1 312 62L284 62"/><rect x="322" y="20" width="18" height="9" rx="2"/><ellipse cx="331" cy="39" rx="8" ry="10"/><rect x="318" y="62" width="22" height="16" rx="4"/>`}
     ${has('food') && yard && h`<circle cx="322" cy="130" r="17"/><path d="M308 124H336M306 130H338M308 136H336M310 142L304 156M334 142L340 156"/>`}${has('food') && !yard && h`<rect x="306" y="98" width="32" height="64" rx="5"/><circle cx="322" cy="113" r="9"/><circle cx="322" cy="113" r="4"/><circle cx="322" cy="135" r="7"/><path d="M314 150H330M316 155H328"/>`}
     ${has('bring') && h`<rect x="24" y="138" width="34" height="26" rx="3"/><path d="M24 147H58M41 138V164"/>`}
   </g>
   ${seats(spots, count)}
   ${cat && h`<g class="beast"><path d="M312 196C326 196 332 188 326 178"/><ellipse cx="303" cy="194" rx="18" ry="12.5"/><circle cx="283" cy="191" r="10.5"/><path d="M273.5 188L272 174L282 181ZM292.5 188L294 174L284 181Z"/><path class="shut" d="M277 191q2.2 2.4 4.4 0M285 191q2.2 2.4 4.4 0"/></g>`}
   ${dog && h`<g class="beast"><path d="M52 199Q60 197 59 189"/><ellipse cx="42" cy="199" rx="15" ry="9.5"/><circle cx="29" cy="193" r="9.5"/><ellipse class="ear" cx="20.5" cy="195" rx="4" ry="7.5" transform="rotate(12 20.5 195)"/><ellipse class="ear" cx="37.5" cy="195" rx="4" ry="7.5" transform="rotate(-12 37.5 195)"/><path class="shut" d="M24.5 192q1.8 2 3.6 0M30 192q1.8 2 3.6 0"/><circle class="nose" cx="29" cy="198" r="1.7"/></g>`}
-  <g class="nums">${Object.entries(num).map(([k, i]) => { const [x, y] = k === 'animals' && dog && !cat ? [66, 184] : SPOT[k]; return h`<circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y + 4.5}">${i}</text>`; })}</g></svg>`;
+  <g class="nums">${Object.entries(num).map(([k, i]) => { const [x, y] = k === 'animals' && dog && !cat ? [66, 184] : spotOf(k, d); return h`<circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y + 4.5}">${i}</text>`; })}</g></svg>`;
 }
 // Just the middle of the room, for choosing a kind of night.
 export const vignette = (scene, id) => { const [spots, art] = SCENE[scene] || SCENE.cards; return h`<svg class="plan on" viewBox="106 76 168 128" aria-hidden="true"><defs>${glow('g-' + id)}</defs><circle class="glow" cx="112" cy="80" r="120" fill="url(#${'g-' + id})"/><g class="ln">${tidy(art)}</g>${seats(spots, 5)}</svg>`; };

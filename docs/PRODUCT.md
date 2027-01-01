@@ -67,9 +67,9 @@ Queer elder millennial. That's the point of view behind the words and the choice
 
 ### 1. A guest needs a name, an email address and an answer
 
-No account, no password, no app, no phone number. Everything else is optional.
+No account, no password, no app, no phone number. Everything else is optional. Anyone tired of typing it can have their own browser fill in their usual answers, like a name, an allergy, or staying off the list. That's kept on their phone and never on the site, it's off until they ask for it, and one tap forgets it.
 
-- Checked by: `single-date reply`, `guest votes`, `bad email refused`, `an invite only insists on a name and an email`, `a guest sees where their emails go`, `a mistyped email can be put right`, `sharing an address gets a way forward`
+- Checked by: `usual answers fill in, and stay in the browser`, `single-date reply`, `guest votes`, `bad email refused`, `an invite only insists on a name and an email`, `a guest sees where their emails go`, `a mistyped email can be put right`, `sharing an address gets a way forward`
 - By eye: The invite explains itself to someone who has never seen one of these.
 
 ### 2. Never spam
@@ -81,15 +81,15 @@ Guests hear about what they said yes, maybe or no to, and nothing else: a confir
 
 ### 3. Guests' details stay with the host
 
-Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No trackers, nothing loaded from anyone else. If the host turns it on, the site counts how often its public pages are opened: the front page, About and the demo. It keeps the day, the page, which site the link was on, and a number. Never who opened them, and never an invite, a reply or anyone's own page. The host's own email shows only if they add one to show.
+Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No trackers, nothing loaded from anyone else. If the host turns it on, the site counts how often its public pages are opened: the front page, About and the demo. It keeps the day, the page, which site the link was on, and a number. Never who opened them, and never an invite, a reply or anyone's own page. The host's own email shows only if they add one to show. Who else is coming is only for people who might come: a "can't" sees how many, and no names.
 
-- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`, `before replying, only what the host settled shows`, `a hidden place hides the plan too`, `nothing is counted until the host says so`, `only public pages are counted`, `the count never says who`, `the host's phone can be left out`, `guests never get a counting cookie`, `the About page says what's counted`
+- Checked by: `someone who can't come doesn't see who can`, `and does if that changes`, `the same goes while a date is being picked`, `the usual answers never leave the browser`, `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`, `before replying, only what the host settled shows`, `a hidden place hides the plan too`, `nothing is counted until the host says so`, `only public pages are counted`, `the count never says who`, `the host's phone can be left out`, `guests never get a counting cookie`, `the About page says what's counted`
 
 ### 4. It forgets
 
-Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Names and answers stay on the host's list. Guests can delete all of it sooner, and a host who was expecting them gets one email saying so. The one exception is a guest's own choice: ask to see open events, and the site keeps their name, email and whose guest they were until they turn it off.
+Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Who invited whom goes at the same time. Names go a year after the event, and the host is left with how many came. Guests can delete all of it sooner, and a host who was expecting them gets one email saying so. The one exception is a guest's own choice: ask to see open events, and the site keeps their name, email and whose guest they were until they turn it off.
 
-- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`, `deleting a reply takes your name off the plan, and keeps what was settled`, `and a ride keeps nothing of its driver`, `a plan forgets who did what, with the emails`, `deleting a trip deletes its plan`, `deleting says what goes, and who hears`, `a deleted reply tells the host`
+- Checked by: `who invited whom is forgotten with the emails`, `names go after a year, and the count stays`, `and another engine's copy forgets them too`, `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`, `deleting a reply takes your name off the plan, and keeps what was settled`, `and a ride keeps nothing of its driver`, `a plan forgets who did what, with the emails`, `deleting a trip deletes its plan`, `deleting says what goes, and who hears`, `a deleted reply tells the host`
 
 ### 5. Changing your mind is easy, and doing damage isn't
 
@@ -99,9 +99,9 @@ A private link or a remembered phone can change an answer. Deleting things, stop
 
 ### 6. The invite answers the worry first
 
-Where to go, how to get there, what it's like, what there is to eat and drink, what it costs, how to leave. The picture shows only what the host said is true.
+Where to go, how to get there, what it's like, what there is to eat and drink, what it costs, how to leave. The picture shows only what the host said is true, and says it's a sketch. Steps are drawn as steps, and a bathroom only if there is one. When an invite doesn't mention stairs or animals, the host is told before it goes out, because guests would read silence as "none".
 
-- Checked by: `notes fit the trip`, `vibe and details show, blanks do not`, `floor plan draws only what is there`, `a patio is drawn outdoors`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`, `the picture has as many seats as the host does`
+- Checked by: `it says when stairs and animals haven't been mentioned`, `steps are drawn as steps, and a bathroom only if there is one`, `no rule mentions something that isn't there`, `notes fit the trip`, `vibe and details show, blanks do not`, `floor plan draws only what is there`, `a patio is drawn outdoors`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`, `the picture has as many seats as the host does`
 - By eye: The numbers on the picture match the list, and nothing overlaps or gets cut off.
 
 ### 7. No pressure, in any direction
@@ -113,23 +113,25 @@ No is a good answer and gets the warmest reply. No countdowns, no "Are you sure?
 
 ### 8. A host can pick a kind of night, pick a date and stop
 
-Templates do the writing. Options have character, and there's always room for your own words. Blanks don't show.
+Templates do the writing. A template can only guess, so every new invite gets one last look before it can be shared: the facts guests will plan around, a line each, already filled in. If they're right, that's one tap. Options have character, and there's always room for your own words. Blanks don't show.
 
-- Checked by: `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `a game test starts from video game night`, `and a tabletop one starts from board games`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
+A host can keep their own place: the address, directions, stairs and animals. It fills in the next invite at home. Change the place on an invite and the rest of it clears, so nobody's home address ends up on somebody else's party.
+
+- Checked by: `a new invite stops for one last look`, `nothing can be shared before it`, `it shows what guests will plan around, already filled in`, `changing something there changes the invite`, `and then it can be shared`, `saying it all looks right changes nothing, for every kind`, `the last look is short`, `a host's place is kept from the last look`, `and fills in the next one at home`, `unless they say not to`, `an outing never gets it`, `somewhere else means the home address doesn't come along`, `a place can be forgotten`, `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `a game test starts from video game night`, `and a tabletop one starts from board games`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
 - By eye: A new question has ready answers, and is easy to skip.
 
 ### 9. Safety, health and money are said plainly
 
-Sober options come first and never look like the lesser choice. Allergies, alcohol, THC, stairs and nudity get plain words. The site says who buys a ticket and what it costs. It never sells one or touches the money.
+Sober options come first and never look like the lesser choice. Allergies, alcohol, THC, stairs and nudity get plain words. The site says who buys a ticket and what it costs. It never sells one or touches the money. What it costs is said again right above the answer, for anyone who skipped to it, and a host who's buying is never made to sound like they're treating.
 
-- Checked by: `sober and THC options are both up front`, `THC is only in the heading when there is some`, `safety lines follow the right answers`, `guests see who buys, the cost and where the button goes`, `odd ticket links refused`, `guests can't mark themselves paid`, `two spots, five people at once, two get in`
+- Checked by: `the cost is said right above the answer`, `buying tickets never reads as a gift`, `sober and THC options are both up front`, `THC is only in the heading when there is some`, `safety lines follow the right answers`, `guests see who buys, the cost and where the button goes`, `odd ticket links refused`, `guests can't mark themselves paid`, `two spots, five people at once, two get in`
 - By eye: No jokes in a safety line, a price or a deadline.
 
 ### 10. Friends who host get a room, not the house
 
 They see and change only their own events. Everyone involved is told who runs the site and that they can see replies. The site's owner can step in, or take the keys back.
 
-- Checked by: `friend can't reach the owner's event`, `or copy its address and details`, `friends can't reach each other's`, `invite is in their name, and honest about whose site it is`, `email is from them, replies go to them`, `keys come back, and events cancel if asked`
+- Checked by: `a friend never sees the owner's place`, `and has one of their own`, `friend can't reach the owner's event`, `or copy its address and details`, `friends can't reach each other's`, `invite is in their name, and honest about whose site it is`, `email is from them, replies go to them`, `keys come back, and events cancel if asked`
 
 ### 11. Engines talk, but only when asked
 
@@ -142,14 +144,14 @@ One engine can read and answer another's invites. Nobody can push anything at an
 
 Free to run without email, about $5 a month plus a domain with it. Set up from a browser. Updates never lose an event or a reply. Nothing in the code belongs to one particular host.
 
-- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `the test copy says it's a test`, `the real one never does`, `every kind of invite can be made in the demo`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello waits to be asked and gets out of the way`
+- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `the test copy says it's a test`, `the real one never does`, `every kind of invite can be made in the demo`, `one tap from the front page opens an invite`, `the demo has the last look too`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello waits to be asked and gets out of the way`
 - By eye: No real person's name, address, domain or neighborhood in the code, the docs or the examples. The demo shows new features too, with a tip where one needs explaining. New features are off, or harmless, until someone turns them on. Prices quoted on the About page are still right.
 
 ### 13. It works on the phone in your hand
 
 Small, quick and readable in the dark. Replying works even with scripts turned off. Invites travel by text, from the host's own phone, so the link looks like an invitation when it lands. The site never texts anyone itself.
 
-- Checked by: `texting an invite fills in the message`, `a guest texts their own link`, `a texted link has a picture`, `one dropped visit can't break the site for the next person`, `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`, `the main button can be tapped on every kind of invite`
+- Checked by: `a texted link's card says when`, `texting an invite fills in the message`, `a guest texts their own link`, `a texted link has a picture`, `one dropped visit can't break the site for the next person`, `an invite is light enough for a bad signal`, `nothing scrolls sideways on a narrow screen`, `no server errors logged`, `the main button can be tapped on every kind of invite`
 - By eye: Look at every changed page at 390 pixels wide, light and dark. Date and time boxes behave on an iPhone.
 
 ### 14. The host's side is locked
@@ -235,7 +237,7 @@ Good ideas for some other product:
 - A meal planner. It links to ones that are good at it
 - A booking site. The plan links to wherever you book
 - A public listing of events, or a way to find strangers. Open events are only for people who've already been a guest here
-- A social network: no feeds, profiles, follower counts or chat
+- A social network: no feeds, public profiles, follower counts or chat. "Your place" and "Your usual" are notes to yourself, and nobody else can look at them
 - A mailing list or marketing tool
 - An app to install, or a service one company runs for everybody
 - Anything that scores, ranks or nags guests

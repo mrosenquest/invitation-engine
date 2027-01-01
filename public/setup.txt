@@ -82,7 +82,9 @@ They can stop here. Everything works except sending email.
 ## Finish
 
 Have them make a test invite, reply to it from a private browser tab with a second
-email address, pick a date, and see the "It's on" email arrive. Delete the test.
+email address, pick a date, and see the "It's on" email arrive. Each new invite asks
+for one last look at the facts before it can be shared. At home, leaving "Keep this as
+my place" checked saves typing the address and directions again. Delete the test.
 Then tell them to go invite someone.
 
 ## Letting friends host (optional, needs email)

@@ -1,7 +1,7 @@
 // Schema creates itself on first use, so a fresh clone needs no setup commands.
 import { loadPlan, publicPlan } from './trips.js';
 import { loadCosts, publicEstimate } from './costs.js';
-import { rid, validTz, startOf, endOf, details, gaming, DETAILS, REPEATS, validDate } from './util.js';
+import { rid, validTz, startOf, endOf, details, gaming, DETAILS, REPEATS, validDate, might } from './util.js';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, location TEXT NOT NULL,
@@ -55,7 +55,9 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   // place and nights: for stops along the way. budget: how the host wants costs worked out, as JSON. See costs.js.
   ['items', 'place', "TEXT NOT NULL DEFAULT ''"], ['items', 'nights', 'INTEGER NOT NULL DEFAULT 0'], ['events', 'budget', "TEXT NOT NULL DEFAULT '{}'"],
   // mins and ends: how long a role takes, and whether it's only the first and last day. days: which days someone took, or blank for all of them.
-  ['items', 'mins', 'INTEGER NOT NULL DEFAULT 0'], ['items', 'ends', 'INTEGER NOT NULL DEFAULT 0'], ['items', 'host_days', "TEXT NOT NULL DEFAULT ''"], ['item_people', 'days', "TEXT NOT NULL DEFAULT ''"]];
+  ['items', 'mins', 'INTEGER NOT NULL DEFAULT 0'], ['items', 'ends', 'INTEGER NOT NULL DEFAULT 0'], ['items', 'host_days', "TEXT NOT NULL DEFAULT ''"], ['item_people', 'days', "TEXT NOT NULL DEFAULT ''"],
+  // checked: the host has had a last look, so it can be shared. Anything made before there was one counts as looked at. place: a friend's own place, as JSON.
+  ['events', 'checked', 'INTEGER NOT NULL DEFAULT 1'], ['hosts', 'place', "TEXT NOT NULL DEFAULT ''"]];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   const tables = [...new Set(ADDED.map(([t]) => t))], cols = await Promise.all(tables.map(async (t) => (await db.prepare(`PRAGMA table_info(${t})`).all()).results.map((x) => x.name)));
@@ -127,7 +129,8 @@ export async function makeNext(db, ev, date) {
   return load(db, 'slug', slug);
 }
 export const isRepeat = (v) => REPEATS.some(([k]) => k === v);
-// What a guest (or a guest's own engine) is allowed to see. Emails and notes never appear here.
+// What a guest (or a guest's own engine) is allowed to see. Emails and notes never appear here. `replied` is the guest's own
+// reply, or false. Who else is coming is only for people who might come themselves.
 export function publicView(ev, s, origin, replied) {
   return {
     protocol: 1, url: `${origin}/e/${ev.slug}`, title: ev.title, description: ev.description, vibe: ev.vibe, host: ev.owner_name || s.host, site: ev.owner_name ? s.host : '', theme: ev.theme, tz: ev.tz, hours: ev.hours,
@@ -136,7 +139,7 @@ export function publicView(ev, s, origin, replied) {
     plusOnes: !!ev.plus_ones, minPeople: ev.min_people, open: ev.open, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, last, yes, maybe }) => ({ id, date, time, last: last || '', yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
     trip: ev.details.trip || '', plan: publicPlan(ev, s, replied), estimate: publicEstimate(ev, ev.owner_name || s.host, replied || !ev.hide_location),
-    showNames: !!ev.show_names, names: replied && ev.show_names ? ev.guests.filter((g) => g.listed).filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
+    showNames: !!ev.show_names, names: replied && ev.show_names && might(ev, replied) ? ev.guests.filter((g) => g.listed).filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
 }
 // What someone who wasn't invited sees of an open event. No link, address, directions, head count or names, and not
@@ -144,7 +147,7 @@ export function publicView(ev, s, origin, replied) {
 export const askView = (ev, s) => ({ ...publicView({ ...ev, hide_location: 1 }, s, '', false), url: '', next: '', description: '', location: ev.area, locationHidden: false, going: 0, maybes: 0, replies: 0, spots: 0, left: null, minPeople: 0, open: '', names: [], plan: [], estimate: null, options: ev.options.map((o) => ({ ...o, yes: 0, maybe: 0 })) });
 // Open events this person may ask about. Being on somebody's list comes from replying to them, and from saying yes to seeing these.
 export async function openTo(db, email, s, id) {
-  const rows = await all(db, `SELECT e.id FROM events e WHERE e.open <> '' AND e.cancelled = 0 AND e.purged = 0 AND COALESCE(e.owner, ?2) <> ?1
+  const rows = await all(db, `SELECT e.id FROM events e WHERE e.open <> '' AND e.checked = 1 AND e.cancelled = 0 AND e.purged = 0 AND COALESCE(e.owner, ?2) <> ?1
     AND EXISTS (SELECT 1 FROM known k WHERE k.email = ?1 AND (e.open = 'all' OR k.owner = COALESCE(e.owner, '')))
     AND NOT EXISTS (SELECT 1 FROM guests g WHERE g.event_id = e.id AND g.email = ?1)
     AND NOT EXISTS (SELECT 1 FROM asks a WHERE a.event_id = e.id AND a.email = ?1 AND a.status IN ('yes', 'no')) AND (?3 = 0 OR e.id = ?3) ORDER BY e.id DESC LIMIT 40`, email, (s.email || '').toLowerCase(), id || 0);

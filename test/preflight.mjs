@@ -33,14 +33,24 @@ const start = async (cwd) => {
   proc.stdout.on('data', (d) => { log += d; }); proc.stderr.on('data', (d) => { log += d; });
   for (let i = 0; i < 90; i++) { try { if ((await fetch(base + '/about')).ok) return; } catch {} await wait(500); } throw new Error('the site did not start');
 };
+// Every form on a page, sent back exactly as it arrived. Nothing else typed.
+const asIs = (t) => { const form = [];
+  for (const [tag] of t.matchAll(/<input[^>]*>/g)) { const at = (k) => { const v = tag.match(new RegExp(` ${k}="([^"]*)"`)); return v && unescape(v[1]); }, name = at('name'); if (!name || name === 'date' || (/type="(checkbox|radio)"/.test(tag) && !/ checked/.test(tag))) continue; form.push([name, at('value') ?? '']); }
+  for (const [, name, inner] of t.matchAll(/<select[^>]* name="(\w+)"[^>]*>([\s\S]*?)<\/select>/g)) form.push([name, unescape((inner.match(/value="([^"]*)" selected/) || inner.match(/value="([^"]*)"/))?.[1] ?? '')]);
+  for (const [, name, inner] of t.matchAll(/<textarea[^>]* name="(\w+)"[^>]*>([\s\S]*?)<\/textarea>/g)) form.push([name, unescape(inner)]);
+  return form; };
 const req = async (path, form, cookies = jar) => {
   const r = await fetch(base + path, { method: form ? 'POST' : 'GET', body: form && new URLSearchParams(form), redirect: 'manual', headers: { cookie: Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join('; '), ...(form && { origin: base }) } });
   for (const c of r.headers.getSetCookie()) { const [k, ...v] = c.split(';')[0].split('='); cookies[k] = v.join('='); }
-  return { status: r.status, to: r.headers.get('location') || '', text: await r.text(), h: r.headers };
+  const out = { status: r.status, to: r.headers.get('location') || '', text: await r.text(), h: r.headers };
+  // A new invite waits for a last look. Take it, changing nothing, the way a host in a hurry would.
+  if (path === '/host/new' && form && out.to.endsWith('/check') && !late) { const look = looks[out.to] = await req(out.to); await req(out.to, asIs(look.text)); }
+  return out;
 };
+const looks = {}; let late = false;
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), slugOf = (r) => r.to.match(/e\/(\w{10})/)?.[1];
 const unescape = (t) => t.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const pages = {}, DEMO = ['/demo', '/demo/new', '/demo/host', '/demo/host/settings', '/demo/host/visits', '/demo/host/invites/1', ...['soupnight2', 'patioday22', 'theshow222', 'campsite22', 'gamenite22', 'gogodraw22', 'roadtrip22'].map((x) => '/demo/host/e/' + x), '/demo/guest', '/demo/guest/i/thewalk222', '/demo/guest/e/100', '/demo/guest/e/200', '/demo/guest/e/800', '/demo/host/e/roadtrip22/costs', '/demo/guest/open/5', '/demo/guest/open/5?d=j-y'];
+const pages = {}, DEMO = ['/demo', '/demo/new', '/demo/host', '/demo/host/settings', '/demo/host/place', '/demo/host/visits', '/demo/host/invites/1', ...['soupnight2', 'patioday22', 'theshow222', 'campsite22', 'gamenite22', 'gogodraw22', 'roadtrip22'].map((x) => '/demo/host/e/' + x), '/demo/guest', '/demo/guest/i/thewalk222', '/demo/guest/e/100', '/demo/guest/e/200', '/demo/guest/e/800', '/demo/host/e/roadtrip22/costs', '/demo/guest/open/5', '/demo/guest/open/5?d=j-y'];
 try {
   let slug = null, sha = ''; try { sha = execFileSync('git', ['rev-parse', '--short', '--verify', `${ref}^{commit}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {}
   const past = {};
@@ -62,21 +72,18 @@ try {
   // 4. Real pages.
   const chooser = pages['/host/new'] = await req('/host/new'), kinds = [...new Set([...chooser.text.matchAll(/new\?t=(\w+)/g)].map((m) => m[1]))], broke = []; let made;
   for (const t of kinds) {
-    const page = pages[`/host/new?t=${t}`] = await req(`/host/new?t=${t}`), form = [];
-    // Send the form back exactly as it arrived, plus a date. Nothing else typed.
-    for (const [tag] of page.text.matchAll(/<input[^>]*>/g)) { const at = (k) => { const v = tag.match(new RegExp(` ${k}="([^"]*)"`)); return v && unescape(v[1]); }, name = at('name'); if (!name || name === 'date' || (/type="(checkbox|radio)"/.test(tag) && !/ checked/.test(tag))) continue; form.push([name, at('value') ?? '']); }
-    for (const [, name, inner] of page.text.matchAll(/<select[^>]* name="(\w+)"[^>]*>([\s\S]*?)<\/select>/g)) form.push([name, unescape((inner.match(/value="([^"]*)" selected/) || inner.match(/value="([^"]*)"/))?.[1] ?? '')]);
-    for (const [, name, inner] of page.text.matchAll(/<textarea[^>]* name="(\w+)"[^>]*>([\s\S]*?)<\/textarea>/g)) form.push([name, unescape(inner)]);
+    const page = pages[`/host/new?t=${t}`] = await req(`/host/new?t=${t}`), form = asIs(page.text);
     form.push(['date', day(12)]); if (t === 'blank' || t === 'out') form.push(['title', 'Something']);
     const last = form.filter(([k, v]) => k !== 'title' || v), r = await req('/host/new', last), s = slugOf(r);
-    if (s) { pages[`invite: ${t}`] = { ...await req(`/e/${s}`, null, {}), path: `/e/${s}` }; if (t !== 'blank' && t !== 'out') made = s; if (pages[`invite: ${t}`].status !== 200) broke.push(t); } else broke.push(t);
+    if (s) { pages[`last look: ${t}`] = looks[r.to]; pages[`invite: ${t}`] = { ...await req(`/e/${s}`, null, {}), path: `/e/${s}` }; if (t !== 'blank' && t !== 'out') made = s; if (pages[`invite: ${t}`].status !== 200) broke.push(t); } else broke.push(t);
   }
   check('every template makes an invite from just a date', kinds.length < 10 ? `only found ${kinds.length} kinds` : broke.join(', '));
   const invite = await req(`/e/${made}`, null, {}), ask = invite.text.match(/<form[^>]* class="reply">[\s\S]*?<\/form>/)?.[0] || '', needs = [...new Set([...ask.matchAll(/<(?:input|select|textarea)[^>]* required[^>]*>/g)].map(([t]) => t.match(/ name="(\w+)"/)?.[1]).filter((n) => n && n !== 'status'))];
   const bare = await req(`/e/${made}`, { name: 'Just this', email: 'just@example.com', status: 'yes' }, {});
   check('an invite only insists on a name and an email', (!ask && 'there is no reply form') || needs.filter((n) => n !== 'name' && n !== 'email').join(', ') || (bare.status !== 303 && 'a name, an email and a yes was not enough'));
-  pages['demo invite'] = await req('/demo/new', { t: 'book', title: 'Try it', hours: '2', oid: '', date: day(9), time: '19:00', scene: 'book', d_food: 'Toast' }, {}); pages['demo reply'] = await req('/demo/reply', { name: 'X' }, {});
-  for (const p of [...DEMO, '/demo/new?t=book', '/', '/about', '/mine', '/host', '/host/settings', '/host/visits']) pages[p] = await req(p);
+  const trying = { t: 'book', title: 'Try it', hours: '2', oid: '', date: day(9), time: '19:00', scene: 'book', d_food: 'Toast' }; pages['demo last look'] = await req('/demo/new', trying, {}); pages['demo invite'] = await req('/demo/new', { ...trying, looked: '1' }, {});
+  late = true; const waiting = (await req('/host/new', { t: 'dinner', out: '1', title: 'Somewhere nice', hours: '2', min_people: '2', tickets: 'buy', rule_cost: '1', oid: '', date: day(10), time: '19:00', scene: 'dinner', d_flow: "There's a reservation." })).to; late = false; pages['host, not looked over'] = await req(waiting.replace('/check', '')); pages['last look, buying tickets'] = await req(waiting); pages['demo reply'] = await req('/demo/reply', { name: 'X' }, {});
+  for (const p of [...DEMO, '/demo/new?t=book', '/', '/about', '/mine', '/usual', '/host', '/host/settings', '/host/place', '/host/visits']) pages[p] = await req(p);
   pages.reply = await req(bare.to, null, {}); await req(bare.to.split('?')[0], { name: 'Just this', status: 'no' }, {}); pages.no = await req(bare.to.split('?')[0] + '?m=no', null, {});
   // Open events need email switched on, and someone who has asked to see them.
   await req('/host/settings', { host: 'Host', tz: 'America/Chicago', email: 'host@example.com', from: 'invites@example.com', contact: 'hello@example.com', keep_days: '30' });
@@ -109,12 +116,12 @@ try {
   check('an invite is light enough for a bad signal', size > 160e3 && `${Math.round(size / 1e3)} KB, the most is 160`);
 
   // 5. Accessibility, in a real browser: every room, light and dark, with everything opened up.
-  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard', 'a host can stop within two screens', 'quick and everything both work', 'a safety line shows even when its part is closed', "a mistake opens the part it's in", 'nothing sticks out of a part that closes', 'the hello waits to be asked and gets out of the way', 'the main button can be tapped on every kind of invite'];
+  const CHECKS = ['passes WCAG AA', 'passes WCAG AAA where a machine can tell', 'everything you tap is thumb-sized', 'nothing scrolls sideways on a narrow screen', 'a guest can reply with only a keyboard', 'a host can stop within two screens', 'quick and everything both work', 'a safety line shows even when its part is closed', "a mistake opens the part it's in", 'nothing sticks out of a part that closes', 'the hello waits to be asked and gets out of the way', 'the main button can be tapped on every kind of invite', 'usual answers fill in, and stay in the browser', 'the last look is short'];
   let browser; try { const { chromium } = await import('playwright-core'), own = chromium.executablePath(); browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : existsSync(own) ? {} : { channel: 'chrome' }); } catch {}
   if (!browser) { skipped.push(...CHECKS); console.log('  skipped accessibility: no Chrome found. Install it, or put its path in CHROME.'); }
   else {
     const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), poll = slugOf(await req('/host/new', [['title', 'Which night?'], ['hours', '2'], ['oid', ''], ['date', day(12)], ['time', '19:00'], ['oid', ''], ['date', day(13)], ['time', '']]));
-    const urls = [...DEMO.map((u) => [u]), ['/demo/new?t=book'], ['/'], ['/about'], ['/mine'], ['/host/login'], ['/e/nothinghere'], ...Object.entries(pages).filter(([k]) => k.startsWith('invite: ')).map(([, r]) => [r.path]), [`/e/${poll}`], [bare.to.split('?')[0]], ['/host', 1], ['/host/settings', 1], ['/host/visits', 1], ['/host/new', 1], ['/host/new?t=concert', 1], ['/host/new?t=book', 1], [`/host/e/${made}`, 1], [`/host/e/${poll}`, 1], [`/host/e/${made}/edit`, 1], [passer], [passed], [`/host/e/${openSlugs[0]}`, 1], [`/e/${openSlugs[0]}`], [`/host/e/${openSlugs[1]}`, 1], [`/host/e/${openSlugs[1]}/edit`, 1], [`/e/${away}`], [going], [`/host/e/${away}`, 1], [`/host/e/${away}/edit`, 1], [`/host/e/${away}/costs`, 1], ['/host/new?t=getaway', 1], ['/mine', 2], ...ids.map((i) => [`/mine/open/${i}`, 2])];
+    const urls = [...DEMO.map((u) => [u]), ['/demo/new?t=book'], ['/'], ['/about'], ['/mine'], ['/usual'], ['/host/login'], ['/host/place', 1], [waiting, 1], [waiting.replace('/check', ''), 1], ['/e/nothinghere'], ...Object.entries(pages).filter(([k]) => k.startsWith('invite: ')).map(([, r]) => [r.path]), [`/e/${poll}`], [bare.to.split('?')[0]], ['/host', 1], ['/host/settings', 1], ['/host/visits', 1], ['/host/new', 1], ['/host/new?t=concert', 1], ['/host/new?t=book', 1], [`/host/e/${made}`, 1], [`/host/e/${poll}`, 1], [`/host/e/${made}/edit`, 1], [passer], [passed], [`/host/e/${openSlugs[0]}`, 1], [`/e/${openSlugs[0]}`], [`/host/e/${openSlugs[1]}`, 1], [`/host/e/${openSlugs[1]}/edit`, 1], [`/e/${away}`], [going], [`/host/e/${away}`, 1], [`/host/e/${away}/edit`, 1], [`/host/e/${away}/costs`, 1], ['/host/new?t=getaway', 1], ['/mine', 2], ...ids.map((i) => [`/mine/open/${i}`, 2])];
     const found = { AA: new Set(), AAA: new Set(), small: new Set(), wide: new Set() }, view = { width: 390, height: 844 };
     const guest = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }), owner = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }); await owner.addCookies(Object.entries(jar).filter(([k]) => k === 'host').map(([name, value]) => ({ name, value, url: base })));
     const G = await guest.newPage(), H = await owner.newPage(), regular = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }); await regular.addCookies([{ name: 'mine', value: reg.mine, url: base + '/mine' }]); const R = await regular.newPage();
@@ -135,7 +142,7 @@ try {
       if (at === 'status') await K.keyboard.press('Space'); else if (at === 'name') await K.keyboard.type('Keys Only'); else if (at === 'email') await K.keyboard.type('keys@example.com'); else if (at === 'go') { await K.keyboard.press('Enter'); await K.waitForURL('**/r/**', { timeout: 5000 }).catch(() => {}); break; }
     }
     check(CHECKS[4], !K.url().includes('/r/') && 'could not get from the top of the invite to a sent reply');
-    await H.setViewportSize(view); await H.goto(`${base}/host/new?t=concert`); const low = await H.evaluate(() => document.querySelector('.go').getBoundingClientRect().bottom + scrollY); check(CHECKS[5], low > view.height * 2 && `Create is ${Math.round(low)}px down`);
+    await H.setViewportSize(view); const deep = []; for (const t of kinds.filter((k) => k !== 'cabin')) { await H.goto(`${base}/host/new?t=${t}`); const low = await H.evaluate(() => document.querySelector('.go').getBoundingClientRect().bottom + scrollY); if (low > view.height * 2) deep.push(`on ${t}, Create is ${Math.round(low)}px down`); } check(CHECKS[5], deep.join(', ')); await H.goto(`${base}/host/new?t=concert`);
     const opened = (p) => p.evaluate(() => { const x = [...document.querySelectorAll('.fold:not(.own)')]; return `${x.filter((d) => d.open).length}/${x.length} ${[...document.querySelectorAll('[aria-pressed=true]')].map((b) => b.textContent)}`; }), a0 = await opened(H); await H.getByRole('button', { name: 'Everything', exact: true }).click(); await wait(100); const a1 = await opened(H);
     await G.setViewportSize(view); await G.goto(`${base}/e/${risky}`); const b0 = await opened(G), care0 = await G.locator('.closed').isVisible(); await G.getByRole('button', { name: 'Quick', exact: true }).click(); await wait(100); const b1 = await opened(G), care1 = await G.locator('.closed').isVisible();
     check(CHECKS[6], (a0 !== '0/8 Quick' || a1 !== '8/8 Everything' || b0 !== '1/1 Everything' || b1 !== '0/1 Quick') && [a0, a1, b0, b1].join(', ')); check(CHECKS[7], (care0 || !care1) && 'the edibles line is missing, or doubled');
@@ -152,6 +159,16 @@ try {
       const T = await (await browser.newContext({ viewport: view, hasTouch: true, isMobile: true })).newPage(), dead = [];
       for (const [k, r] of Object.entries(pages).filter(([k]) => k.startsWith('invite: '))) { await T.goto(base + r.path); const b = T.locator('a[href="#reply"]').first(); if (!await b.count()) continue; const x = await b.boundingBox(); await T.touchscreen.tap(x.x + x.width / 2, x.y + x.height / 2); await wait(80); if (!await T.evaluate(() => scrollY)) dead.push(k.slice(8)); }
       check(CHECKS[11], dead.slice(0, 5).join(', ')); }
+    { // A guest's usual answers: kept only when asked, filled in next time, changed on their own page, and gone when told.
+      const c = await browser.newContext({ viewport: view }), U = await c.newPage(), wrong = [], sent = [], box = (k) => U.locator(`#reply [name=${k}]`), keep = () => U.evaluate(() => localStorage.length); U.on('request', (x) => { if (x.method() === 'POST') sent.push(x.postData() || ''); });
+      const invites = Object.entries(pages).filter(([k]) => /^invite: (book|movie|games)$/.test(k)).map(([, x]) => base + x.path), reply = async (u, as) => { await U.goto(u); if (as) { await box('name').fill(as); await box('email').fill(`${as.toLowerCase()}@example.com`); } await U.locator('#reply span.yes').first().click(); };
+      await reply(invites[0], 'Plainly'); await U.locator('#reply .go').click(); await U.waitForURL('**/r/**'); if (await keep()) wrong.push('it kept something without being asked'); await c.clearCookies();
+      await reply(invites[1], 'Frequenta'); await U.locator('#reply details', { hasText: 'more' }).first().evaluate((d) => { d.open = true; }); await U.getByText("I don't eat meat", { exact: true }).click(); await U.getByText('I might be late', { exact: true }).click(); await box('unlisted').check(); await U.getByText('Fill this in for me next time').click(); await U.locator('#reply .go').click(); await U.waitForURL('**/r/**'); if (/usual|keep/i.test(sent.at(-1))) wrong.push('the site was told about it');
+      await c.clearCookies(); await U.goto(invites[2]); const got = [await box('name').inputValue(), await box('email').inputValue(), await U.locator('#reply [name=c_note]:checked').evaluateAll((x) => x.map((y) => y.value).join()), await box('unlisted').isChecked(), await U.locator('[data-filled]').isVisible(), await U.locator('[data-usual]').isVisible()].join('|'); if (got !== "Frequenta|frequenta@example.com|I don't eat meat.|true|true|false") wrong.push(`it filled in ${got}`);
+      await U.goto(invites[2] + '?new=1'); if (await box('name').inputValue()) wrong.push('it filled in a reply for somebody else'); await U.goto(`${base}/demo/guest/i/soupnight2`); if (await box('name').inputValue()) wrong.push('it turned up in the demo');
+      const before = sent.length; await U.goto(`${base}/usual`); await U.locator('[name=d_note]').fill('Allergic to peanuts.'); await U.locator('#usual .go').click(); if (!await U.getByText('Kept here, and nowhere else.').isVisible()) wrong.push('it did not say it was kept'); await U.goto(invites[2]); if (!/peanuts/.test(await box('d_note').inputValue())) wrong.push('their own words were lost');
+      await U.goto(`${base}/usual`); await U.getByRole('button', { name: 'Forget all of it' }).click(); if (await keep()) wrong.push('it was not forgotten'); if (sent.length !== before) wrong.push('the page sent something'); await U.goto(invites[2]); if (await box('name').inputValue()) wrong.push('it came back'); check(CHECKS[12], wrong.join(', ')); }
+    { const long = []; for (const t of kinds.filter((k) => looks[`/host/e/${pages[`invite: ${k}`]?.path.slice(3)}/check`])) { const at = pages[`invite: ${t}`].path.slice(3), d = new DatabaseSync(resolve(dir, readdirSync(dir).find((f) => f.endsWith('.sqlite') && !f.startsWith('metadata')))); d.exec('PRAGMA busy_timeout = 5000'); d.prepare('UPDATE events SET checked = 0 WHERE slug = ?').run(at); await H.goto(`${base}/host/e/${at}/check`); const low = await H.evaluate(() => document.querySelector('.go').getBoundingClientRect().bottom + scrollY); d.prepare('UPDATE events SET checked = 1 WHERE slug = ?').run(at); d.close(); if (process.env.SHOW) console.log(`     ${t}: ${(low / view.height).toFixed(2)} screens`); if (low > view.height * 2) long.push(`${t} is ${Math.round(low)}px`); } check(CHECKS[13], long.join(', ')); }
     await browser.close();
   }
 

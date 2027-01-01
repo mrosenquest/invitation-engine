@@ -12,7 +12,7 @@ Test every change with one question: *does this remove something a guest would h
 
 The signature. Every invite draws the room from what the host filled in.
 
-- Draw only what's true. No animals in the details, no animal on the plan.
+- Draw only what's true. No animals in the details, no animal on the plan. Steps are steps and a bathroom is a bathroom, and the line underneath says it's a sketch.
 - Numbers on the plan match the numbers in the list.
 - Seats fill as people reply. Eight seats, never more, and fewer if the host only has room for a few.
 - The lamp is dim until a guest replies, then it comes up. That's the one big animation. Don't add a second.
@@ -32,6 +32,8 @@ Each template changes what's in the middle of the room: a card table, easels in 
 ## Quick and everything
 
 Long pages fold. A closed part shows its name and what's inside, in the host's own words, so closed is a summary and never a mystery. One switch opens or closes the lot. The host's form asks for a name, a date and a place, then offers Create. Everything after that is a bonus.
+
+Then one last look, before anything can be shared. It's a list to read down, not a form to fill in: each fact on its own line in the words guests will see, closed unless it's blank. It asks about stairs and animals at home even when the host hasn't, and it never asks "Are you sure?"
 
 ## Going out
 
