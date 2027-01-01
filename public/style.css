@@ -147,12 +147,12 @@ footer svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-wid
 .fold>summary::after{content:"";position:absolute;right:.35rem;top:1.45rem;width:.6rem;height:.6rem;border:solid var(--fg);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}.fold[open]>summary::after{transform:rotate(-135deg);top:1.7rem}
 .fold h3,.fold>summary h2{margin:0;font:700 1.25rem/1.3 Corben,Georgia,serif}.fold>summary small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:.2rem;font-weight:400}.fold[open]>summary small{display:none}.full>summary small{display:block}.full>summary span{display:block;font-size:1rem;color:var(--fg)}.full>summary span+span{margin-top:.3rem}.full>summary .also{color:var(--soft);font-size:.9375rem}.fold.full[open]>summary small{display:none}
 .fold>div{padding:.25rem 0 1.25rem}.fold>div>:last-child{margin-bottom:0}.fold .reply{padding:0}.fold .reply h2{margin-top:.25rem}.fold.own{margin:1.5rem -.5rem;background:linear-gradient(var(--line) 0 0) bottom/calc(100% - 1rem) 1px no-repeat}
-.later{margin:1.75rem 0 2.25rem}.later p:has(>button){margin:0 0 .6rem}.later .hint{margin-bottom:1.25rem}.later>:last-child,.later>:last-child>:last-child{margin-bottom:0}
+.moved p{margin-bottom:.7rem}.moved form{margin:0}.later{margin:1.75rem 0 2.25rem}.later p:has(>button){margin:0 0 .6rem}.later .hint{margin-bottom:1.25rem}.later>:last-child,.later>:last-child>:last-child{margin-bottom:0}
 .closed{display:none;font-weight:600}.fold:not([open])+.closed,.fold:not([open])+.closed+.closed{display:block}.fold+.count,.fold+.closed+.count{margin-top:1.25rem}
 .depth{display:inline-flex;gap:.4rem;margin:0 0 1.25rem}.depth[hidden]{display:none}.depth [aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
 .go.last{margin-top:2rem}
 /* the last look: every word shows, because the point is to read it */
-.look .fold>summary small{display:block;font-size:1.0625rem;line-height:1.4;color:var(--fg)}.look .fold>summary h2{font-size:1.0625rem}.look .fold>summary{padding-block:.5rem}.look .fold>div{padding-bottom:.25rem}.look .fold .chips{margin-bottom:0}.look>.lead,.look>.hint{margin-bottom:.6rem}.look .keep{border-top:1px solid var(--line);padding-top:.6rem}
+.look .fold>summary small{display:block;font-size:1.0625rem;line-height:1.4;color:var(--fg)}.look .fold>summary h2{font-size:1.0625rem}.look .fold>summary{padding-block:.5rem}.look .fold>div{padding-bottom:.25rem}.look .fold .chips{margin-bottom:0}.look .chips div span{padding-inline:.75rem}.look .fold>summary{padding-right:1.75rem}.look>.lead,.look>.hint{margin-bottom:.6rem}.look .keep{border-top:1px solid var(--line);padding-top:.6rem}
 button[hidden],.banner[hidden]{display:none}
 .tallies dd{flex:none;font-variant-numeric:tabular-nums}.tallies dt{overflow-wrap:anywhere}
 

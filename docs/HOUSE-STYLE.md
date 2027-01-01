@@ -24,7 +24,7 @@ Each template changes what's in the middle of the room: a card table, easels in 
 
 - The template does the writing. A host should be able to pick a date and stop.
 - Name the thing people are quietly worried about, then remove it. "Steering assist carries no shame."
-- Video game nights are one kind of night, whatever's being played. The host says how many TVs and consoles there are, and names a few games. Guests can offer a console, a game or a controller. Turning up with nothing is always fine.
+- Video game nights are one kind of night, whatever's being played. The host says how many TVs and consoles there are, and names a few games. If the host likes, guests can offer a console, a game or a controller, and the invite says turning up with nothing is fine too.
 - A patio is still at home, so it keeps the floor plan, with a fence, a gate and a grill in place of the walls and the sofa.
 - Less common nights can be a variant, offered from inside the one they're closest to, like a game test from video game night or board games.
 - New ones go in `src/templates.js`, and new furniture in `src/plan.js`.
@@ -100,7 +100,7 @@ One per room, in `public/cards`: the wall, the lamp turned on, and "You're invit
 A dry, considerate host who has thought about this more than they'll admit. Queer, elder millennial, in bed at a reasonable hour. The longer version is in [PRODUCT.md](PRODUCT.md).
 
 - Say the useful thing first. A joke can follow if it's short.
-- Give permission. "Maybe is a fine answer."
+- Give permission, but only what's the site's to give. "Maybe is a real answer." Never say what a host will do, or what they're fine with. That's theirs to say, and a template's line counts only once they've seen it.
 - Say what's welcome, not what won't go wrong. "There's a quiet spot. Use it any time." Reassure once, where it matters, and trust people after that. If the description says come whenever, the rules don't have to. If a checkbox says it, the sentence above it can go.
 - Where there's a model, say something about consent. Keep it plain, short and friendly, with nothing that could be read two ways. "Please respect the model's boundaries."
 - Never coax. No "Don't miss out", no countdowns, no "Are you sure?"

@@ -1,7 +1,7 @@
 // Trips. An invite with a plan that everyone coming can add to, and that's allowed to change.
 // Each thing on the plan is an idea, settled, or off. Nothing is ever lost: taking something off can be undone.
 // Days are counted from the start of the trip, so when the dates move, the plan moves with them.
-import { priced, h, Raw, clock, when, webLink, startOf, TIME, gaming, bits, might } from './util.js';
+import { priced, h, Raw, clock, when, webLink, startOf, TIME, sharing, bits, might } from './util.js';
 import { all, one, run } from './db.js';
 import { insuranceView, toolsView } from './extras.js';
 import { GEAR, deckView } from './deck.js';
@@ -28,7 +28,7 @@ export const KINDS = {
 const ASIDE = new Set(['perk', 'been', 'drive', 'help']), ALONE = new Set(['drive', 'help']), WORK = new Set(['job', 'role']);
 const ROOMY = new Set(['ride', 'stay', 'perk']);
 // Which kinds of thing an event can hold, if any. Video game nights use the same list for who's bringing what.
-export const kindsOf = (d) => d?.trip ? KINDS : gaming(d) ? GEAR : null;
+export const kindsOf = (d) => d?.trip ? KINDS : sharing(d) ? GEAR : null;
 export const MOST_ITEMS = 80, MOST_EACH = 20;
 export const PLAN_SAID = {
   added: "It's on the page for everyone to see.", nolink: "Added. The link didn't look right, so it was left out.", edited: 'Changed.', editednolink: "Changed. The link didn't look right, so it was left out.", in: "You're down for it.", out: 'Taken back.',

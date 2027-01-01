@@ -46,6 +46,8 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   ['guests', 'fixed', 'INTEGER NOT NULL DEFAULT 0'],
   // listed: they were told other guests can see names, and didn't opt out. Anyone who wasn't told stays off the list.
   ['guests', 'listed', 'INTEGER NOT NULL DEFAULT 0'],
+  // moved: the date they said yes or maybe to, kept when the host picks a new one, until they say whether that works too.
+  ['guests', 'moved', "TEXT NOT NULL DEFAULT ''"],
   // open: '' for only who's invited, 'known' for this host's past guests, 'all' for anyone invited to something here. area: roughly where.
   ['events', 'open', "TEXT NOT NULL DEFAULT ''"], ['events', 'area', "TEXT NOT NULL DEFAULT ''"],
   // shareable: guests get their own link to pass along. via: the guest whose link this person used. Gone if that guest deletes their reply.
@@ -112,6 +114,8 @@ export async function load(db, where, val) {
   const by = Object.fromEntries(ev.guests.map((x) => [x.id, x]));
   for (const x of v.results) by[x.guest_id].votes[x.option_id] = x.answer;
   if (ev.details.trip || gaming(ev.details)) await loadPlan(db, ev);
+  // Made before hosts were asked about this. If guests are already bringing things, the list stays.
+  if (gaming(ev.details) && !ev.details.gear && ev.items.length) ev.details.gear = 'yes';
   if (ev.details.trip) await loadCosts(db, ev);
   return tally(ev);
 }

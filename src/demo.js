@@ -185,7 +185,7 @@ export async function demo(c, path, method, kit) {
     if (error || back) return show(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at, action, mail: true, error: back ? '' : error }), 'host', 'new', { open: false }, error && !back ? 400 : 200);
     const typed = [...f].filter(([k, v]) => typeof v === 'string' && k !== 'looked').slice(0, 300);
     // The last look comes between making it and sharing it, here as well. Whatever it asks about isn't carried along, so the new answers win.
-    if (!f.has('looked')) { const asked = V.askedOn(e); return show(V.checkPage(e, { at, action, keep: e.details.out ? undefined : e.location === PLACE.location, hidden: typed.filter(([k]) => !asked.has(k)) }), 'host', 'check', { open: false }); }
+    if (!f.has('looked')) { const asked = V.askedOn(e); return show(V.checkPage({ ...e, items: (TEMPLATES[e.t]?.plan || []).filter((_, i) => e.start?.includes(i)).map(([kind, title]) => ({ kind, title, state: 'set' })) }, { at, by: HOST, action, keep: e.details.out ? undefined : e.location === PLACE.location, hidden: typed.filter(([k]) => !asked.has(k)) }), 'host', 'check', { open: false }); }
     const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [], items: [], news: [], costs: [], budget: '{}' });
     return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, keep: 30, demo: V.demoTop(HOST, typed) }), 'host', '');
   }
@@ -228,7 +228,7 @@ export async function demo(c, path, method, kit) {
     if (a === 'drive' && /^[0-4]$/.test(f.get('hours'))) return then(at, 'ticked', [(who === 'host' ? 'g' : 'b') + ev.id, f.get('hours')]);
     if (a === 'help') return then(at, 'ticked', [(who === 'host' ? 'm' : 'n') + ev.id, f.get('on') ? 'y' : 'n']);
     if (a === 'seen') return then(at, 'ticked', ['u' + ev.id, 'y']); if (!i) return then(at, 'kept'); return yes ? then(at, 'ticked', [(who === 'host' ? 'h' : 'i') + i.id, yes]) : set && who === 'host' ? then(at, 'ticked', ['q' + i.id, set]) : then(at, 'kept'); };
-  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell|costs)$/))) { const ev = bySlug(m[1]); return !ev || !(ev.details.trip || (m[2] === 'plan' && gaming(ev.details))) ? missing() : m[2] === 'costs' ? (post ? then(`/demo/host/e/${m[1]}/costs`, 'kept') : show(V.costsPage(ev, s, { at: '/host' }), 'host', 'host/costs')) : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
+  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell|costs)$/))) { const ev = bySlug(m[1]); return !ev || !(ev.details.trip || (m[2] === 'plan' && sharing(ev.details))) ? missing() : m[2] === 'costs' ? (post ? then(`/demo/host/e/${m[1]}/costs`, 'kept') : show(V.costsPage(ev, s, { at: '/host' }), 'host', 'host/costs')) : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
 
   /* being a guest */
   const mine = (ev) => ev.guests.find((g) => g.id === ev.id * 100), fresh = evs.find((e) => e.id === 4 && !e.cancelled && !mine(e)), openEv = evs.find((e) => e.open && !e.cancelled && !mine(e) && !did.has(`a${e.id * 100 + 90}`));
