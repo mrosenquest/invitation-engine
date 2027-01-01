@@ -31,6 +31,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS costs (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, item_id INTEGER UNIQUE REFERENCES items(id) ON DELETE CASCADE, label TEXT NOT NULL, low INTEGER, high INTEGER, per TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'guess', pays TEXT NOT NULL DEFAULT '', was TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
   // How often the public pages got opened. Never who by. See visits.js.
   `CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, page TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, page, source))`,
+  // Templates hosts made for themselves. owner: '' for whoever runs the site, or a friend's email. data is JSON, and only clean() in shelf.js says what's in it.
+  `CREATE TABLE IF NOT EXISTS templates (k TEXT PRIMARY KEY, owner TEXT NOT NULL, data TEXT NOT NULL, created INTEGER NOT NULL, changed INTEGER NOT NULL)`,
 ];
 const PRIVATE = new Set(['map', 'link', 'dest', 'miles', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
 let ready = false;

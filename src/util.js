@@ -79,12 +79,14 @@ export const might = (ev, g) => ev.final ? g.status === 'yes' || g.status === 'm
 export const HOUSE = ['map', 'access', 'animals', 'train', 'bus', 'bike', 'car', 'door', 'home'];
 // The last look before an invite can be shared: the parts guests plan around. Stairs and animals are asked about at home even
 // when they're blank, because a thorough-looking invite that doesn't mention them reads as "none". How many people, plus ones and the
-// guest list are on it every time, since a template sets those too and the host may never have opened that part of the form.
+// guest list are on it every time, since a template sets those too and the host may never have opened that part of the form. A host's
+// own template can also make it repeat, let guests pass it along, or carry ticket notes and what's on deck. Those show when they're set.
 const PLANS_AROUND = ['access', 'animals', 'food', 'drinks', 'space', 'flow', 'meet', 'after'], PLEDGES = new Set(['leave', 'late', 'quiet', 'cost', 'bail']);
 export function toCheck(ev) {
   const d = ev.details || {}, out = !!d.out;
   return { keys: PLANS_AROUND.filter((k) => fits(k, out) && (d[k] || k === 'access' || k === 'animals')), pledges: rulesOf(d).filter(([k]) => PLEDGES.has(k)),
-    money: !!(d.tickets || d.price || (out && !d.trip)), hours: !d.trip && ev.options.some((o) => o.time) };
+    money: !!(d.tickets || d.price || (out && !d.trip)), hours: !d.trip && ev.options.some((o) => o.time),
+    repeat: !!ev.repeat && !d.trip, pass: !!ev.shareable, tix: !!d.tix, deck: gaming(d) && !!(+d.tvs || +d.consoles || d.systems || d.games) };
 }
 export const rulesOf = (d) => { const on = new Set(String(d?.rules || '').split(',')); return RULES.filter(([k]) => on.has(k)); };
 export const REPEATS = [['', "Doesn't repeat"], ['week', 'Every week'], ['two', 'Every other week'], ['month', 'Every month, same weekday']];

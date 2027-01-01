@@ -234,6 +234,13 @@ A camping trip can have roles, each saying what it covers and about how long it 
 - Checked by: `a camping trip starts with roles, each with its daily time`, `a role can be taken for just some days`, `the plan says which days are still open`, `anyone can add their own role`, `a helper needs no job`, `keeping it loose leaves the roles out`, `switching back loses nothing`, `someone who can't come frees their days`
 - By eye: With six roles and nobody signed up, it still reads as an offer.
 
+### 25. Hosts can keep their own kind of night
+
+A host can make a template from a built-in one, from something they've hosted, or from nothing, and change every part of it. It holds what's true every time: the vibe, the food, the rules, the room, the answers on offer. It never holds a date, an address, directions, a price, a link, or anything a guest said or added. At home, stairs and animals come from "Your place". Nobody else using the site is shown it, and it goes when a friend's keys do. An invite made from one still gets its last look, and anything the template set that the host would have to live up to is on it, like repeating every week or letting guests pass it along. Changing a template never changes an invite. Searching happens on the page, so nothing typed goes anywhere.
+
+- Checked by: `a host can keep a template of their own`, `and it fills in the next invite, last look and all`, `the last look says everything a template of theirs can set`, `and agreeing to it changes nothing`, `and any of it can be turned down there`, `a last look that was open before the update leaves those alone`, `a template that sets everything still fits on two screens`, `a mistake on the way keeps its answers on offer`, `a template keeps nothing about one night`, `a template keeps nothing about one night, going out`, `or anything a guest added`, `changing or deleting one leaves invites alone`, `nobody else sees a host's templates`, `a friend's templates go with their keys`, `forty templates is the most, and nothing typed is lost`, `any kind of night can become a template, and loses nothing`, `every kind of night says what it can be found by`, `typing finds a kind of night, and says why`, `the builder finds answers from every template`
+- By eye: Someone with six templates can still pick a kind of night quickly, and someone with none is never made to feel they should have one.
+
 ## What it isn't
 
 Good ideas for some other product:

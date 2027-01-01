@@ -15,6 +15,8 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Perks and local knowledge.** Somebody has hotel status, somebody's been before. There's a place to say so.
 - **Tickets, without the group chat.** Say who's buying, what it costs, where and by when. Guests check off that they've got theirs, or you check off who's paid you back. Set how many spots there are. The site never sells tickets or touches money.
 - **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
+- **Templates of your own.** Start from any kind of night, something you've hosted, or nothing, and set every part of it: what's picked, what's only offered, the rules, the room. It's at the top of your list next time. Dates, addresses, prices and guests never go in one.
+- **Find it by typing.** "Soup", "quiet" or "subtitles" finds the right kind of night, and says why it matched.
 - **Text it from your own phone.** One button opens Messages with the invite written. It comes from you, not a strange number, and the link shows up with a picture.
 - **Quick or thorough.** Hosts can pick a date and stop, or open everything and fuss. Guests can read it all, or skip to answering.
 - **One last look.** Before an invite can be shared, you see the facts guests will plan around, a line each, already filled in, along with who can come and who sees who. Right? One tap. Wrong? Change it there.

@@ -6,7 +6,8 @@ import { demo, dinner } from './demo.js';
 import { change, letGo, forgetPlanOf, purgePlan, startPlan, startRoles, datesMoved, carsOf, planFor, PLAN_SAID, kindsOf } from './trips.js';
 import { changeCosts } from './costs.js';
 import { count, tallyUp, SKIP } from './visits.js';
-import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
+import { unpack, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
+import { MINE, MOST_KEPT, clean as tidy, fromEvent, fromForm as templateFrom, shelf, mine as kept, keep, rewrite, toss } from './shelf.js';
 
 const HEADERS = {
   'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'same-origin', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex',
@@ -24,7 +25,7 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', cargone: "Saved. Your ride is off the plan, and anyone who had a seat will see that on their page.", fixed: 'Changed. A fresh link is on its way to your inbox.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', kept: 'Kept. It fills itself in next time you have people over.', forgot: 'Forgotten. Invites you already made keep what they say.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', later: "Done. When there's something you can ask about, it'll be with all your invites.", openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', cargone: "Saved. Your ride is off the plan, and anyone who had a seat will see that on their page.", fixed: 'Changed. A fresh link is on its way to your inbox.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Thanks for letting us know. Hope to see you another time.", created: 'Your invite is ready to share.', kept: 'Kept. It fills itself in next time you have people over.', forgot: 'Forgotten. Invites you already made keep what they say.', shelved: "Kept. It's at the top of the list when you make an invite.", rewritten: 'Saved. Invites you already made keep what they say.', tossed: 'Deleted. Invites you already made keep what they say.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back.', later: "Done. When there's something you can ask about, it'll be with all your invites.", openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
 
 // Says how many people just got an email, so nobody has to wonder or send it twice.
 const heard = (url) => { const m = url.searchParams.get('m'), n = int(url.searchParams.get('n'), 0, 300), who = n === 1 ? '1 person' : `${n} people`; return !n ? MSG[m] : m === 'sent' ? `On its way to ${who}.` : `${MSG[m] || ''} Emailed ${who}.`.trim(); };
@@ -456,7 +457,7 @@ async function signedIn(req, env, s) {
   return !!sig && +exp > Date.now() && same(sig, await sign(env, s, exp));
 }
 function readEvent(f) {
-  const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(join(f.getAll('c_vibe'), f.get('d_vibe') ?? f.get('vibe'), ', '), 160), t: TEMPLATES[f.get('t')] ? f.get('t') : '', details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, k === 'scene' ? (SCENES.some(([x]) => x === f.get('scene')) ? f.get('scene') : '') : k === 'map' ? oneLine(f.get('d_map'), 200) : k === 'rules' ? RULES.filter(([r]) => f.get('rule_' + r)).map(([r]) => r).join(',')   : str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'), open: ['known', 'all'].includes(f.get('open')) ? f.get('open') : '', area: oneLine(f.get('area'), 80), shareable: +!!f.get('shareable'),
+  const e = { title: oneLine(f.get('title'), 100), description: str(f.get('description'), 3000), vibe: oneLine(join(f.getAll('c_vibe'), f.get('d_vibe') ?? f.get('vibe'), ', '), 160), t: TEMPLATES[f.get('t')] || MINE.test(f.get('t')) ? f.get('t') : '', details: details(Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene'].map((k) => [k, k === 'scene' ? (SCENES.some(([x]) => x === f.get('scene')) ? f.get('scene') : '') : k === 'map' ? oneLine(f.get('d_map'), 200) : k === 'rules' ? RULES.filter(([r]) => f.get('rule_' + r)).map(([r]) => r).join(',')   : str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200)]))), location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), show_names: +!!f.get('show_names'), plus_ones: +!!f.get('plus_ones'), open: ['known', 'all'].includes(f.get('open')) ? f.get('open') : '', area: oneLine(f.get('area'), 80), shareable: +!!f.get('shareable'),
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
   const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
@@ -526,7 +527,7 @@ async function hosts(c) {
     const h = await one(db, 'SELECT * FROM hosts WHERE email = ?', email); if (!h) return go('/host/settings');
     if (f.get('cancel')) for (const ev of await owned(db, email)) if (!ev.over && !ev.cancelled) { await run(db, 'UPDATE events SET cancelled = 1, seq = seq + 1 WHERE id = ?', ev.id); await tellAll(c, await load(db, 'id', ev.id), 'cancelled'); await tellAskers(c, ev); }
     // Whatever's left still happens, but nothing new gets made.
-    await db.batch([db.prepare("UPDATE events SET repeat = '' WHERE owner = ?").bind(email), db.prepare('DELETE FROM hosts WHERE email = ?').bind(email)]);
+    await db.batch([db.prepare("UPDATE events SET repeat = '' WHERE owner = ?").bind(email), db.prepare('DELETE FROM hosts WHERE email = ?').bind(email), db.prepare('DELETE FROM templates WHERE owner = ?').bind(email)]);
     return go('/host/settings?m=removed');
   }
   const name = oneLine(f.get('name'), 60);
@@ -562,10 +563,35 @@ function lookedOver(f, ev) {
   const t = toCheck(ev), d = { ...ev.details }; for (const k of t.keys) d[k] = str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200);
   const off = new Set(t.pledges.map(([k]) => k).filter((k) => !f.get('rule_' + k))); d.rules = rulesOf(d).map(([k]) => k).filter((k) => !off.has(k)).join(',');
   if (t.money) { d.tickets = str(f.get('tickets'), 10); d.price = oneLine(f.get('price'), 60); if (!hostBuys(d)) delete d.pay; if (!d.tickets || d.tickets === 'door') delete d.buyby; }
-  const e = { hours: t.hours ? Math.min(72, Math.max(0.5, Number(f.get('hours')) || ev.hours)) : ev.hours, min_people: ev.min_people, plus_ones: ev.plus_ones, show_names: ev.show_names };
+  const e = { hours: t.hours ? Math.min(72, Math.max(0.5, Number(f.get('hours')) || ev.hours)) : ev.hours, min_people: ev.min_people, plus_ones: ev.plus_ones, show_names: ev.show_names, shareable: ev.shareable, repeat: ev.repeat };
   // An unchecked box sends nothing, so `who` says the question was asked.
   if (f.has('who')) { d.spots = str(f.get('spots'), 3); Object.assign(e, { min_people: int(f.get('min_people'), 0, 500), plus_ones: +!!f.get('plus_ones'), show_names: +!!f.get('show_names') }); }
+  if (t.pass && f.has('passing')) e.shareable = +!!f.get('shareable');
+  if (t.repeat && f.has('repeat')) e.repeat = isRepeat(f.get('repeat')) ? f.get('repeat') : '';
+  if (t.tix && f.has('d_tix')) d.tix = str(join(f.getAll('c_tix'), f.get('d_tix')), 1200);
+  if (t.deck && f.has('tvs')) Object.assign(d, { tvs: str(f.get('tvs'), 2), consoles: str(f.get('consoles'), 2), systems: str(join(f.getAll('c_systems'), f.get('d_systems')), 1200), games: str(join(f.getAll('c_games'), f.get('d_games')), 1200) });
   return { ...e, details: details(d) };
+}
+/* ---------- templates of their own ----------
+   Made from a built-in one, an event of theirs, another of theirs, or nothing. See shelf.js for what one can hold. */
+async function templates(c, path, method, who, { own, template, msg }) {
+  const { req, env, url } = c, db = env.DB, home = `${who.at}/templates`, say = (m) => go(`${home}?m=${m}`), m = path.match(/^\/(my_[a-z0-9]{10})(\/delete)?$/);
+  if (path === '') return html(V.shelfPage(await shelf(db, who.owner), { at: who.at, msg }));
+  const was = m && await kept(db, who.owner, m[1]); if (path !== '/new' && !was) return missing();
+  if (m?.[2]) { if (method !== 'POST') return go(`${home}/${was.key}`); await toss(db, who.owner, was.key); return say('tossed'); }
+  const o = { at: who.at, action: home + path, was };
+  if (method === 'GET') {
+    if (was) return html(V.builder(was, o));
+    const from = await own(url.searchParams.get('from')), key = url.searchParams.get('t'), tpl = !from && key && await template(key);
+    if (from) return html(V.builder(fromEvent(from), { ...o, from: from.title }));
+    if (!key || (!tpl && key !== 'blank' && key !== 'out')) return html(V.chooser(who.at, await shelf(db, who.owner), true));
+    // It needs a name of its own, or there'd be two of the same on the list.
+    return html(V.builder(tpl ? { ...tidy(tpl), name: '' } : tidy({ out: key === 'out' }), { ...o, like: tpl?.name }));
+  }
+  const f = await req.formData(), { e } = readEvent(f), t = templateFrom(e, f), again = (error) => html(V.builder(t, { ...o, error }), 400);
+  if (!t.name) return again('Give it a name.');
+  if (was) { await rewrite(db, who.owner, was.key, t); return say('rewritten'); }
+  return await keep(db, who.owner, t) ? say('shelved') : again(`You have ${MOST_KEPT} already, which is the most one person can keep. Delete one you don't use, then come back.`);
 }
 // Making and running events. `who.owner` is null for the site's owner, or a friend's email.
 // Every event a friend can name goes through own(), which only finds their own.
@@ -580,22 +606,25 @@ async function events(c, path, method, who) {
     const d = Object.fromEntries(HOUSE.map((k) => [k, k === 'map' ? oneLine(f.get('d_map'), 200) : str(join(f.getAll('c_' + k), f.get('d_' + k)), 1200)]));
     await keepPlace(db, who, { location: oneLine(f.get('location'), 300), hide_location: +!!f.get('hide_location'), details: details(d) }); return go(`${who.at}/place?m=kept`);
   }
+  // A template is one of the built-in ones, or one this host made.
+  const template = async (key) => Object.hasOwn(TEMPLATES, key) ? TEMPLATES[key] : await kept(db, who.owner, key);
+  if (path === '/templates' || path.startsWith('/templates/')) return templates(c, path.slice('/templates'.length), method, who, { own, template, msg });
   if (path === '/new') {
-    if (method === 'GET') { const from = await own(url.searchParams.get('from')), key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out, asked = url.searchParams.get('place'), spot = !from && !out && await own(asked), at = spot && !spot.details.out && spot;
+    if (method === 'GET') { const from = await own(url.searchParams.get('from')), key = url.searchParams.get('t'), tpl = key && await template(key), out = key === 'out' || !!tpl?.out, asked = url.searchParams.get('place'), spot = !from && !out && await own(asked), at = spot && !spot.details.out && spot;
       const mine = !from && !at && !out && key && asked !== 'none' && await placeOf(db, s, who);
       const last = !from && !at && !mine && !out && !await placeOf(db, s, who) && await one(db, "SELECT slug, title FROM events WHERE owner IS ? AND (location <> '' OR details <> '{}') AND details NOT LIKE '%\"out\":\"1\"%' ORDER BY id DESC LIMIT 1", who.owner);
-      if (!from && !at && !key) return html(V.chooser(who.at));
-      const base = fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} };
+      if (!from && !at && !key) return html(V.chooser(who.at, await shelf(db, who.owner)));
+      const base = (tpl && unpack(tpl, key)) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} };
       // The house stays the same from one night to the next. The food and the plan don't.
       if (at) { const { food, drinks, flow, bring, rules, scene, ...house } = at.details; base.details = { ...base.details, ...house }; base.location = at.location; base.hide_location = at.hide_location; }
       if (mine) { base.details = { ...base.details, ...mine.details }; base.location = mine.location; base.hide_location = mine.hide_location; }
       return html(editor(from ? { ...from, details: { ...from.details, buyby: '' }, options: [{ date: '', time: (from.final || from.options[0])?.time || '' }], chosen: null } : base, { at: who.at, action: who.at + '/new', back: who.at, last, kept: mine && HAS(mine) })); }
-    let { e, error } = readEvent(await req.formData()); if (!e.details.out) elsewhere(e, await placeOf(db, s, who)); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', error, back: who.at }), 400);
-    if (who.owner && (await owned(db, who.owner)).filter((x) => !x.over && !x.cancelled).length >= MOST) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', back: who.at, error: `You already have ${MOST} coming up, which is the most one person can host here.` }), 400);
+    let { e, error } = readEvent(await req.formData()); e.tpl = await template(e.t); e.more = e.tpl?.more; if (!e.details.out) elsewhere(e, await placeOf(db, s, who)); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(editor(e, { at: who.at, action: who.at + '/new', error, back: who.at }), 400);
+    if (who.owner && (await owned(db, who.owner)).filter((x) => !x.over && !x.cancelled).length >= MOST) return html(editor(e, { at: who.at, action: who.at + '/new', back: who.at, error: `You already have ${MOST} coming up, which is the most one person can host here.` }), 400);
     const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, owner, owner_name, checked, ${COLS}) VALUES (?,?,?,?,?,?,0,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), who.owner, who.name, ...COLS.map((k) => col(e, k)));
     await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time, last) VALUES (?,?,?,?)').bind(row.id, o.date, o.time, o.last)));
     if (e.options.length === 1) await run(db, 'UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = ?1) WHERE id = ?1', row.id);
-    if (e.details.trip) await startPlan(db, row.id, (TEMPLATES[e.t]?.plan || []).filter((_, i) => e.start.includes(i)));
+    if (e.details.trip) await startPlan(db, row.id, (e.tpl?.plan || []).filter((_, i) => e.start.includes(i)));
     if (e.details.style === 'roles') await startRoles(db, row.id);
     return go(`${who.at}/e/${slug}/check`);
   }
@@ -626,7 +655,7 @@ async function events(c, path, method, who) {
     if (ev.checked || ev.cancelled) return go(home);
     const place = !ev.details.out && await placeOf(db, s, who);
     if (method === 'GET') return html(V.checkPage(ev, { at: who.at, action: home + '/check', edit: home + '/edit', keep: ev.details.out ? undefined : !place || same_(place.location) === same_(ev.location) }));
-    const f = await req.formData(), e = lookedOver(f, ev); await run(db, 'UPDATE events SET details = ?, hours = ?, min_people = ?, plus_ones = ?, show_names = ?, checked = 1, seq = seq + 1 WHERE id = ?', JSON.stringify(e.details), e.hours, e.min_people, e.plus_ones, e.show_names, ev.id);
+    const f = await req.formData(), e = lookedOver(f, ev); await run(db, 'UPDATE events SET details = ?, hours = ?, min_people = ?, plus_ones = ?, show_names = ?, shareable = ?, repeat = ?, checked = 1, seq = seq + 1 WHERE id = ?', JSON.stringify(e.details), e.hours, e.min_people, e.plus_ones, e.show_names, e.shareable, e.repeat, ev.id);
     const house = { location: ev.location, hide_location: ev.hide_location, details: pickHouse(e.details) };
     if (f.get('keep_place') && !ev.details.out && HAS(house)) await keepPlace(db, who, house);
     return go(`${home}?m=created`);

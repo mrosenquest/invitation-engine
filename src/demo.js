@@ -2,7 +2,8 @@
 // and it never touches the database. Whatever a visitor does is carried along in the page's address and nowhere else.
 import { h, endOf, startOf } from './util.js';
 import { tally, bySoon, publicView, askView, replyView } from './db.js';
-import { fromTemplate, TEMPLATES } from './templates.js';
+import { fromTemplate, unpack, TEMPLATES } from './templates.js';
+import { clean, fromEvent, fromForm as templateFrom } from './shelf.js';
 import * as V from './views.js';
 import { planFor } from './trips.js';
 import { ROLES } from './roles.js';
@@ -11,13 +12,16 @@ import { addUp, dayIn } from './visits.js';
 
 // The pretend host's own place, the same one everywhere in here.
 const PLACE = { location: '12 Example St', hide_location: 0, details: { map: '12 Example St', access: 'A few steps up.\nBathroom on the main floor.', animals: 'A cat who will ignore you.', train: 'Two blocks from the station. Use the north exit.' } };
+// The pretend host has made one template. Anything a visitor makes is shown back to them and then forgotten, like the rest.
+export const SHELF = [{ ...clean({ name: 'Puzzle night', line: 'A thousand pieces, no deadline.', vibe: 'Quiet on purpose, warm lamps', theme: 'plum', scene: 'craft', hours: 3, min: 2, rules: 'leave,circle', about: "One big puzzle on the table. Sit down, find an edge piece, and talk if you feel like it.",
+  d: { space: ['One big table.'], flow: ['Drift in whenever.', "We stop when it's done, or at ten."], food: ['Snacks, the good kind.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { flow: ['Somebody else can have the last piece.'], bring: ['A puzzle to swap.'] } }), key: 'my_puzzles222' }];
 const ORIGIN = 'https://invite.example.com', HOST = 'Sam', YOU = 'Jules', YOUR = 'jules@example.com';
 const S = { host: HOST, from: 'invites@example.com', email: 'sam@example.com', alerts: '1', keep_days: '30' };
 const SAID = {
   replied: `Got it. Switch to Host up top, and you'll see your answer land on ${HOST}'s side.`, saved: `Changed. Switch to Host to see it from ${HOST}'s side.`,
   asked: `Asked. That was the hard part. Switch to Host to see it arrive, and to answer it yourself.`, undone: 'Taken back.', openoff: "Done. You won't see those here.", openon: "Things you can ask to come to will show up here. We won't email you about them.",
   letin: "They're in. On the real one, an email with the details is on its way to them.", passed: 'Taken care of. On the real one, they just got a kind note you never had to write.', locked: 'Date set. On the real one, everyone who replied just got an email with a calendar file.',
-  sent: 'On the real one, that just went to your guests by email.', cancelled: 'Event canceled. On the real one, guests just got an email.', deleted: 'Deleted.', removed: 'Removed.', ticked: 'Noted.', kept: "On the real one, that's saved. Here, nothing is.", mail: 'On the real one, an email is on its way.',
+  sent: 'On the real one, that just went to your guests by email.', cancelled: 'Event canceled. On the real one, guests just got an email.', deleted: 'Deleted.', removed: 'Removed.', ticked: 'Noted.', kept: "On the real one, that's saved. Here, nothing is.", shelved: "On the real one, that'd be at the top of your list from now on. Here, nothing is saved.", mail: 'On the real one, an email is on its way.',
 };
 
 /* ---------- what's happened so far: "s100-yes_a501-no" ---------- */
@@ -119,6 +123,12 @@ export const TIPS = {
   'host/settings': [['<h2 id="hosts">Friends who can host</h2>', "What's a set of keys?", 'Add a friend here and they can make events on your site, in their own name, from their own page. No password, nothing to install. You can take the keys back any time.']],
   'host/place': [['<main class="wrap">', 'Who can see this?', "Only you, until it's on an invite. If you change the place on an invite, the rest of this clears, so your address can't end up on somebody else's party."]],
   'host/visits': [['<h2>How they got here</h2>', 'Does this track people?', "No. It knows a page was opened and which site the link was on. It can't tell one person from another, it never counts invites, and it's off until you turn it on."]],
+  'templates': [['<main class="wrap">', "What's a template?", "A kind of night, already filled in. The site comes with a shelf of them, and these are the ones you made. Nobody else sees them, and changing one never touches an invite you've already sent."]],
+  'templates/new': [
+    ['<h2 id="rest">What it fills in</h2>', 'How much of this matters?', "A name is enough. Everything underneath is already filled in from what you started with, and you can go through it answer by answer if that's your idea of a good time."],
+    ['<div id="f-know">', "What if the answer I want isn't here?", 'Type a word in the box below and it looks through the answers from every template. If nobody has said it yet, say it your way.'],
+  ],
+  'choose': [['<h2 id="yours">Yours</h2>', 'Where did this one come from?', "You made it. Start from any kind of night, or from something you've already hosted, and keep it the way you like it."]],
   'new': [
     ['<h2>When</h2>', "Don't know the date yet?", 'Add a few. Guests mark which ones work, and you pick later.'],
     ['<h2 id="rest">Already written for you</h2>', 'Do I have to go through all this?', "No. A date is enough, and you could stop there. Whatever's blank doesn't show. Each answer is one less thing for somebody to wonder about on the way over."],
@@ -152,6 +162,7 @@ function stage(html, { role, d, key, open = true, intro = '' }) {
     if (u === '/demo') return u;
     if (u.startsWith('/demo')) return keep(u);
     if (/^\/(mine\/)?host\/new/.test(u)) return keep('/demo/new' + (u.match(/\?t=\w+/)?.[0] || ''));
+    if (/^\/(mine\/)?host\/templates/.test(u)) return keep('/demo' + u.replace(/^.*?host/, ''));
     if (/^\/host/.test(u)) return keep('/demo' + u);
     if (/^\/mine/.test(u)) return keep('/demo/guest' + u.slice(5));
     if (/^\/r\//.test(u)) return keep(`/demo/${role}${u}`);
@@ -179,15 +190,24 @@ export async function demo(c, path, method, kit) {
   /* making one */
   if (path === '/demo/new') {
     const past = "One of those dates has already gone by. Pick a new one.", at = '/demo', action = '/demo/new';
-    if (!post) { const key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out, base = fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} }, home = !out && url.searchParams.get('place') !== 'none' && PLACE; return show(key ? V.editor(home ? { ...base, location: home.location, details: { ...base.details, ...home.details } } : base, { at, action, mail: true, kept: home && kit.inPlace(home) }) : V.chooser(at), 'host', key ? 'new' : '', { open: false }); }
+    if (!post) { const key = url.searchParams.get('t'), tpl = TEMPLATES[key] || SHELF.find((x) => x.key === key), out = key === 'out' || !!tpl?.out, base = (tpl && unpack(tpl, key)) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} }, home = !out && url.searchParams.get('place') !== 'none' && PLACE; return show(key ? V.editor(home ? { ...base, location: home.location, details: { ...base.details, ...home.details } } : base, { at, action, mail: true, kept: home && kit.inPlace(home) }) : V.chooser(at, SHELF), 'host', key ? 'new' : 'choose', { open: false }); }
     const back = f.has('back'); f.delete('back');
-    let { e, error } = readEvent(f); if (!e.details.out) kit.elsewhere(e, PLACE); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
-    if (error || back) return show(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at, action, mail: true, error: back ? '' : error }), 'host', 'new', { open: false }, error && !back ? 400 : 200);
+    let { e, error } = readEvent(f); e.tpl = TEMPLATES[e.t] || SHELF.find((x) => x.key === e.t); e.more = e.tpl?.more; if (!e.details.out) kit.elsewhere(e, PLACE); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
+    if (error || back) return show(V.editor(e, { at, action, mail: true, error: back ? '' : error }), 'host', 'new', { open: false }, error && !back ? 400 : 200);
     const typed = [...f].filter(([k, v]) => typeof v === 'string' && k !== 'looked').slice(0, 300);
     // The last look comes between making it and sharing it, here as well. Whatever it asks about isn't carried along, so the new answers win.
     if (!f.has('looked')) { const asked = V.askedOn(e); return show(V.checkPage(e, { at, action, keep: e.details.out ? undefined : e.location === PLACE.location, hidden: typed.filter(([k]) => !asked.has(k)) }), 'host', 'check', { open: false }); }
     const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [], items: [], news: [], costs: [], budget: '{}' });
     return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, keep: 30, demo: V.demoTop(HOST, typed) }), 'host', '');
+  }
+  if (path === '/demo/templates' || path.startsWith('/demo/templates/')) {
+    const at = '/host', rest = path.slice('/demo/templates'.length), was = SHELF.find((x) => rest.startsWith('/' + x.key)), o = { at, action: path, was };
+    if (!rest) return show(V.shelfPage(SHELF, { at, msg }), 'host', 'templates');
+    if (!was && rest !== '/new') return missing();
+    if (post) { if (rest.endsWith('/delete')) return then('/demo/templates', 'deleted'); const { e } = readEvent(f), t = templateFrom(e, f); return t.name ? then('/demo/templates', was ? 'kept' : 'shelved') : show(V.builder(t, { ...o, error: 'Give it a name.' }), 'host', 'templates/new', { open: false }, 400); }
+    const key = url.searchParams.get('t'), ev = bySlug(url.searchParams.get('from')), like = TEMPLATES[key] || SHELF.find((x) => x.key === key);
+    if (!was && !ev && !key) return show(V.chooser(at, SHELF, true), 'host', '');
+    return show(was ? V.builder(was, o) : ev ? V.builder(fromEvent(ev), { ...o, from: ev.title }) : V.builder(like ? { ...clean(like), name: '' } : clean({ out: key === 'out' }), { ...o, like: like?.name }), 'host', 'templates/new', { open: false });
   }
   if (path === '/demo/reply') return post ? show(V.demoReply(HOST), 'host', '') : go('/demo');
 

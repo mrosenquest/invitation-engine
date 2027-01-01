@@ -158,11 +158,27 @@ export const sceneFits = (x, out) => x[2] === 'both' || (x[2] === 'out') === !!o
 export const SCENES = [['cards', 'Card table'], ['board', 'Board game', 'both'], ['pairs', 'Two small tables'], ['console', 'Screen and controllers'], ['film', 'Screen, lights down'], ['easels', 'Easels'], ['circle', 'Chairs in a circle'], ['cafe', 'Café tables'], ['craft', 'Work table'], ['reading', 'Scattered chairs'], ['dinner', 'Dinner table', 'both'], ['patio', 'Patio table and umbrella'],
   ['stage', 'A stage', 'out'], ['rows', 'Rows of seats', 'out'], ['gallery', 'Pictures on the walls', 'out'], ['gogo', 'A go-go box', 'out'], ['diamond', 'A ball field', 'out'], ['trail', 'A path through trees', 'out'], ['stalls', 'Market stalls', 'out'], ['lanes', 'Bowling lanes', 'out'], ['van', 'A van on the road', 'out'], ['camp', 'A campfire and tents', 'out'], ['town', 'A few city blocks', 'out']];
 const lines = (a) => (a || []).join('\n');
-export function fromTemplate(key) {
-  const t = TEMPLATES[key]; if (!t) return null;
-  return { title: t.name, vibe: t.vibe, description: t.about, theme: t.theme, hours: t.hours, min_people: t.min, plus_ones: t.plus || 0, show_names: 1, more: t.more, t: key,
-    details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), rules: t.rules, scene: t.scene, ...(t.out ? { out: '1', tickets: t.tickets || '', trip: t.trip || '', style: t.style || '' } : {}) } };
+// Fills in an invite from a template, whether it's one of these or one a host made. `set`, `names`, `pass` and `repeat` are only on theirs.
+export const unpack = (t, key) => ({ title: t.name, vibe: t.vibe, description: t.about, theme: t.theme, hours: t.hours, min_people: t.min, plus_ones: t.plus || 0, show_names: t.names ?? 1, ...(t.pass && { shareable: 1 }), ...(t.repeat && { repeat: t.repeat }), more: t.more, t: key, tpl: t,
+  details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), ...t.set, rules: t.rules, scene: t.scene, ...(t.out ? { out: '1', tickets: t.tickets || '', trip: t.trip || '', style: t.style || '' } : {}) } });
+export const fromTemplate = (key) => TEMPLATES[key] ? unpack(TEMPLATES[key], key) : null;
+
+/* ---------- finding one ----------
+   Words people might type that aren't in the template itself. */
+const WORDS = {
+  patio: 'backyard barbecue bbq cookout garden yard summer outside outdoors picnic birthday', games: 'tabletop boardgames', couples: 'double date pairs partners teams', video: 'gaming videogames nintendo playstation xbox switch tournament', draw: 'art sketch sketching life model',
+  book: 'novel reading', language: 'conversation practice spanish french', movie: 'film tv show watch screening quiet', craft: 'crafts knit knitting sew sewing crochet painting stitch', reading: 'books quiet', supper: 'party cook cooking birthday holiday', soup: 'dinner meal',
+  concert: 'gig band music festival', theater: 'play musical standup improv ballet opera', cinema: 'film matinee', museum: 'gallery art exhibit aquarium zoo', gogo: 'art sketch sketching life', ballgame: 'baseball sports stadium hockey basketball game', gamecafe: 'cafe tabletop boardgames',
+  dinner: 'restaurant brunch cafe coffee birthday', walk: 'hike hiking park nature picnic outside outdoors dog', market: 'flea farmers shopping crafts outside', bowling: 'game', daytrip: 'beach drive train', roadtrip: 'drive driving', getaway: 'vacation travel weekend flight', cabin: 'camping camp tent woods lake weekend outside outdoors',
+};
+// What the search box looks through: the name, then what it's like, then each answer on its own, so a match can say which one it was.
+// A variant isn't on the shelf, so it's found through the one it belongs to. public/app.js does the looking.
+export function findable(t, key) {
+  const also = t.also && TEMPLATES[t.also[0]], answers = [...Object.values(t.d), ...Object.values(t.more || {})].flat();
+  return [t.name, [t.line, t.vibe, t.about, SCENES.find(([k]) => k === t.scene)?.[1], WORDS[key]].filter(Boolean).join(' '), ...new Set([...answers, ...(t.also ? [`${t.also[1]} ${also.name}, for ${also.of === 'video' ? 'playtesting a video game' : 'playtesting cards or a board game'}.`] : [])])].map((x) => x.replace(/[|\s]+/g, ' ')).join('|');
 }
+// Every answer any template has for one question, for the builder's own search. The ones already on offer are left out.
+export const everyAnswer = (k, out, not = []) => { const have = new Set(not); return [...new Set(Object.values(TEMPLATES).filter((t) => !!t.out === !!out).flatMap((t) => [...(t.d[k] || []), ...(t.more?.[k] || [])]))].filter((x) => !have.has(x)); };
 // Splits saved text back into the options that were ticked and whatever was typed.
 export function split(text, options, sep = '\n') {
   const by = new Map(options.map((o) => [o.toLowerCase(), o])), on = new Set(); let rest = String(text || '');

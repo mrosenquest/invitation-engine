@@ -97,11 +97,53 @@ document.addEventListener('submit', (e) => { if (!e.defaultPrevented && 'forget'
 const stop = (x) => /[.?!]$/.test(x) ? x : `${x}.`;
 // Who can come, said the way whoCan in src/views.js says it.
 const whoSaid = (d) => { const v = (k) => d.querySelector(`[name=${k}]`), few = +v('min_people').value, most = +v('spots').value, room = [few > 1 && `needs at least ${few} people`, most ? `room for ${most}` : 'no limit'].filter(Boolean).join(', with ');
-  return [v('hours')?.selectedOptions[0].textContent, room[0].toUpperCase() + room.slice(1), v('plus_ones').checked ? v('plus_ones').nextElementSibling.textContent : 'No plus ones', v('show_names').checked ? "Guests see who's coming" : "Guests don't see who's coming"]; };
+  return [v('hours')?.selectedOptions[0].textContent, v('repeat')?.selectedOptions[0].textContent, room[0].toUpperCase() + room.slice(1), v('plus_ones').checked ? v('plus_ones').nextElementSibling.textContent : 'No plus ones', v('show_names').checked ? "Guests see who's coming" : "Guests don't see who's coming", v('shareable')?.checked && 'Guests can pass it along']; };
 document.querySelectorAll('.look').forEach((f) => f.addEventListener('input', (e) => {
-  const d = e.target.closest('.fold'); if (!d) return; const on = d.querySelector('[name=who]') ? whoSaid(d) : [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'min_people' ? +x.value > 0 && `Needs at least ${x.value} people` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
+  const d = e.target.closest('.fold'); if (!d) return; const on = d.querySelector('[name=who]') ? whoSaid(d) : [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'tvs' || x.name === 'consoles' ? +x.value > 0 && `${x.value} ${x.name === 'tvs' ? 'TV' : 'console'}${+x.value > 1 ? 's' : ''}` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
   d.querySelector('summary small').textContent = on.filter(Boolean).map(stop).join(' ') || "Nothing here, so it won't show.";
 }));
+
+// Finding things as you type. It happens here, in the page, so nothing typed goes anywhere. Needs scripts, so the box stays
+// hidden without them, and everything it searches is still there to scroll through.
+const plain = (t) => t.normalize('NFD').replace(/[\u0300-\u036f'’]/g, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+// "Drawing", "draws" and "draw" are the same thing to somebody looking.
+const stem = (w) => w.length > 5 && w.endsWith('ing') ? w.slice(0, -3) : w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w;
+const SMALL = new Set('a an and at for in me my of on or some something the to with night nights party event evening'.split(' '));
+const asked = (t) => { const all = plain(t), real = all.filter((w) => !SMALL.has(w)); return (real.length ? real : all).map(stem); };
+const has = (t, w) => plain(t).some((x) => x.startsWith(w)), calm = { t: 0, say(words) { clearTimeout(calm.t); calm.t = setTimeout(() => { live.textContent = words; }, 600); } };
+const find = document.getElementById('find');
+if (find) {
+  const shelf = document.getElementById('shelf'), found = document.getElementById('found'), [title, list, none] = found.children;
+  const cards = [...shelf.querySelectorAll('[data-say]')].map((li, n) => { const [name, like, ...answers] = li.dataset.say.split('|'); return { li, n, home: li.parentElement, name, like, answers }; });
+  find.closest('[data-find]').hidden = false;
+  const look = () => {
+    const words = asked(find.value); for (const c of cards) { c.li.querySelector('.why')?.remove(); c.home.append(c.li); }
+    shelf.hidden = words.length > 0; found.hidden = !words.length; if (!words.length) return calm.say('');
+    // A match in the name counts most, then in what it's like, then in one of its answers. Every word has to be somewhere.
+    const hits = cards.map((c) => { let score = 0, why = ''; for (const w of words) { if (has(c.name, w)) score += 9; else if (has(c.like, w)) score += 3; else { const a = c.answers.find((x) => has(x, w)); if (!a) return null; score += 1; why ||= a; } } return { ...c, score, why }; }).filter(Boolean).sort((a, b) => b.score - a.score || a.n - b.n);
+    for (const { li, why } of hits) { list.append(li); if (why) li.querySelector('a').append(Object.assign(document.createElement('span'), { className: 'why', textContent: why })); }
+    title.textContent = hits.length === 1 ? '1 match' : hits.length ? `${hits.length} matches` : 'No matches'; none.hidden = hits.length > 0; calm.say(title.textContent);
+  };
+  find.addEventListener('input', look); find.addEventListener('keydown', (e) => { if (e.key === 'Enter') find.blur(); });
+  addEventListener('pageshow', look);
+}
+// The same for answers, in the template builder. Ones from other templates only turn up when somebody looks for them, or once they're picked.
+const sift = document.querySelector('[data-sift]');
+if (sift) {
+  const box = sift.querySelector('input'), asks = [...sift.parentElement.querySelectorAll('.ask')].map((el) => ({ el, far: el.querySelector('[data-far]'), chips: [...el.querySelectorAll('.chips label:not(.words)')], folds: [...el.querySelectorAll('.chips details')], also: el.querySelector('.also') }));
+  sift.hidden = false; box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); box.blur(); } });
+  box.addEventListener('input', () => {
+    const words = asked(box.value); let hits = 0; sift.parentElement.classList.toggle('sifting', words.length > 0);
+    for (const a of asks) {
+      let here = 0; for (const c of a.chips) { const yes = !words.length || words.every((w) => has(c.textContent, w)), on = c.firstElementChild.checked; if (yes) here++; c.hidden = words.length ? !yes : !!c.closest('[data-far]') && !on; }
+      if (a.far) a.far.hidden = [...a.far.children].every((c) => c.hidden);
+      a.el.hidden = words.length > 0 && !here; a.also.hidden = words.length > 0; hits += here;
+      // A closed part can't show what was found in it. Clearing the box puts them back how they were.
+      for (const d of a.folds) { if (words.length) { d.dataset.was ??= d.open ? 'open' : ''; d.open = true; } else if ('was' in d.dataset) { d.open = !!d.dataset.was; delete d.dataset.was; } }
+    }
+    document.querySelector('[data-none]').hidden = !words.length || hits > 0; calm.say(words.length ? hits === 1 ? '1 answer' : hits ? `${hits} answers` : 'No answer like that yet' : '');
+  });
+}
 
 // The part about TVs and consoles only matters with a screen and controllers in the room.
 const scene = document.querySelector('[name=scene]'), deck = document.getElementById('deck');
