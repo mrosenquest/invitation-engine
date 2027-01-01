@@ -41,8 +41,8 @@ export const ONLY = {
 // An answer that's already been picked is always offered back, wherever it came from.
 export const suits = (options, scene, saved = '') => options.filter((o) => !scene || !ONLY[o] || ONLY[o].split(' ').includes(scene) || saved.split('\n').includes(o));
 export const picksFor = (k, out) => (out && OUT[k]) || PICKS[k];
-export const NOTES_OUT = ["I don't know anyone. Be nice.", "I'll meet you inside.", 'Can we ride over together?', "I'll skip the part after.", "I'll leave early, nothing personal.", 'I need an aisle seat.', "I'll mostly listen.", "I don't drink.", "I don't eat meat."];
-export const NOTES = ["I don't know anyone. Be nice.", 'I might be late.', "I'll leave early, nothing personal.", "I'll mostly listen.", "I don't drink.", "I don't eat meat.", "I'm allergic to cats.", "I'm bringing something.", 'I need a chair with a back.'];
+export const NOTES_OUT = ["I don't know many people. Intros welcome.", "I'll meet you inside.", 'Can we ride over together?', "I'll skip the part after.", "I'll leave early, nothing personal.", 'I need an aisle seat.', "I'll mostly listen.", "I don't drink.", "I don't eat meat."];
+export const NOTES = ["I don't know many people. Intros welcome.", 'I might be late.', "I'll leave early, nothing personal.", "I'll mostly listen.", "I don't drink.", "I don't eat meat.", "I'm allergic to cats.", "I'm bringing something.", 'I need a chair with a back.'];
 
 // `d` starts ticked. `more` is offered as well, unticked, just for that kind of night.
 export const TEMPLATES = {
