@@ -101,6 +101,7 @@ One per room, in `public/cards`: the wall, the lamp turned on, and "You're invit
 A dry, considerate host who has thought about this more than they'll admit. Queer, elder millennial, in bed at a reasonable hour. The longer version is in [PRODUCT.md](PRODUCT.md).
 
 - Say the useful thing first. A joke can follow if it's short.
+- Name the thing before you call it "it", "one" or "them". People land in the middle of a page. Someone's copy of Invitation Engine is their site, never their engine.
 - Give permission, but only what's the site's to give. "Maybe is a real answer." Never say what a host will do, or what they're fine with. That's theirs to say, and a template's line counts only once they've seen it.
 - Say what's welcome, not what won't go wrong. "There's a quiet spot. Use it any time." Reassure once, where it matters, and trust people after that. If the description says come whenever, the rules don't have to. If a checkbox says it, the sentence above it can go.
 - Where there's a model, say something about consent. Keep it plain, short and friendly, with nothing that could be read two ways. "Please respect the model's boundaries."
