@@ -377,11 +377,11 @@ function remote(env, raw) {
 async function call(url, method = 'GET', body) {
   let r;
   try { r = await fetch(url, { method, redirect: 'manual', signal: AbortSignal.timeout(8000), headers: { accept: 'application/json', ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body) }); }
-  catch { return { error: "Couldn't reach that engine. Try again in a bit." }; }
+  catch { return { error: "Couldn't reach that site. Try again in a bit." }; }
   if (r.status === 404) return { gone: true, error: 'That invite no longer exists.' };
   const t = await r.text(); let d; try { d = t.length < 3e5 && JSON.parse(t); } catch { /* not an engine */ }
   if (!d || typeof d !== 'object') return { error: "That address doesn't look like an Invitation Engine." };
-  if (!r.ok) return { error: oneLine(d.error, 200) || 'That engine turned the reply down.' };
+  if (!r.ok) return { error: oneLine(d.error, 200) || 'That site turned the reply down.' };
   return d;
 }
 // Another server's data: keep only the fields we know, in the shapes we expect.
@@ -405,7 +405,7 @@ async function refresh(c, inv, tell) {
   const p = !r.error && clean(r.event, inv.url);
   if (!p) { await run(env.DB, 'UPDATE invites SET checked = ? WHERE id = ?', Date.now(), inv.id); return inv; }
   const reply = cleanReply(r.reply), key = (x) => JSON.stringify([x.cancelled, x.location, x.options.map((o) => [o.id, o.date, o.time, o.last || '']), x.chosen]);
-  if (tell && s.email && p.next && !inv.data.next) await queue(env, s, { to: s.email, subject: `Next one: ${p.title}`, text: `${p.host} has a date for the next ${p.title}.\n\nReply from your engine:\n${origin}/host/invites/add?url=${encodeURIComponent(p.next)}` });
+  if (tell && s.email && p.next && !inv.data.next) await queue(env, s, { to: s.email, subject: `Next one: ${p.title}`, text: `${p.host} has a date for the next ${p.title}.\n\nReply from your site:\n${origin}/host/invites/add?url=${encodeURIComponent(p.next)}` });
   else if (tell && s.email && key(p) !== key(inv.data)) {
     const f = p.options.find((o) => o.id === p.chosen);
     await queue(env, s, { to: s.email, subject: `${p.cancelled ? 'Canceled' : f && !inv.data.chosen ? "It's on" : 'Updated'}: ${p.title}`, text: `${p.host}'s invite changed.\n\n${p.cancelled ? 'It was canceled.' : f ? `When: ${when(f)}${p.location ? `\nWhere: ${p.location}` : ''}` : 'The date options are different now.'}\n\n${origin}/host/invites/${inv.id}` });
@@ -431,7 +431,7 @@ async function invites(c, path, method) {
     if (method === 'GET') return html(V.remotePage(p, { ...o, values: { name: s.host === 'Your host' ? '' : s.host } }));
     const b = fromForm(await req.formData()); delete b.email;
     const x = await call(`${t.origin}/api/e/${t.slug}`, 'POST', b), np = !x.error && clean(x.event, t.url);
-    if (!np || !/^[a-z0-9]{28}$/.test(x.token)) return html(V.remotePage(p, { ...o, values: b, error: x.error || 'That engine sent back something unexpected.' }), 400);
+    if (!np || !/^[a-z0-9]{28}$/.test(x.token)) return html(V.remotePage(p, { ...o, values: b, error: x.error || 'That site sent back something unexpected.' }), 400);
     const row = await one(env.DB, 'INSERT INTO invites (url, token, data, reply, checked) VALUES (?1,?2,?3,?4,?5) ON CONFLICT(url) DO UPDATE SET token = ?2, data = ?3, reply = ?4, checked = ?5, gone = 0 RETURNING id', t.url, x.token, JSON.stringify(np), JSON.stringify(cleanReply(x.reply)), Date.now());
     return go(`/host/invites/${row.id}?m=replied`);
   }
@@ -445,7 +445,7 @@ async function invites(c, path, method) {
   }
   if (method === 'POST') {
     const b = fromForm(await req.formData()), r = await call(at, 'PUT', b), p = !r.error && clean(r.event, inv.url);
-    if (!p) return html(V.remotePage(inv.data, { reply: b, action, error: r.error || 'That engine sent back something unexpected.' }), 400);
+    if (!p) return html(V.remotePage(inv.data, { reply: b, action, error: r.error || 'That site sent back something unexpected.' }), 400);
     await run(env.DB, 'UPDATE invites SET data = ?, reply = ?, checked = ? WHERE id = ?', JSON.stringify(p), JSON.stringify(cleanReply(r.reply)), Date.now(), inv.id);
     return go(`${action}?m=saved`);
   }

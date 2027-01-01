@@ -617,6 +617,8 @@ try {
     ok("the test copy says it's a test", t.includes('<title>Test: ') && t.includes('og:title" content="Test: ') && t.includes('<p class="beta">') && sent[0] === 'Test: Soup');
     ok('the real one never does', !real.includes('Test: ') && !real.includes('class="beta"') && sent[1] === 'Soup'); }
   ok('about page', (await A.req('/about', null, { jar: {} })).text.includes('Get your own'));
+  { const t = (await A.req('/about', null, { jar: {} })).text, part = t.slice(t.indexOf('id="talk"'), t.indexOf('id="own"'));
+    ok('the part about two sites says what a friend would run', part.includes('Anyone can run their own copy of Invitation Engine.') && !/two of them|each run one|engine's|[Yy]our engine/.test(part)); }
   r = await A.req('/setup.txt', null, { jar: {} }); ok('setup guide is readable as plain text', r.status === 200 && /^text\/plain/.test(r.h.get('content-type')) && r.text.includes('HOST_PASSWORD'));
   await A.req(`/host/e/${slug}/delete`, {}); ok('event delete cascades', A.q('SELECT * FROM votes').length === 0);
   const { nextDate, clock, until } = await import('../src/util.js');
