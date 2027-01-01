@@ -32,7 +32,7 @@ const SCHEMA = [
   // How often the public pages got opened. Never who by. See visits.js.
   `CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, page TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, page, source))`,
 ];
-const PRIVATE = new Set(['map', 'link', 'dest', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
+const PRIVATE = new Set(['map', 'link', 'dest', 'miles', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
 let ready = false;
 // Columns added after 1.0, so an engine that's already running picks them up on its next visit.
 const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"],

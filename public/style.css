@@ -162,3 +162,4 @@ h4{font-size:1.125rem;font-weight:700;line-height:1.35;margin:0 0 .1rem}
 .sums dt{overflow-wrap:break-word}.tix .sums{margin-bottom:.9rem}.things .banner p{margin-bottom:.6rem}.things .banner form{margin:0;padding:0}
 .advice h4{margin-top:1rem}.advice p{font-weight:400}.tools li{padding:0}.tools span{color:var(--soft)}
 .advice .plainlist li{padding:.3rem 0;font-weight:400}.btn small{white-space:nowrap}
+.pick.far{grid-template-columns:1fr 1fr;margin-bottom:.9rem}.pick.far legend{font-weight:600;padding:0;margin-bottom:.6rem}.pick.far label:first-of-type{grid-column:1/-1}.pick.far span{white-space:normal;min-height:3.5rem}.pick.far small{color:inherit;font-weight:400}

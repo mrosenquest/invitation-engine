@@ -99,7 +99,7 @@ async function alertHost(c, ev, g, r, did, by) {
 const planOn = (c, ev, g) => ({ plan: planFor(ev, c.s, { g }), planSaid: PLAN_SAID[c.url.searchParams.get('p')] || '', planAt: +c.url.searchParams.get('i') || 0 });
 async function planPost(c, ev, g, at, hash = '#plan') {
   const r = await change(c.env.DB, ev, await c.req.formData(), g);
-  return go(r.said ? `${at}?p=${r.said}${r.id ? `&i=${r.id}#i${r.id}` : hash}` : at);
+  return go(r.said ? `${at}?p=${r.said}${r.id ? `&i=${r.id}#i${r.id}` : r.hash || hash}` : at);
 }
 async function byToken(db, token) {
   const g = await one(db, 'SELECT event_id FROM guests WHERE token = ?', token);
@@ -413,7 +413,7 @@ function readEvent(f) {
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
   const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
-  Object.assign(e.details, details({ ...(f.get('out') ? {} : { tvs: f.get('tvs'), consoles: f.get('consoles'), systems: join(f.getAll('c_systems'), f.get('d_systems')), games: join(f.getAll('c_games'), f.get('d_games')) }), out: f.get('out'), dest: f.get('trip') && f.get('dest'), trip: f.get('out') && f.get('trip'), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
+  Object.assign(e.details, details({ ...(f.get('out') ? {} : { tvs: f.get('tvs'), consoles: f.get('consoles'), systems: join(f.getAll('c_systems'), f.get('d_systems')), games: join(f.getAll('c_games'), f.get('d_games')) }), out: f.get('out'), dest: f.get('trip') && f.get('dest'), trip: f.get('out') && f.get('trip'), miles: f.get('trip') === 'road' && String(Math.round(parseFloat(String(f.get('miles') || '').replace(/,/g, ''))) || ''), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
   if (!sceneFits(SCENES.find(([k]) => k === e.details.scene) || SCENES[0], e.details.out)) e.details.scene = e.details.out ? 'stage' : 'cards';
   if (!hostBuys(e.details)) delete e.details.pay;
   if (!e.details.tickets || e.details.tickets === 'door') delete e.details.buyby;

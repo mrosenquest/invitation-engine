@@ -206,7 +206,14 @@ A trip's host gets a cost page, apart from the invite, that works out what a per
 - Checked by: `searches carry the place, the dates and the head count`, `a search never says who is going`, `a guest gets searches, and the advice that goes with them`, `two places to stay count once, from cheapest to dearest`, `shared costs spread out as more people come`, `guests see no costs until the host says so`, `and then only the outline`, `people can share a perk, and say they have been before`, `perks and tips go when the person does`
 - By eye: Tap every search link and see that the site still fills itself in. Read the fare and insurance advice against the sources named in `src/extras.js` twice a year.
 
-### 22. Nobody has to guess what to bring
+### 22. Nobody is talked into driving
+
+On a road trip, anyone coming can say they'd drive, and for how long at a stretch. The plan adds it up against the longest day and says whether it's covered. It never picks a driver, and it never shows that someone would rather not. Maybes aren't counted on.
+
+- Checked by: `anyone coming can say how long they'd drive`, `the plan says whether the drive is covered`, `not wanting to drive leaves no trace`, `a driver who drops out isn't counted`
+- By eye: Tapping a number of hours says what it does to the trip before anything is saved.
+
+### 23. Nobody has to guess what to bring
 
 On a video game night, the invite says how many TVs and consoles there are and what's being played. Guests who've replied can offer a console, a game, a controller or anything else, and the host can ask for something without asking anyone in particular. It's all optional, and the page says so. If someone can't come, what they offered comes off the list, and the host can see that it did.
 

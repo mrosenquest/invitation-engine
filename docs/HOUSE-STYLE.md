@@ -24,7 +24,7 @@ Each template changes what's in the middle of the room: a card table, easels in 
 
 - The template does the writing. A host should be able to pick a date and stop.
 - Name the thing people are quietly worried about, then remove it. "Steering assist carries no shame."
-- Video game nights are one kind of night, whatever's being played. The host says how many TVs and consoles there are, and names a few games. Guests can offer a console, a game or a controller, and turning up with nothing is always fine.
+- Video game nights are one kind of night, whatever's being played. The host says how many TVs and consoles there are, and names a few games. Guests can offer a console, a game or a controller. Turning up with nothing is always fine.
 - New ones go in `src/templates.js`, and new furniture in `src/plan.js`.
 
 ## Quick and everything
@@ -46,6 +46,7 @@ A trip is an outing with a plan. The worries are: how am I getting there, where 
 - A plan is a few plain sentences, never a grid, a board or a progress bar.
 - Ideas and settled things say which they are in words.
 - When something moves, say what it was and what it is now. Then ask once, and let it go.
+- Driving is offered, never assigned. Say the hours and the miles, and that stopping is normal.
 - Leave room in it. "An afternoon with nothing planned" is a real plan.
 
 ## Options
