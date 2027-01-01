@@ -303,8 +303,9 @@ export const askPage = (p, o) => page({ title: p.title, theme: p.theme, art: pla
   <p><a class="tap" href="/mine">Back to your invites</a></p>` });
 export const stopPage = (action) => page({ title: 'Stop these emails', art: lamp(), hero: h`<h1>Stop hearing about these?</h1>`, body: h`<p class="lead">You'll be taken off the list and your address deleted from it.</p><form method="post" action="${action}"><button class="go">Yes, stop</button></form>` });
 const sample = { details: {}, going: 5, replies: 5, chosen: 1 };
-export const home = () => page({ title: 'Invitation Engine', art: plan(sample, { on: true, bare: true }), hero: h`<h1>Parties for introverts</h1><p class="vibe">Everything you'd wonder about, answered before you leave the house.</p>`,
-  body: h`<p class="lead">If someone sent you an invite, use the link they gave you. This page is only the front step.</p><p><a class="btn" href="/demo">Try it, with pretend people</a></p>` });
+// The way back in for a lost link only shows if this site can send email.
+export const home = (mail) => page({ title: 'Invitation Engine', art: plan(sample, { on: true, bare: true }), hero: h`<h1>Parties for introverts</h1><p class="vibe">Everything you'd wonder about, answered before you leave the house.</p>`,
+  body: h`<p class="lead"><b>Got an invite? Open the link you were sent.</b> Invites are private, so they aren't listed here.</p>${mail && h`<p>Already replied, and lost the link? <a href="/mine">Get a new one by email</a>.</p>`}<p><a class="btn" href="/demo">Try it, with pretend people</a></p>` });
 const DEPLOY = `https://deploy.workers.cloudflare.com/?url=${REPO}`;
 export const aboutPage = (origin) => page({ title: 'How Invitation Engine works', art: plan(sample, { on: true, bare: true }), hero: h`<h1>How this works</h1><p class="vibe">For people who read the manual first.</p>`,
   og: { title: 'Invitation Engine', text: 'Parties for introverts. How it works, and how to run your own.' },

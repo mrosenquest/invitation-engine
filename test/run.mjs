@@ -85,6 +85,7 @@ try {
   ok('guest deletes everything', (await A.req(jo + '/delete', {}, { jar: {} })).status === 200 && A.q("SELECT * FROM guests WHERE name = 'Jo'").length === 0);
   ok('details survive an edit', JSON.parse(A.q('SELECT details FROM events WHERE slug = ?', slug)[0].details).animals === 'Two cats');
   ok('past dates refused', (await A.req('/host/new', { title: 'Old', hours: '2', oid: '', date: day(-3), time: '' })).status === 400);
+  r = await A.req('/', null, { jar: {} }); ok('the front page says where invites are, and how to get a lost link back', r.text.includes('Open the link you were sent') && r.text.includes('href="/mine"'));
   // templates and picks
   const T = await import('../src/templates.js');
   r = await A.req('/host/new'); ok('every template is offered', Object.values(T.TEMPLATES).every((x) => r.text.includes(x.line.replace(/'/g, '&#39;'))));

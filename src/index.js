@@ -649,7 +649,8 @@ async function answer(req, env, ctx) {
     try {
       if ((env.HOST_PASSWORD || '').length < 10) return html(V.simple('Almost there', 'Set a secret called HOST_PASSWORD, at least 10 characters long, on this Worker in Cloudflare (Settings, then Variables and Secrets). Then reload.'), 503);
       if (path === '/.well-known/invitation-engine') return json({ software: 'invitation-engine', protocol: 1 });
-      if (path === '/') return html(V.home());
+      // The front page opens even if the database doesn't. It only leaves out the way to get a lost link.
+      if (path === '/') { let mail = false; try { await ensure(env.DB); mail = mailOn(await settings(env.DB)); } catch (e) { console.warn('front', e.message); } return html(V.home(mail)); }
       if (path === '/about') return html(V.aboutPage(url.origin));
       // Made-up people only, so it runs without the database.
       if (path === '/demo' || path.startsWith('/demo/')) {
