@@ -43,6 +43,15 @@ export const suits = (options, scene, saved = '') => options.filter((o) => !scen
 export const picksFor = (k, out) => (out && OUT[k]) || PICKS[k];
 export const NOTES_OUT = ["I don't know many people. Intros welcome.", "I'll meet you inside.", 'Can we ride over together?', "I'll skip the part after.", "I might head out early.", 'I need an aisle seat.', "I'll mostly listen.", "I don't drink.", "I don't eat meat."];
 export const NOTES = ["I don't know many people. Intros welcome.", 'I might be late.', "I might head out early.", "I'll mostly listen.", "I don't drink.", "I don't eat meat.", "I'm allergic to cats.", "I'm bringing something.", 'I need a chair with a back.'];
+// Trips get their own, by what kind it is. The first four show before anything is opened, so the most useful go first.
+const HELLO = "I don't know many people. Intros welcome.", EATS = ["I don't drink.", "I don't eat meat."];
+export const NOTES_TRIP = {
+  day: [HELLO, 'I could use a ride.', 'I might need to head back early.', 'I get carsick.', "I'll mostly listen.", ...EATS],
+  road: [HELLO, 'I get carsick.', 'I need regular stops.', 'I need a real bed.', "I'll want some quiet time.", 'I snore.', ...EATS],
+  stay: [HELLO, "I'll get there late the first day.", 'I need a real bed.', "I'll want some quiet time.", 'I might head home early.', 'I snore.', ...EATS],
+  camp: ['I can bring camping gear.', 'I might need to borrow some gear.', "I'll get there late the first day.", 'I need a real bed.', HELLO, "I've never camped before.", "I'll want some quiet time.", 'I might head home early.', 'I snore.', ...EATS],
+};
+export const notesFor = (d = {}) => !d.out ? NOTES : d.trip ? NOTES_TRIP[d.scene === 'camp' ? 'camp' : d.trip] || NOTES_TRIP.stay : NOTES_OUT;
 
 // `d` starts ticked. `more` is offered as well, unticked, just for that kind of night.
 export const TEMPLATES = {

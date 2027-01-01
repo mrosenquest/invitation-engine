@@ -101,7 +101,7 @@ try {
   ok('sober and THC options are both up front', ['Good drinks without booze', 'Sober night. No alcohol, no THC', 'THC drinks, clearly labeled', 'Edibles, labeled'].every((x) => top.includes(x)));
   const { cautions } = await import('../src/util.js');
   ok('safety lines follow the right answers', cautions({ drinks: "Poppers. Oh, so it's that kind of party." }).length === 1 && cautions({ drinks: 'Edibles, labeled' })[0].includes('two hours') && !cautions({ drinks: 'Beer and wine.', food: 'Jalapeño poppers.' }).length && !cautions({ drinks: 'Jalapeño poppers' }).length);
-  ok('poppers are not offered', !/poppers/i.test(JSON.stringify([T.PICKS, T.TEMPLATES, T.NOTES])));
+  ok('poppers are not offered', !/poppers/i.test(JSON.stringify([T.PICKS, T.TEMPLATES, T.NOTES, T.NOTES_OUT, T.NOTES_TRIP])));
   // one link to everything
   r = await A.req('/host/new', { title: 'Second thing', hours: '2', oid: '', date: day(8), time: '19:00' }); const s6 = r.to.match(/e\/(\w{10})/)[1];
   await A.req(`/e/${s6}`, { name: 'Kit', email: 'KIT@example.com', status: 'maybe' }, { jar: {} }); await A.req(`/e/${s6}`, { name: 'Other', email: 'other@example.com', status: 'yes' }, { jar: {} });
@@ -277,6 +277,13 @@ try {
       await A.req(wi, { name: 'Wilhelmina', status: 'no' }, { jar: {} }); ok("someone who can't come frees their days", !A.q('SELECT * FROM item_people p JOIN guests g ON g.id = p.guest_id WHERE g.name = ?', 'Wilhelmina').length && on('Happy to help').state === 'off' && (await A.req(H)).text.includes('could use someone'));
       const l = await mk('loose'), lid = A.q('SELECT id FROM events WHERE slug = ?', l)[0].id; ok('a loose trip has no roles to begin with', !A.q("SELECT * FROM items WHERE event_id = ? AND kind = 'role'", lid).length && (await A.req(`/host/e/${l}`)).text.includes('pitch in wherever'));
       const x = A.db(); x.exec("DELETE FROM events WHERE title = 'Under trees'"); x.close(); }
+    // notes that fit the trip
+    { const mk = async (t, trip, scene) => (await A.req('/host/new', { t, out: '1', trip, title: 'Notes trip', hours: '10', pitch: '1', show_names: '1', scene, oid: '', date: day(45), last: day(47), time: '10:00' })).to.match(/e\/(\w{10})/)[1], see = async (u) => (await A.req(u, null, { jar: {} })).text;
+      const camp = await mk('cabin', 'stay', 'camp'), road = await see(`/e/${await mk('roadtrip', 'road', 'van')}`), town = await see(`/e/${await mk('getaway', 'stay', 'town')}`), t = await see(`/e/${camp}`), show = await see('/demo/guest/i/theshow222');
+      ok('notes fit the trip', t.includes('I can bring camping gear') && t.includes('I might need to borrow some gear') && road.includes('I need regular stops') && !road.includes('camping gear') && town.includes('I need a real bed') && !town.includes('camping gear') && ![t, road, town].some((x) => /meet you inside|skip the part after|aisle seat/.test(x)) && show.includes('meet you inside'));
+      const f = new URLSearchParams({ name: 'Ottmar', email: 'ottmar@example.com', status: 'yes', names: '1', d_note: "I'll meet you inside." }); f.append('c_note', 'I can bring camping gear.'); const me = (await A.req(`/e/${camp}`, f, { jar: {} })).to.split('?')[0], x = await see(me);
+      ok('a note picked from an older list is kept', /value="I can bring camping gear\.?" checked/.test(x) && /<textarea[^>]*name="d_note"[^>]*>[^<]*meet you inside/.test(x.replace(/&#39;/g, "'")));
+      const z = A.db(); z.exec("DELETE FROM events WHERE title = 'Notes trip'"); z.close(); }
     // who can drive
     { const mk = async (miles) => (await A.req('/host/new', { t: 'roadtrip', out: '1', trip: 'road', title: 'The long way', hours: '10', pitch: '1', show_names: '1', scene: 'van', miles, oid: '', date: day(30), last: day(33), time: '09:00' })).to.match(/e\/(\w{10})/)[1];
       const s = await mk('340'), H = `/host/e/${s}`, eid = A.q('SELECT id FROM events WHERE slug = ?', s)[0].id, see = async (u) => (await A.req(u, null, { jar: {} })).text, go = (u, b) => A.req(u + '/plan', { do: 'drive', ...b }, u === H ? {} : { jar: {} }), all = () => A.q("SELECT * FROM items WHERE event_id = ? AND kind = 'drive' AND state <> 'off'", eid);

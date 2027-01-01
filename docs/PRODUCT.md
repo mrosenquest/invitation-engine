@@ -101,7 +101,7 @@ A private link or a remembered phone can change an answer. Deleting things, stop
 
 Where to go, how to get there, what it's like, what there is to eat and drink, what it costs, how to leave. The picture shows only what the host said is true.
 
-- Checked by: `vibe and details show, blanks do not`, `floor plan draws only what is there`, `a patio is drawn outdoors`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`, `the picture has as many seats as the host does`
+- Checked by: `notes fit the trip`, `vibe and details show, blanks do not`, `floor plan draws only what is there`, `a patio is drawn outdoors`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`, `the picture has as many seats as the host does`
 - By eye: The numbers on the picture match the list, and nothing overlaps or gets cut off.
 
 ### 7. No pressure, in any direction

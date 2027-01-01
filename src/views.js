@@ -5,7 +5,7 @@ import { planView, newsView, tellView } from './trips.js';
 import { STYLES } from './roles.js';
 import { deckFacts, onDeck, SYSTEMS, GAMES } from './deck.js';
 import { costsBody, costsCard, estimateView, COST_SAID } from './costs.js';
-import { picksFor, VIBES, NOTES, NOTES_OUT, TIX, TEMPLATES, SCENES, sceneFits, split, suits } from './templates.js';
+import { picksFor, VIBES, notesFor, TIX, TEMPLATES, SCENES, sceneFits, split, suits } from './templates.js';
 export const REPO = 'https://github.com/mrosenquest/invitation-engine';
 // Stored names stay as they were; these are the rooms people see.
 const ROOMS = { fern: 'Den', tomato: 'Library', marigold: 'Kitchen', lake: 'Porch', plum: 'Attic', ink: 'Basement' };
@@ -81,7 +81,7 @@ export function replyForm(p, { action, reply, values = {}, email = true, mail = 
   ${email && mail && p.repeat && check('follow', r.follow, h`Email me about each new date too. ${'You can stop any time.'}`)}
   ${email && offer && h`${check('openok', r.open, 'Show me other things I can ask about')}<p class="hint">Some hosts let past guests ask to come. Those show on your invites page, never in your email. Check this and the site keeps your name, email and whose guest you were for longer, until you turn it off.</p>`}
   ${p.plusOnes && h`<label>Bringing anyone?<select name="plus">${[0, 1, 2, 3, 4, 5].map((i) => h`<option value="${i}"${(r.plusOnes || 0) === i && new Raw(' selected')}>${i ? `Plus ${i}` : 'Just me'}</option>`)}</select></label>`}
-  ${picks('note', `Anything ${p.host} should know?`, r.note, p.details?.out ? NOTES_OUT : NOTES, { hint: p.site ? `Optional. Only ${p.host} and ${p.site} see it.` : 'Optional. Only the host sees it.', show: 4, open: true, eg: 'Allergies, a service animal, a question' })}
+  ${picks('note', `Anything ${p.host} should know?`, r.note, notesFor(p.details), { hint: p.site ? `Optional. Only ${p.host} and ${p.site} see it.` : 'Optional. Only the host sees it.', show: 4, open: true, eg: 'Allergies, a service animal, a question' })}
   ${p.showNames ? h`<input type="hidden" name="names" value="1"><p class="names-note">Guests who've replied can see each other's names${p.chosen ? '' : ', but not which dates they picked'}${p.trip ? ', and who took which seat, bed or job' : gaming(p.details) ? ", and who's bringing what" : ''}. You don't have to be on that list.</p>${check('unlisted', r.listed === false, 'Keep my name off the list')}<p class="hint">${p.host} still sees it${p.site && `, and so does ${p.site}`}.</p>`
     : h`<p class="hint">${p.showNames === false ? `Other guests won't see your name.` : `${p.host}'s site is an older version. It may show your name to other guests.`}</p>`}
   ${via && h`<input type="hidden" name="via" value="${via}"><p class="hint">A guest passed this along to you. ${p.host} will see which one.</p>`}
