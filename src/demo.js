@@ -5,6 +5,7 @@ import { tally, bySoon, publicView, askView, replyView } from './db.js';
 import { fromTemplate, TEMPLATES } from './templates.js';
 import * as V from './views.js';
 import { planFor } from './trips.js';
+import { ROLES } from './roles.js';
 import { gaming } from './util.js';
 import { addUp, dayIn } from './visits.js';
 
@@ -46,8 +47,9 @@ function world(tz, did) {
     // A trip's plan: what's on it, who's down for what, and one thing that moved since the visitor last looked.
     const ago = Date.now() - 36e5; ev.told = 0; ev.budget = more.budget || '{}'; ev.costs = (more.costs || []).map(([n, item, label, low, high, per, x = {}]) => ({ id: id * 100 + n, item_id: item ? id * 100 + item : null, label, low, high, per, count: 1, role: '', status: 'guess', pays: '', was: '', ...x }));
     ev.items = (more.items || []).map(([n, kind, title, x = {}]) => { const iid = id * 100 + n, { who = [], ...rest } = x, people = new Set(who.map((w) => id * 100 + w)); if (did.get('i' + iid) === 'y') people.add(id * 100); if (did.get('i' + iid) === 'n') people.delete(id * 100);
-      return { id: iid, kind, title, day: 0, time: '', cost: '', link: '', note: '', room: 0, state: 'set', was: '', off: '', host: 0, by: null, done: 0, rev: 0, created: 0, ...rest, ...(rest.by === undefined ? { host: 1 } : { by: id * 100 + rest.by }), ...(did.has('q' + iid) ? { state: did.get('q' + iid) === 'y' ? 'set' : 'idea' } : {}), host_in: +(did.get('h' + iid) === 'y'), people: [...people].filter((g) => ev.guests.some((y) => y.id === g && y.status !== 'no')).map((g) => ({ item_id: iid, guest_id: g, at: 1 })) }; });
+      return { id: iid, kind, title, day: 0, time: '', cost: '', link: '', note: '', room: 0, state: 'set', was: '', off: '', host: 0, by: null, done: 0, rev: 0, created: 0, ...rest, ...(rest.by === undefined ? { host: 1 } : { by: id * 100 + rest.by }), ...(did.has('q' + iid) ? { state: did.get('q' + iid) === 'y' ? 'set' : 'idea' } : {}), host_in: +(did.get('h' + iid) === 'y'), people: [...people].filter((g) => ev.guests.some((y) => y.id === g && y.status !== 'no')).map((g) => ({ item_id: iid, guest_id: g, at: 1, days: (x.on || {})[g - id * 100] || '' })) }; });
     for (const [key, n, who] of [['b', 80, { by: id * 100 }], ['g', 81, { host: 1, by: null }]]) if (+did.get(key + id) > 0 && +did.get(key + id) <= 4) ev.items.push({ id: id * 100 + n, kind: 'drive', title: 'Can drive', day: 0, time: '', cost: '', link: '', note: '', room: +did.get(key + id), state: 'set', was: '', off: '', host: 0, done: 0, rev: 0, created: 0, host_in: 0, people: [], ...who });
+    for (const [key, n, who] of [['n', 82, { by: id * 100 }], ['m', 83, { host: 1, by: null }]]) if (did.get(key + id) === 'y') ev.items.push({ id: id * 100 + n, kind: 'help', title: 'Happy to help', day: 0, time: '', cost: '', link: '', note: '', room: 0, state: 'set', was: '', off: '', host: 0, done: 0, rev: 0, created: 0, host_in: 0, people: [], ...who });
     ev.news = ev.items.flatMap((i) => (more.news || []).filter(([n]) => id * 100 + n === i.id).map(([, what, was]) => ({ item_id: i.id, at: ago, by: 0, did: what, was })));
     for (const g of ev.guests) g.seen = did.has('u' + id) && g.id === id * 100 ? Date.now() : 0;
     return tally(ev);
@@ -68,6 +70,8 @@ function world(tz, did) {
       news: [[5, 'moved', `${new Date(Date.now() + 40 * 864e5).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' })}, 2 pm`], [6, 'new', '']] }),
     make(9, 'video', 'gamenite22', [[26, '18:30']], [[0, YOU, 'yes'], [1, 'Kit', 'yes'], [2, 'Theo', 'yes'], [3, 'Ash', 'maybe']], { details: { tvs: '2', consoles: '3', systems: 'Switch 2\nGameCube\nSteam Deck', games: 'Mario Kart\nSmash Bros\nJackbox' }, items: [
       [1, 'extra', 'More controllers', { who: [2] }], [2, 'extra', 'A power strip'], [3, 'console', 'A PlayStation', { by: 1, note: 'With two controllers.' }], [4, 'game', 'Overcooked', { by: 3 }]] }),
+    make(10, 'cabin', 'campsite22', [[54, '10:00', 56]], [[0, YOU, 'yes'], [1, 'Dana', 'yes'], [2, 'Theo', 'yes'], [3, 'Noor', 'yes'], [4, 'Kit', 'maybe']], { details: { map: '', dest: 'Baraboo, Wisconsin' }, title: 'Two nights under trees', location: 'A campsite by the lake', items: [
+      ...ROLES.map(([title, note, room, mins, ends], n) => [n + 1, 'role', title, { note, room, mins, ends, ...[{ who: [1] }, { who: [2, 3], on: { 3: '1,2' } }, { who: [3], on: { 3: '1' } }, { who: [2] }, {}, { who: [1, 2, 3] }][n] }]), [7, 'role', 'Keeper of the coffee', { by: 1, note: 'I own four kinds of pour-over.', room: 1, mins: 15, who: [1] }], [8, 'help', 'Happy to help', { by: 4 }], [9, 'ride', "Dana's car", { by: 1, day: 1, time: '10:00', room: 3, who: [3] }], [10, 'job', 'Book the cabin or the site', { done: 1, host_in: 1 }], [11, 'job', 'Groceries', {}]] }),
   ].filter((e) => !did.has('x' + e.id));
 }
 // An invite from somebody else's site, answered from this one.
@@ -91,6 +95,7 @@ export const TIPS = {
     ['<h2>Invited to</h2>', "What's Priya's dinner doing here?", "Priya runs a separate copy of this site. Paste a friend's invite link and you can answer from yours, next to your own plans. Priya sees your name and your answer, and never gets your email address."],
   ],
   'host/e': [
+    ['<div id="f-p-role">', 'Who decides the times?', "They start as guesses, and you can change them. People take a role for the whole trip or for some of the days, and anyone can add one of their own."],
     ['<h2>What it might cost</h2>', 'Is this splitting the bill?', "No. It's a private page for working out what people should expect to spend. Nobody pays anything here, and it doesn't track who owes what."],
     ["<h2>Who's bringing what</h2>", 'Who adds to this?', "Guests do, if they feel like it. You can also ask for something, like more controllers, and whoever has one can say so. If they can't make it after all, what they offered comes off the list."],
     ['<h2>The plan</h2>', 'Who can change this?', "Anyone coming can add to it. Rides and jobs go straight on. Places to stay and things to do are ideas until you settle them. If the dates move, the days move along with them."],
@@ -185,12 +190,12 @@ export async function demo(c, path, method, kit) {
     if (!inv) return then('/demo/host', 'removed'); if (post) return answer(f.get('status')) ? then(at, 'kept', ['p', f.get('status')]) : go(at);
     return show(V.remotePage(inv.data, { reply: inv.reply, action: '/host/invites/1', clashes: {}, msg }), 'host', '');
   }
-  if ((m = path.match(/^\/demo\/host\/r\/t(\d{3})$/))) {
-    const ev = byId(m[1][0]), g = ev?.guests.find((x) => x.id === +m[1]); if (!g) return missing();
+  if ((m = path.match(/^\/demo\/host\/r\/t(\d{3,4})$/))) {
+    const ev = byId(Math.floor(m[1] / 100)), g = ev?.guests.find((x) => x.id === +m[1]); if (!g) return missing();
     if (post) return answer(f.get('status')) ? then(`/demo/host/e/${ev.slug}`, 'kept', ['s' + g.id, f.get('status')]) : then(`/demo/host/e/${ev.slug}`, 'kept');
     return show(V.replyPage(publicView(ev, s, ORIGIN, true), replyView(g), { token: g.token, slug: ev.slug, mail: true }), 'host', '');
   }
-  if ((m = path.match(/^\/demo\/host\/r\/t(\d{3})\/delete$/))) { const ev = byId(m[1][0]); return ev && post ? then(`/demo/host/e/${ev.slug}`, 'removed', ['z' + m[1], 'y']) : go('/demo/host'); }
+  if ((m = path.match(/^\/demo\/host\/r\/t(\d{3,4})\/delete$/))) { const ev = byId(Math.floor(m[1] / 100)); return ev && post ? then(`/demo/host/e/${ev.slug}`, 'removed', ['z' + m[1], 'y']) : go('/demo/host'); }
   if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask))?$/))) {
     const ev = bySlug(m[1]), act = m[2], home = `/demo/host/e/${m[1]}`; if (!ev) return missing();
     if (act === 'edit') return post ? then(home, 'kept') : show(V.editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { at: '/host', action: `/host/e/${ev.slug}/edit`, mail: true, others: true, editing: true, back: `/host/e/${ev.slug}` }), 'host', 'new', { open: false });
@@ -209,6 +214,7 @@ export async function demo(c, path, method, kit) {
   // Joining and settling stick. Anything typed doesn't, because it would have to go in the address.
   const planned = (ev, at, who) => { const a = f.get('do'), i = ev.items.find((x) => x.id === +f.get('item')), yes = { in: 'y', still: 'y', out: 'n' }[a], set = { settle: 'y', unsettle: 'n' }[a];
     if (a === 'drive' && /^[0-4]$/.test(f.get('hours'))) return then(at, 'ticked', [(who === 'host' ? 'g' : 'b') + ev.id, f.get('hours')]);
+    if (a === 'help') return then(at, 'ticked', [(who === 'host' ? 'm' : 'n') + ev.id, f.get('on') ? 'y' : 'n']);
     if (a === 'seen') return then(at, 'ticked', ['u' + ev.id, 'y']); if (!i) return then(at, 'kept'); return yes ? then(at, 'ticked', [(who === 'host' ? 'h' : 'i') + i.id, yes]) : set && who === 'host' ? then(at, 'ticked', ['q' + i.id, set]) : then(at, 'kept'); };
   if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell|costs)$/))) { const ev = bySlug(m[1]); return !ev || !(ev.details.trip || (m[2] === 'plan' && gaming(ev.details))) ? missing() : m[2] === 'costs' ? (post ? then(`/demo/host/e/${m[1]}/costs`, 'kept') : show(V.costsPage(ev, s, { at: '/host' }), 'host', 'host/costs')) : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
 
@@ -228,7 +234,7 @@ export async function demo(c, path, method, kit) {
     if (g && !url.searchParams.has('new') && ev.id === 4) return go(`/demo/guest/e/${g.id}${d ? `?d=${d}` : ''}`);
     return show(V.invitePage(publicView(as, s, ORIGIN, false), { action: `/e/${ev.slug}`, mail: true, offer: true, keep: 30, quiet: true }), 'guest', 'guest/i');
   }
-  if ((m = path.match(/^\/demo\/guest\/e\/(\d)00(\/invite\.ics|\/plan)?$/))) {
+  if ((m = path.match(/^\/demo\/guest\/e\/(\d{1,2})00(\/invite\.ics|\/plan)?$/))) {
     const ev = byId(m[1]), g = ev && mine(ev), at = `/demo/guest/e/${m[1]}00`; if (!g) return missing();
     if (m[2] === '/plan') return post ? planned(ev, at, 'guest') : go(at);
     if (m[2]) return ev.final ? calendar(ev, ORIGIN) : missing();

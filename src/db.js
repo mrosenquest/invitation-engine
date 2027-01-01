@@ -51,7 +51,9 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   // last: a trip's last day, if it's more than one. seen: when a guest last pressed "Got it". told: when the host last emailed the changes.
   ['options', 'last', "TEXT NOT NULL DEFAULT ''"], ['guests', 'seen', 'INTEGER NOT NULL DEFAULT 0'], ['events', 'told', 'INTEGER NOT NULL DEFAULT 0'],
   // place and nights: for stops along the way. budget: how the host wants costs worked out, as JSON. See costs.js.
-  ['items', 'place', "TEXT NOT NULL DEFAULT ''"], ['items', 'nights', 'INTEGER NOT NULL DEFAULT 0'], ['events', 'budget', "TEXT NOT NULL DEFAULT '{}'"]];
+  ['items', 'place', "TEXT NOT NULL DEFAULT ''"], ['items', 'nights', 'INTEGER NOT NULL DEFAULT 0'], ['events', 'budget', "TEXT NOT NULL DEFAULT '{}'"],
+  // mins and ends: how long a role takes, and whether it's only the first and last day. days: which days someone took, or blank for all of them.
+  ['items', 'mins', 'INTEGER NOT NULL DEFAULT 0'], ['items', 'ends', 'INTEGER NOT NULL DEFAULT 0'], ['items', 'host_days', "TEXT NOT NULL DEFAULT ''"], ['item_people', 'days', "TEXT NOT NULL DEFAULT ''"]];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   const tables = [...new Set(ADDED.map(([t]) => t))], cols = await Promise.all(tables.map(async (t) => (await db.prepare(`PRAGMA table_info(${t})`).all()).results.map((x) => x.name)));

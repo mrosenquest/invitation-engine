@@ -220,6 +220,13 @@ On a video game night, the invite says how many TVs and consoles there are and w
 - Checked by: `the invite says what's on deck`, `guests say what they're bringing`, `a guest can cover what the host asked for`, `what someone was bringing leaves when they do`, `names stay off the bring list for anyone off the guest list`, `before replying, nobody's offers show`
 - By eye: With nothing on the list, it reads as an offer and never as homework.
 
+### 24. Pitching in is offered, never assigned
+
+A camping trip can have roles, each saying what it covers and about how long it takes in a day. People take one for the whole trip or for some of the days, and anyone can add their own. Someone who'd sooner not pick can say they'll pitch in wherever. A host who doesn't like planning can keep it loose: one short list and no roles. Switching between the two loses nothing. The page says which days are open. It never says who's doing more, or who hasn't signed up.
+
+- Checked by: `a camping trip starts with roles, each with its daily time`, `a role can be taken for just some days`, `the plan says which days are still open`, `anyone can add their own role`, `a helper needs no job`, `keeping it loose leaves the roles out`, `switching back loses nothing`, `someone who can't come frees their days`
+- By eye: With six roles and nobody signed up, it still reads as an offer.
+
 ## What it isn't
 
 Good ideas for some other product:

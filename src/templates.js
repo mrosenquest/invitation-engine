@@ -127,7 +127,7 @@ export const TEMPLATES = {
     about: "A few days somewhere that isn't here. There's a plan, most of it's optional, and an afternoon alone with a book counts as seeing the place.",
     plan: [['job', 'Book the place to stay'], ['do', 'One good dinner together'], ['do', 'An afternoon with nothing planned']],
     d: { space: ['Time alone is built in.'], flow: ['One thing together each day. The rest is yours.', "Get there however suits you. We'll meet at the place."], bring: ['ID.', 'Comfortable shoes.', 'Chargers.', 'Any medication you need, and a day extra.'] }, more: { space: ['Everyone gets a door that closes.', 'Some of us will be sharing a room.'], flow: ['Slow mornings.'], access: ['A lot of walking, with transit as a backup.'], bring: ['A passport. Check the date on it.'], food: ["We cook some nights and go out on others."] } },
-  cabin: { out: 1, trip: 'stay', name: 'A cabin or a campsite', line: 'Trees, a fire, bad phone signal.', vibe: 'Quiet on purpose, outdoorsy, within reason', theme: 'fern', scene: 'camp', hours: 10, min: 2, rules: 'leave,wander,listen,cost',
+  cabin: { out: 1, trip: 'stay', style: 'roles', name: 'A cabin or a campsite', line: 'Trees, a fire, bad phone signal.', vibe: 'Quiet on purpose, outdoorsy, within reason', theme: 'fern', scene: 'camp', hours: 10, min: 2, rules: 'leave,wander,listen,cost',
     about: "A couple of nights somewhere with more trees than people. Cards, a fire, and long stretches of nobody saying anything.",
     plan: [['job', 'Book the cabin or the site'], ['job', 'Groceries'], ['job', 'Something to play'], ['job', 'First aid kit'], ['do', 'A fire, if the weather allows']],
     d: { space: ['Trees, and not much phone signal.'], flow: ['Slow mornings.', 'We cook together, or near each other.'], food: ['Groceries get shared. Allergies? Put them in your note.'], bring: ['A layer.', 'A flashlight.', 'Bug spray.', 'Any medication you need, and a day extra.'] }, more: { space: ['Everyone gets a door that closes.', 'Some of us will be sharing a room.'], access: ['There is a real bathroom, with a shower.', 'The bathroom is a walk from the tents.', 'The ground is uneven.'], bring: ['A sleeping bag.', 'A towel.'] } },
@@ -140,7 +140,7 @@ const lines = (a) => (a || []).join('\n');
 export function fromTemplate(key) {
   const t = TEMPLATES[key]; if (!t) return null;
   return { title: t.name, vibe: t.vibe, description: t.about, theme: t.theme, hours: t.hours, min_people: t.min, plus_ones: t.plus || 0, show_names: 1, more: t.more, t: key,
-    details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), rules: t.rules, scene: t.scene, ...(t.out ? { out: '1', tickets: t.tickets || '', trip: t.trip || '' } : {}) } };
+    details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), rules: t.rules, scene: t.scene, ...(t.out ? { out: '1', tickets: t.tickets || '', trip: t.trip || '', style: t.style || '' } : {}) } };
 }
 // Splits saved text back into the options that were ticked and whatever was typed.
 export function split(text, options, sep = '\n') {

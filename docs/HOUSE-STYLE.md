@@ -46,6 +46,7 @@ A trip is an outing with a plan. The worries are: how am I getting there, where 
 - A plan is a few plain sentences, never a grid, a board or a progress bar.
 - Ideas and settled things say which they are in words.
 - When something moves, say what it was and what it is now. Then ask once, and let it go.
+- Roles say what they cover and how long they take, so a yes isn't a surprise. Times are guesses, and say "about".
 - Driving is offered, never assigned. Say the hours and the miles, and that stopping is normal.
 - Leave room in it. "An afternoon with nothing planned" is a real plan.
 

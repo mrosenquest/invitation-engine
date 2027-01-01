@@ -40,7 +40,7 @@ const req = async (path, form, cookies = jar) => {
 };
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), slugOf = (r) => r.to.match(/e\/(\w{10})/)?.[1];
 const unescape = (t) => t.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const pages = {}, DEMO = ['/demo', '/demo/new', '/demo/host', '/demo/host/settings', '/demo/host/visits', '/demo/host/invites/1', ...['soupnight2', 'playtest22', 'theshow222', 'gogodraw22', 'roadtrip22'].map((x) => '/demo/host/e/' + x), '/demo/guest', '/demo/guest/i/thewalk222', '/demo/guest/e/100', '/demo/guest/e/200', '/demo/guest/e/800', '/demo/host/e/roadtrip22/costs', '/demo/guest/open/5', '/demo/guest/open/5?d=j-y'];
+const pages = {}, DEMO = ['/demo', '/demo/new', '/demo/host', '/demo/host/settings', '/demo/host/visits', '/demo/host/invites/1', ...['soupnight2', 'playtest22', 'theshow222', 'campsite22', 'gamenite22', 'gogodraw22', 'roadtrip22'].map((x) => '/demo/host/e/' + x), '/demo/guest', '/demo/guest/i/thewalk222', '/demo/guest/e/100', '/demo/guest/e/200', '/demo/guest/e/800', '/demo/host/e/roadtrip22/costs', '/demo/guest/open/5', '/demo/guest/open/5?d=j-y'];
 try {
   let slug = null, sha = ''; try { sha = execFileSync('git', ['rev-parse', '--short', '--verify', `${ref}^{commit}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {}
   const past = {};
