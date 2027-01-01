@@ -155,3 +155,10 @@ h4{font-size:1.125rem;font-weight:700;line-height:1.35;margin:0 0 .1rem}
 .quick{margin:0 0 .5rem}.quick .hint{margin:0 0 .5rem}.quick div{display:flex;flex-wrap:wrap;gap:.45rem}.quick button{font-weight:400;border-radius:1.4rem;background:var(--field);min-height:2.75rem;padding:.4rem .95rem}
 .adder{margin-top:.5rem}#plan{margin:2.5rem 0}#plan>h2{margin-top:0}
 .news form{margin-bottom:.9rem}
+
+/* searches and costs */
+.find{border:1.5px solid var(--line);border-radius:1rem;padding:1rem 1.1rem .5rem;margin:.5rem 0 1.25rem}.find .btn{gap:.35rem}.find small,.things .btn small{color:inherit;font-weight:400}.things .btn{gap:.35rem}.find details{border:0;margin:0;padding:0}
+.plainlist{list-style:disc;padding-left:1.2rem}.find .plainlist li{padding:.3rem 0;font-weight:400}
+.sums dt{overflow-wrap:break-word}.tix .sums{margin-bottom:.9rem}.things .banner p{margin-bottom:.6rem}.things .banner form{margin:0;padding:0}
+.advice h4{margin-top:1rem}.advice p{font-weight:400}.tools li{padding:0}.tools span{color:var(--soft)}
+.advice .plainlist li{padding:.3rem 0;font-weight:400}.btn small{white-space:nowrap}

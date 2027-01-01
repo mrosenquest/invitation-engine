@@ -199,11 +199,19 @@ A trip has a plan: rides, places to sleep, things to do, and who's handling what
 - Checked by: `guests add to the plan, and the host settles the ideas`, `guests can't settle, change or remove what isn't theirs`, `one seat, two people at once, one gets in`, `a change waits on your page until you say got it`, `something you said yes to asks again if it moves`, `two people typing at once lose nothing`, `off the plan is not gone`, `when the dates move, the plan moves with them`, `plan changes never email anyone by themselves`, `a driver who can't come takes their car, and passengers find out`, `a host can keep the plan to themselves`
 - By eye: With thirty things on it, the plan still reads in order, it's clear what's settled and what isn't, and everything settled shows with its price before you open anything.
 
+### 21. It helps people spend money well, and never earns from it
+
+A trip's host gets a cost page, apart from the invite, that works out what a person should expect to spend. It's an estimate. It never holds money, splits a bill or tracks who owes whom, and it links to tools that do. Guests see a figure only if the host shows one, and never the workings. Searches open on other sites with a place, dates and a head count filled in, and nothing about who's asking. There are no affiliate links, ever. Advice about fares, booking direct and insurance is plain, general, and says to check the real rules. Perks and "I've been before" are volunteered, never asked of anyone in particular.
+
+- Checked by: `searches carry the place, the dates and the head count`, `a search never says who is going`, `a guest gets searches, and the advice that goes with them`, `two places to stay count once, from cheapest to dearest`, `shared costs spread out as more people come`, `guests see no costs until the host says so`, `and then only the outline`, `people can share a perk, and say they have been before`, `perks and tips go when the person does`
+- By eye: Tap every search link and see that the site still fills itself in. Read the fare and insurance advice against the sources named in `src/extras.js` twice a year.
+
 ## What it isn't
 
 Good ideas for some other product:
 
-- A way to sell tickets, take payments or split bills. A trip's plan can say what something costs each, and stops there
+- A way to sell tickets, take payments or split bills. A trip can estimate what people will spend, and stops there. Settling up is for tools like Spliit and Splitwise
+- A meal planner. It links to ones that are good at it
 - A booking site. The plan links to wherever you book
 - A public listing of events, or a way to find strangers. Open events are only for people who've already been a guest here
 - A social network: no feeds, profiles, follower counts or chat

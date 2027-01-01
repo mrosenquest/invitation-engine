@@ -1,5 +1,6 @@
 // Schema creates itself on first use, so a fresh clone needs no setup commands.
 import { loadPlan, publicPlan } from './trips.js';
+import { loadCosts, publicEstimate } from './costs.js';
 import { rid, validTz, startOf, endOf, details, DETAILS, REPEATS, validDate } from './util.js';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
@@ -26,10 +27,12 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS item_people (item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, guest_id INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY (item_id, guest_id))`,
   // What changed and when, so people can be told once, in one go. by: a guest's id, or 0 for the host.
   `CREATE TABLE IF NOT EXISTS item_news (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, item_id INTEGER REFERENCES items(id) ON DELETE CASCADE, at INTEGER NOT NULL, by INTEGER, did TEXT NOT NULL, was TEXT NOT NULL DEFAULT '')`,
+  // The host's own numbers for a trip. A line with an item_id is about something on the plan, and was is what the plan said at the time. Amounts are in cents.
+  `CREATE TABLE IF NOT EXISTS costs (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, item_id INTEGER UNIQUE REFERENCES items(id) ON DELETE CASCADE, label TEXT NOT NULL, low INTEGER, high INTEGER, per TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'guess', pays TEXT NOT NULL DEFAULT '', was TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL)`,
   // How often the public pages got opened. Never who by. See visits.js.
   `CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, page TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, page, source))`,
 ];
-const PRIVATE = new Set(['map', 'link', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
+const PRIVATE = new Set(['map', 'link', 'dest', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
 let ready = false;
 // Columns added after 1.0, so an engine that's already running picks them up on its next visit.
 const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'details', "TEXT NOT NULL DEFAULT '{}'"],
@@ -46,7 +49,9 @@ const ADDED = [['events', 'vibe', "TEXT NOT NULL DEFAULT ''"], ['events', 'detai
   // shareable: guests get their own link to pass along. via: the guest whose link this person used. Gone if that guest deletes their reply.
   ['events', 'shareable', 'INTEGER NOT NULL DEFAULT 0'], ['guests', 'via', 'INTEGER REFERENCES guests(id) ON DELETE SET NULL'],
   // last: a trip's last day, if it's more than one. seen: when a guest last pressed "Got it". told: when the host last emailed the changes.
-  ['options', 'last', "TEXT NOT NULL DEFAULT ''"], ['guests', 'seen', 'INTEGER NOT NULL DEFAULT 0'], ['events', 'told', 'INTEGER NOT NULL DEFAULT 0']];
+  ['options', 'last', "TEXT NOT NULL DEFAULT ''"], ['guests', 'seen', 'INTEGER NOT NULL DEFAULT 0'], ['events', 'told', 'INTEGER NOT NULL DEFAULT 0'],
+  // place and nights: for stops along the way. budget: how the host wants costs worked out, as JSON. See costs.js.
+  ['items', 'place', "TEXT NOT NULL DEFAULT ''"], ['items', 'nights', 'INTEGER NOT NULL DEFAULT 0'], ['events', 'budget', "TEXT NOT NULL DEFAULT '{}'"]];
 async function build(db) {
   await db.batch(SCHEMA.map((s) => db.prepare(s)));
   const tables = [...new Set(ADDED.map(([t]) => t))], cols = await Promise.all(tables.map(async (t) => (await db.prepare(`PRAGMA table_info(${t})`).all()).results.map((x) => x.name)));
@@ -100,7 +105,7 @@ export async function load(db, where, val) {
   for (const x of ev.guests) x.votes = {};
   const by = Object.fromEntries(ev.guests.map((x) => [x.id, x]));
   for (const x of v.results) by[x.guest_id].votes[x.option_id] = x.answer;
-  if (ev.details.trip) await loadPlan(db, ev);
+  if (ev.details.trip) { await loadPlan(db, ev); await loadCosts(db, ev); }
   return tally(ev);
 }
 // Makes the next one in a repeating series. One transaction, and only if it hasn't been made already.
@@ -125,13 +130,13 @@ export function publicView(ev, s, origin, replied) {
     location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
     plusOnes: !!ev.plus_ones, minPeople: ev.min_people, open: ev.open, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, last, yes, maybe }) => ({ id, date, time, last: last || '', yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
-    trip: ev.details.trip || '', plan: publicPlan(ev, s, replied),
+    trip: ev.details.trip || '', plan: publicPlan(ev, s, replied), estimate: publicEstimate(ev, ev.owner_name || s.host),
     showNames: !!ev.show_names, names: replied && ev.show_names ? ev.guests.filter((g) => g.listed).filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
 }
 // What someone who wasn't invited sees of an open event. No link, address, directions, head count or names, and not
 // the host's own description, since that was written for people who were invited.
-export const askView = (ev, s) => ({ ...publicView({ ...ev, hide_location: 1 }, s, '', false), url: '', next: '', description: '', location: ev.area, locationHidden: false, going: 0, maybes: 0, replies: 0, spots: 0, left: null, minPeople: 0, open: '', names: [], plan: [], options: ev.options.map((o) => ({ ...o, yes: 0, maybe: 0 })) });
+export const askView = (ev, s) => ({ ...publicView({ ...ev, hide_location: 1 }, s, '', false), url: '', next: '', description: '', location: ev.area, locationHidden: false, going: 0, maybes: 0, replies: 0, spots: 0, left: null, minPeople: 0, open: '', names: [], plan: [], estimate: null, options: ev.options.map((o) => ({ ...o, yes: 0, maybe: 0 })) });
 // Open events this person may ask about. Being on somebody's list comes from replying to them, and from saying yes to seeing these.
 export async function openTo(db, email, s, id) {
   const rows = await all(db, `SELECT e.id FROM events e WHERE e.open <> '' AND e.cancelled = 0 AND e.purged = 0 AND COALESCE(e.owner, ?2) <> ?1

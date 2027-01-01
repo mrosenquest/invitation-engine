@@ -12,6 +12,7 @@ Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime d
 - Ticket fields live in `details` and pass through `SHAPE` in `src/util.js`, including the link, which must stay http or https. `pay` is only ever shown to people who've replied. Ticket and money wording stays plain, and the site never handles payment.
 - A friend's event has an `owner`. Friends reach events only through `own()` in `events()`, and any new query over events has to respect the owner.
 - `src/trips.js` is the plan for a trip: what's on it, who can change it, and how it looks. Everything people do to it goes through `change()`, which checks whose it is. Days are counted from the start of the trip, never stored as dates. A new place that deletes guests has to call `forgetPlanOf` first.
+- `src/costs.js` is the cost estimate. `estimate()` is plain arithmetic with no database, so test it directly. Amounts are in cents. It must not grow into tracking debts. `src/search.js` builds links to other sites, and only ones somebody has tried by hand. `src/extras.js` holds the insurance advice and the links to other tools. Facts there need a source and a yearly look.
 - A guest's name reaches other guests only through `publicView` and `planFor`, and only if `listed` is set, which means they were told and didn't opt out.
 - Guest emails and notes must never appear in `/api` or on a guest page.
 - `src/visits.js` counts opens of public pages only, listed in `PAGES`. Never add a guest page to that list, and never store anything that tells one visitor from another.

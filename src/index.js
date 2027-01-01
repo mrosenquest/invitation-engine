@@ -4,6 +4,7 @@ import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, as
 import * as V from './views.js';
 import { demo } from './demo.js';
 import { change, letGo, forgetPlanOf, purgePlan, startPlan, datesMoved, planFor, PLAN_SAID, KINDS } from './trips.js';
+import { changeCosts } from './costs.js';
 import { count, tallyUp, SKIP } from './visits.js';
 import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
 
@@ -340,7 +341,8 @@ function clean(p, url) {
   if (!options.length) return null;
   return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
     open: p.open === 'known' || p.open === 'all' ? p.open : '', plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), spots: int(p.spots, 0, 999), left: Number.isInteger(p.left) && int(p.spots, 0, 999) ? int(p.left, 0, 999) : null, cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
-    trip: details(p.details).trip || '', plan: (Array.isArray(p.plan) ? p.plan : []).slice(0, 80).filter((i) => i && Object.hasOwn(KINDS, i.kind) && oneLine(i.title, 100)).map((i) => ({ kind: i.kind, title: oneLine(i.title, 100), day: int(i.day, 0, 90), on: oneLine(i.on, 60), at: oneLine(i.at, 20), cost: oneLine(i.cost, 60), link: webLink(str(i.link, 1000)), note: str(i.note, 500), room: int(i.room, 0, 60), left: Number.isInteger(i.left) ? int(i.left, 0, 60) : null, over: int(i.over, 0, 999), state: i.state === 'idea' ? 'idea' : 'set', done: !!i.done, by: oneLine(i.by, 60), people: (Array.isArray(i.people) ? i.people : []).slice(0, 60).map((x) => ({ name: oneLine(x?.name, 60), plus: int(x?.plus, 0, 5), maybe: !!x?.maybe })) })),
+    trip: details(p.details).trip || '', plan: (Array.isArray(p.plan) ? p.plan : []).slice(0, 80).filter((i) => i && Object.hasOwn(KINDS, i.kind) && oneLine(i.title, 100)).map((i) => ({ kind: i.kind, title: oneLine(i.title, 100), day: int(i.day, 0, 90), on: oneLine(i.on, 60), at: oneLine(i.at, 20), cost: oneLine(i.cost, 60), link: webLink(str(i.link, 1000)), note: str(i.note, 500), place: oneLine(i.place, 80), nights: int(i.nights, 0, 60), room: int(i.room, 0, 60), left: Number.isInteger(i.left) ? int(i.left, 0, 60) : null, over: int(i.over, 0, 999), state: i.state === 'idea' ? 'idea' : 'set', done: !!i.done, by: oneLine(i.by, 60), people: (Array.isArray(i.people) ? i.people : []).slice(0, 60).map((x) => ({ name: oneLine(x?.name, 60), plus: int(x?.plus, 0, 5), maybe: !!x?.maybe })) })),
+    estimate: p.estimate && typeof p.estimate === 'object' && oneLine(p.estimate.about, 60) ? { about: oneLine(p.estimate.about, 60), people: int(p.estimate.people, 1, 999), parts: (Array.isArray(p.estimate.parts) ? p.estimate.parts : []).slice(0, 8).map((x) => ({ name: oneLine(x?.name, 60), about: oneLine(x?.about, 60) })), cushion: int(p.estimate.cushion, 0, 100), some: oneLine(p.estimate.some, 60), open: !!p.estimate.open, back: oneLine(p.estimate.back, 60), gift: !!p.estimate.gift } : null,
     showNames: typeof p.showNames === 'boolean' ? p.showNames : null, names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
 }
 const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), ticket: r?.ticket === true, listed: typeof r?.listed === 'boolean' ? r.listed : undefined, votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
@@ -411,7 +413,7 @@ function readEvent(f) {
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
   const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
-  Object.assign(e.details, details({ out: f.get('out'), trip: f.get('out') && f.get('trip'), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
+  Object.assign(e.details, details({ out: f.get('out'), dest: f.get('trip') && f.get('dest'), trip: f.get('out') && f.get('trip'), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
   if (!sceneFits(SCENES.find(([k]) => k === e.details.scene) || SCENES[0], e.details.out)) e.details.scene = e.details.out ? 'stage' : 'cards';
   if (!hostBuys(e.details)) delete e.details.pay;
   if (!e.details.tickets || e.details.tickets === 'door') delete e.details.buyby;
@@ -514,7 +516,7 @@ async function events(c, path, method, who) {
     if (e.details.trip) await startPlan(db, row.id, (TEMPLATES[e.t]?.plan || []).filter((_, i) => e.start.includes(i)));
     return go(`${who.at}/e/${slug}?m=created`);
   }
-  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask|plan|tell))?$/), ev = m && await own(m[1]);
+  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask|plan|tell|costs))?$/), ev = m && await own(m[1]);
   if (!ev) return missing();
   const home = `${who.at}/e/${ev.slug}`, act = m[2], again = () => load(db, 'id', ev.id);
   if (act === 'edit' && !ev.cancelled) {
@@ -535,6 +537,11 @@ async function events(c, path, method, who) {
     if (ev.final && when(e.options[0]) !== when(ev.final)) await datesMoved(db, ev, when(ev.final));
     if (f.get('notify')) await tellAll(c, await again(), 'changed');
     return go(home + '?m=saved');
+  }
+  if (act === 'costs') {
+    if (!ev.details.trip) return go(home);
+    if (method === 'GET') return html(V.costsPage(ev, s, { at: who.at, said: url.searchParams.get('p') }));
+    const said = await changeCosts(db, ev, await req.formData()); return go(`${home}/costs${said ? `?p=${said}` : ''}`);
   }
   if (!act) return html(V.manage(ev, s, origin, { at: who.at, msg, plan: planFor(ev, s, { host: true }), planSaid: PLAN_SAID[url.searchParams.get('p')] || '', planAt: +url.searchParams.get('i') || 0, failed: await all(db, 'SELECT email, error FROM outbox WHERE event_id = ? AND error IS NOT NULL', ev.id) }));
   if (method !== 'POST') return go(home);

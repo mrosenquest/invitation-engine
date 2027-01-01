@@ -43,7 +43,7 @@ function world(tz, did) {
     }
     ev.guests = ev.guests.filter((g) => !did.has('z' + g.id));
     // A trip's plan: what's on it, who's down for what, and one thing that moved since the visitor last looked.
-    const ago = Date.now() - 36e5; ev.told = 0;
+    const ago = Date.now() - 36e5; ev.told = 0; ev.budget = more.budget || '{}'; ev.costs = (more.costs || []).map(([n, item, label, low, high, per, x = {}]) => ({ id: id * 100 + n, item_id: item ? id * 100 + item : null, label, low, high, per, count: 1, role: '', status: 'guess', pays: '', was: '', ...x }));
     ev.items = (more.items || []).map(([n, kind, title, x = {}]) => { const iid = id * 100 + n, { who = [], ...rest } = x, people = new Set(who.map((w) => id * 100 + w)); if (did.get('i' + iid) === 'y') people.add(id * 100); if (did.get('i' + iid) === 'n') people.delete(id * 100);
       return { id: iid, kind, title, day: 0, time: '', cost: '', link: '', note: '', room: 0, state: 'set', was: '', off: '', host: 0, by: null, done: 0, rev: 0, created: 0, ...rest, ...(rest.by === undefined ? { host: 1 } : { by: id * 100 + rest.by }), ...(did.has('q' + iid) ? { state: did.get('q' + iid) === 'y' ? 'set' : 'idea' } : {}), host_in: +(did.get('h' + iid) === 'y'), people: [...people].filter((g) => ev.guests.some((y) => y.id === g && y.status !== 'no')).map((g) => ({ item_id: iid, guest_id: g, at: 1 })) }; });
     ev.news = ev.items.flatMap((i) => (more.news || []).filter(([n]) => id * 100 + n === i.id).map(([, what, was]) => ({ item_id: i.id, at: ago, by: 0, did: what, was })));
@@ -58,10 +58,11 @@ function world(tz, did) {
     make(5, 'gogo', 'gogodraw22', [[15, '19:00']], [[1, 'Kit', 'yes'], [2, 'Noor', 'yes']], { open: 'known', area: 'North side', asks: [[1, 'Ash', 'I have my own pencils.']] }),
     make(6, 'reading', 'readers222', [[-6, '19:00']], [[0, YOU, 'yes'], [1, 'Dana', 'yes'], [2, 'Noor', 'yes']], { repeat: 'month' }),
     make(7, 'bowling', 'bowling222', [[18, '18:00']], [[1, 'Theo', 'yes'], [2, 'Dana', 'maybe']], { owner: 'wren@example.com', owner_name: 'Wren', location: 'The lanes on Example Ave' }),
-    make(8, 'roadtrip', 'roadtrip22', [[40, '09:00', 43]], [[0, YOU, 'yes'], [1, 'Theo', 'yes'], [2, 'Noor', 'yes'], [3, 'Kit', 'maybe']], { details: { map: '' }, title: 'Up the coast, slowly', location: 'Three nights up the coast', items: [
+    make(8, 'roadtrip', 'roadtrip22', [[40, '09:00', 43]], [[0, YOU, 'yes'], [1, 'Theo', 'yes'], [2, 'Noor', 'yes'], [3, 'Kit', 'maybe']], { details: { map: '', dest: 'Astoria, Oregon' }, title: 'Up the coast, slowly', location: 'Three nights up the coast', items: [
       [1, 'ride', "Theo's car, from the north side", { by: 1, day: 1, time: '09:00', room: 3, who: [2], note: 'Quiet car until the first coffee.' }], [2, 'ride', 'The train, for anyone who prefers a window', { day: 1, time: '10:15', cost: 'About $35' }],
       [3, 'stay', 'The cabin with the porch', { state: 'idea', day: 1, cost: 'About $60 a night', room: 6, who: [1, 2] }], [4, 'stay', 'The old motel with the good sign', { state: 'idea', by: 2, day: 1, cost: 'About $45 a night', who: [3] }],
-      [5, 'do', 'The lighthouse', { day: 2, time: '14:00', who: [0, 1] }], [6, 'do', 'Pie, in the town that only does pie', { state: 'idea', by: 1, day: 3, who: [2] }], [7, 'job', 'Snacks for the ride', { who: [2] }], [8, 'job', 'First aid kit', {}]],
+      [5, 'do', 'The lighthouse', { day: 2, time: '14:00', who: [0, 1] }], [6, 'do', 'Pie, in the town that only does pie', { state: 'idea', by: 1, day: 3, who: [2] }], [7, 'job', 'Snacks for the ride', { who: [2] }], [8, 'job', 'First aid kit', {}], [9, 'perk', 'Hotel status, with late checkout', { by: 2, room: 4, note: 'Works if the rooms are on my booking.' }], [10, 'been', "I've been there before", { by: 1, who: [2], note: 'Go up the lighthouse early. Bring a wind layer.' }]],
+      budget: '{"show":true,"cap":60000}', costs: [[1, 1, '', 0, 0, 'person'], [2, 0, 'Food and groceries', 3500, 5500, 'pday', { pays: 'own' }], [3, 0, 'Gas or charging', 9000, 9000, 'group', { pays: 'back' }], [4, 0, 'Tolls and parking', null, null, 'group']],
       news: [[5, 'moved', `${new Date(Date.now() + 40 * 864e5).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long', month: 'long', day: 'numeric' })}, 2 pm`], [6, 'new', '']] }),
   ].filter((e) => !did.has('x' + e.id));
 }
@@ -86,6 +87,7 @@ export const TIPS = {
     ['<h2>Invited to</h2>', "What's Priya's dinner doing here?", "Priya runs a separate copy of this site. Paste a friend's invite link and you can answer from yours, next to your own plans. Priya sees your name and your answer, and never gets your email address."],
   ],
   'host/e': [
+    ['<h2>What it might cost</h2>', 'Is this splitting the bill?', "No. It's a private page for working out what people should expect to spend. Nobody pays anything here, and it doesn't track who owes what."],
     ['<h2>The plan</h2>', 'Who can change this?', "Anyone coming can add to it. Rides and jobs go straight on. Places to stay and things to do are ideas until you settle them. If the dates move, the days move along with them."],
     ["<h2>Tell everyone what's changed</h2>", 'Do people get an email every time something changes?', 'No. Changes wait for them on their own page. When enough has moved to be worth an email, the words are already here, and you decide whether to send it.'],
     ['<h2>Dates</h2>', 'How does picking a date work?', "Guests mark what works. Best date goes on top, and it says so when you've got enough people. Pick one, and everyone who voted hears about it. Try it."],
@@ -94,6 +96,10 @@ export const TIPS = {
     [`<p>Invited by ${YOU}</p>`, 'How does it know who invited whom?', "You let guests pass this one along, so each has their own link. Both people were told you'd see it. Other guests can't."],
     ['<h2>Share it</h2>', 'How do people get the invite?', 'You send it, however you already talk to them. The site never contacts anyone who hasn\'t replied, so nobody gets an email they didn\'t ask for.'],
     ['<h2>Replies</h2>', 'Who else can see this?', "Only you. Guests can see each other's names if you allow it, and anyone can stay off that list. Emails and notes are deleted 30 days after the event."],
+  ],
+  'host/costs': [
+    ['<h2>Where it goes</h2>', 'Where do these numbers come from?', 'Prices people put on the plan, plus what the host adds here. Two places to stay count as one, from the cheapest to the dearest, until one is settled.'],
+    ['<h2>If more or fewer come</h2>', 'Why does the price change with the head count?', 'A shared cabin or a tank of gas costs the same whoever turns up. The more people share it, the less each one pays.'],
   ],
   'host/settings': [['<h2 id="hosts">Friends who can host</h2>', "What's a set of keys?", 'Add a friend here and they can make events on your site, in their own name, from their own page. No password, nothing to install. You can take the keys back any time.']],
   'host/visits': [['<h2>How they got here</h2>', 'Does this track people?', "No. It knows a page was opened and which site the link was on. It can't tell one person from another, it never counts invites, and it's off until you turn it on."]],
@@ -198,7 +204,7 @@ export async function demo(c, path, method, kit) {
   // Joining and settling stick. Anything typed doesn't, because it would have to go in the address.
   const planned = (ev, at, who) => { const a = f.get('do'), i = ev.items.find((x) => x.id === +f.get('item')), yes = { in: 'y', still: 'y', out: 'n' }[a], set = { settle: 'y', unsettle: 'n' }[a];
     if (a === 'seen') return then(at, 'ticked', ['u' + ev.id, 'y']); if (!i) return then(at, 'kept'); return yes ? then(at, 'ticked', [(who === 'host' ? 'h' : 'i') + i.id, yes]) : set && who === 'host' ? then(at, 'ticked', ['q' + i.id, set]) : then(at, 'kept'); };
-  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell)$/))) { const ev = bySlug(m[1]); return !ev ? missing() : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
+  if ((m = path.match(/^\/demo\/host\/e\/([a-z0-9]{10})\/(plan|tell|costs)$/))) { const ev = bySlug(m[1]); return !ev?.details.trip ? missing() : m[2] === 'costs' ? (post ? then(`/demo/host/e/${m[1]}/costs`, 'kept') : show(V.costsPage(ev, s, { at: '/host' }), 'host', 'host/costs')) : !post ? go(`/demo/host/e/${m[1]}`) : m[2] === 'tell' ? then(`/demo/host/e/${m[1]}`, 'sent') : planned(ev, `/demo/host/e/${m[1]}`, 'host'); }
 
   /* being a guest */
   const mine = (ev) => ev.guests.find((g) => g.id === ev.id * 100), fresh = evs.find((e) => e.id === 4 && !e.cancelled && !mine(e)), openEv = evs.find((e) => e.open && !e.cancelled && !mine(e) && !did.has(`a${e.id * 100 + 90}`));

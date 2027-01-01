@@ -10,6 +10,9 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Going out, too.** Eleven outings, from concerts and ballgames to a walk somewhere green. Each has where to meet, what happens afterward, and a map instead of a floor plan.
 - **Going away, together.** Day trips, road trips, a few days somewhere, a cabin. Everyone coming can offer a ride, suggest a place to stay, add something to do or take a job. You settle the ideas.
 - **Plans that can change.** Move the dates and the plan moves with them. Guests see what's different since they last looked, and if something they said yes to has moved, it asks whether it still works. Nobody gets an email about it unless you send one.
+- **Searches that fill themselves in.** Once there's a place and dates, one tap opens flights, rental cars, hotels, homes or tours elsewhere with the details in. Each comes with plain advice, like booking with the airline itself and what basic economy leaves out. No affiliate links.
+- **A cost estimate, on its own page.** It reads prices off the plan, adds the things people forget, and shows what a person should expect to spend if four come, or six. Guests only see it if you show them. Splitting the bill is left to tools that do that.
+- **Perks and local knowledge.** Somebody has hotel status, somebody's been before. There's a place to say so.
 - **Tickets, without the group chat.** Say who's buying, what it costs, where and by when. Guests check off that they've got theirs, or you check off who's paid you back. Set how many spots there are. The site never sells tickets or touches money.
 - **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
 - **Text it from your own phone.** One button opens Messages with the invite written. It comes from you, not a strange number, and the link shows up with a picture.

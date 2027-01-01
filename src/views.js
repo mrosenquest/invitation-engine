@@ -2,6 +2,7 @@ import { h, bits, clock, when, until, Raw, DETAILS, mapLinks, RULES, rulesOf, RE
 import { plan, numbers, lamp, vignette } from './plan.js';
 import { bySoon } from './db.js';
 import { planView, newsView, tellView } from './trips.js';
+import { costsBody, costsCard, estimateView, COST_SAID } from './costs.js';
 import { picksFor, VIBES, NOTES, NOTES_OUT, TIX, TEMPLATES, SCENES, sceneFits, split, suits } from './templates.js';
 export const REPO = 'https://github.com/mrosenquest/invitation-engine';
 // Stored names stay as they were; these are the rooms people see.
@@ -59,7 +60,7 @@ export function about(p) {
   const f = p.options.find((o) => o.id === p.chosen);
   const count = f ? [p.going && `${p.going} going`, p.maybes && `${n(p.maybes, 'maybe')}`].filter(Boolean).join(', ') : p.replies ? `${n(p.replies, 'reply', 'replies')} so far` : '';
   const few = p.minPeople > 1 && !p.over && !(f && p.going >= p.minPeople);
-  return h`${p.description && h`<p class="lead pre">${p.description}</p>`}${tickets(p)}
+  return h`${p.description && h`<p class="lead pre">${p.description}</p>`}${tickets(p)}${estimateView(p.estimate, p.host)}
   ${(gist(p.details || {}, false) || gist(p.details || {}, true) || rulesOf(p.details).length > 0 || p.details?.map) && depth('How much of the invite to show')}${know(p.details, true)}
   ${(count || few) && h`<p class="count">${count}${count && few ? '. ' : ''}${few && `Needs at least ${p.minPeople} people.`}</p>`}${p.spots > 0 && !p.over && h`<p class="count">${f && p.left !== null ? (p.left ? `${n(p.left, 'spot')} left of ${p.spots}.` : `All ${p.spots} spots are taken.`) : `Room for ${p.spots}.`}</p>`}
   ${p.names.length > 0 && h`<ul class="names">${p.names.map((x) => h`<li>${x.name}${x.plus > 0 && ` +${x.plus}`}${x.status === 'maybe' && h` <small>maybe</small>`}</li>`)}</ul><p class="hint">Not everyone puts their name here, and that's fine.</p>`}${p.open && !p.cancelled && !p.over && h`<p class="hint">${p.open === 'all' ? `Past guests of anyone who hosts on ${p.site || p.host}'s site` : `${p.host}'s past guests`} can ask to come to this one. ${p.host} decides, and they don't see who's going.</p>`}`;
@@ -169,7 +170,7 @@ export function editor(e, { at = '/host', mail, others, action, error, editing, 
   <h2>When</h2>${!fixed && h`<p class="hint">One date makes a regular invite. Add more and guests mark which ones work. Leave the start as "Not sure" if it's loose.</p>`}${editing && trip && h`<p class="hint">If the dates move, the plan moves with them. Day 2 stays Day 2.</p>`}
   <ul class="daterows" id="rows">${(e.options?.length ? e.options : [{}]).map((x) => dates(x))}</ul><template id="row">${dates()}</template>
   ${!fixed && h`<div class="row left adds"><button type="button" data-add="1">Add next day</button><button type="button" data-add="7">Add next week</button></div>`}
-  <h2>Where</h2><label>Place <small>optional</small><input name="location" maxlength="300" value="${e.location}"></label>${check('hide_location', e.hide_location, "Hide until they've replied")}
+  <h2>Where</h2><label>Place <small>optional</small><input name="location" maxlength="300" value="${e.location}"></label>${trip && h`<label>Nearest town or city <small>optional</small><input name="dest" maxlength="80" value="${d.dest}" placeholder="Lisbon, Portugal"></label><p class="hint">Fills in searches for flights, places to stay and things to do.</p>`}${check('hide_location', e.hide_location, "Hide until they've replied")}
 
   ${editing && check('notify', false, 'Email guests about this change')}
   <button class="go">${editing ? 'Save' : 'Create invite'}</button>
@@ -193,7 +194,7 @@ export function editor(e, { at = '/host', mail, others, action, error, editing, 
   <button class="go last">${editing ? 'Save' : 'Create invite'}</button>${back && h`<p><a class="tap" href="${back}">Back without saving</a></p>`}</form>` });
 }
 // Tickets and cost, for the editor.
-const money = (d) => h`<p class="hint">This site doesn't sell tickets or take money. It tells people the plan, so nobody has to ask.</p>
+const money = (d) => h`<p class="hint">This site doesn't sell tickets or take money. It tells people the plan, so nobody has to ask.${d.trip && ' Once the trip exists, you can work out the costs on a page of their own.'}</p>
   <label>Tickets<select name="tickets">${TICKETS.map(([k, t]) => h`<option value="${k}"${(d.tickets || '') === k && new Raw(' selected')}>${t}</option>`)}</select></label>
   <label>Cost per person <small>optional</small><input name="price" maxlength="60" value="${d.price}" placeholder="About $30, with fees"></label>
   <label>Ticket or info page <small>optional</small><input name="link" maxlength="1000" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" value="${d.link}" placeholder="https://"></label>
@@ -211,7 +212,7 @@ export function manage(ev, s, origin, o) {
   return page({ title: ev.title, host: side(at), theme: ev.theme, art: plan(pub, { on: true }), hero: h`<h1>${ev.title}</h1>${ev.cancelled ? h`<p class="stamp">Canceled</p>` : h`<p class="when">${polling ? 'Picking a date' : when(ev.final)}</p>${ev.repeat && h`<p class="where">${polling ? 'Repeats from the date you pick' : repeatText(ev.repeat, ev.final.date)}</p>`}`}${ev.vibe && h`<p class="where">${ev.vibe}</p>`}${ev.location && h`<p class="where">${ev.location}</p>`}`,
     body: h`${banner(o.msg)}${ev.owner_name && at === '/host' && h`<p class="banner">${ev.owner_name} is hosting this one. You can change or cancel it, and emails go out in ${ev.owner_name}'s name.</p>`}${o.failed.length > 0 && h`<p class="banner bad">${n(o.failed.length, 'email')} waiting to retry or failed: ${o.failed.map((x) => `${x.email} (${x.error})`).join(', ')}</p>`}
   ${!ev.cancelled && !ev.over && h`<section><h2>Share it</h2>${ev.repeat && h`<p>This link keeps working. After each date it opens the next one.</p>`}<p class="share" id="text">${text}</p><div class="row left">${send('text', text, 'Text this invite')}<a class="btn" href="${url}?new=1">See it as a guest</a></div></section>`}
-  ${o.plan && planView(o.plan, { at: `${at}/e/${ev.slug}/plan`, said: o.planSaid, on: o.planAt })}${o.plan?.act && s.from && ev.guests.some((g) => g.email && g.status !== 'no') && tellView(ev, `${at}/e/${ev.slug}/tell`)}
+  ${ev.details.trip && ev.costs && costsCard(ev, `${at}/e/${ev.slug}/costs`)}${o.plan && planView(o.plan, { at: `${at}/e/${ev.slug}/plan`, said: o.planSaid, on: o.planAt })}${o.plan?.act && s.from && ev.guests.some((g) => g.email && g.status !== 'no') && tellView(ev, `${at}/e/${ev.slug}/tell`)}
   ${(know(ev.details) || tickets({ ...ev, host: ev.owner_name || s.host })) && h`<details><summary>Good to know</summary>${tickets({ ...ev, host: ev.owner_name || s.host })}${know(ev.details)}</details>`}
   ${polling ? h`<section><h2>Dates</h2><ol class="tallies">${best.map((x) => h`<li>${leaf(x)}<div>${x.last && h`<p>${when({ date: x.date, last: x.last })}</p>`}<p><b>${x.yes} can</b>${x.maybe > 0 && `, ${x.maybe} if need be`}${ev.min_people > 1 && x.yes >= ev.min_people && h` <em class="ok">Enough people</em>`}</p>
     ${gone(x, ev) ? h`<p class="hint">This one's gone by.</p>` : !ev.cancelled && h`<form method="post" action="${at}/e/${ev.slug}/lock" class="inline" data-confirm="Go with ${when(x)}?${s.from ? ' Everyone who replied gets an email.' : ''}"><input type="hidden" name="option" value="${x.id}"><label><span class="sr">Start time</span>${times(x.time)}</label><button>Go with this one</button></form>`}</div></li>`)}</ol></section>`
@@ -225,6 +226,8 @@ export function manage(ev, s, origin, o) {
   <details><summary>Cancel this event</summary><form method="post" action="${at}/e/${ev.slug}/cancel">${ev.repeat && h`<p>This skips one date. The next still happens unless you edit the event and turn off repeating first.</p>`}<label>Anything to say? <small>optional</small><textarea name="text" rows="2" maxlength="1000"></textarea></label><button>Cancel event${s.from && ' and email guests'}</button></form></details>`}
   <details><summary>Delete this event</summary><form method="post" action="${at}/e/${ev.slug}/delete" data-confirm="Delete this event and every reply? This can't be undone."><p>Removes the event and all replies for good. Guests aren't told, so cancel first if anyone's expecting it.</p><button>Delete for good</button></form></details></section>` });
 }
+// The cost engine has its own page, away from the invite.
+export const costsPage = (ev, s, o) => page({ title: `Costs: ${ev.title}`, host: side(o.at), theme: ev.theme, hero: h`<h1>What it might cost</h1><p class="vibe">${ev.title}. Rough numbers, so nobody has to guess.</p>`, body: costsBody(ev, `${o.at}/e/${ev.slug}/costs`, `${o.at}/e/${ev.slug}`, COST_SAID[o.said], ev.owner_name || s.host) });
 export const settingsPage = (s, o) => page({ title: 'Settings', host: true, hero: h`<h1>Settings</h1>`, body: h`${banner(o.msg)}${banner(o.error, true)}<form method="post">
   <label>Your name, as guests see it<input name="host" required maxlength="60" value="${s.host === 'Your host' ? '' : s.host}"></label>
   <label>Time zone<input name="tz" required list="zones" value="${s.tz}"></label><datalist id="zones">${Intl.supportedValuesOf('timeZone').map((z) => h`<option value="${z}">`)}</datalist>
@@ -310,7 +313,7 @@ export const aboutPage = (origin) => page({ title: 'How Invitation Engine works'
   <h2>Asking to come to things</h2><p>A host can let past guests who weren't invited to something see that it's happening, and ask to come. If you'd like to see those, say so when you reply, or on <a href="/mine">your invites page</a>. They never arrive by email. You'll see what it is and roughly where, but not the address or who's going. The host answers, and a no comes kindly worded. Nothing is ever listed in public.</p>
   <h2>Why there's a floor plan</h2><p>Most of the dread is in the not knowing. Where do I stand, is there food, when can I go? So the host answers those, and the plan draws what they said. The numbers match the list. Seats fill as people reply. It's not to scale.</p>
   <h2>When there's a ticket involved</h2><p>For a show, a game or a museum, the invite says who's buying, what it costs and by when. The site never sells tickets or handles money. If you need to buy one, the button takes you to whoever does, and it says where it's going before you tap.</p>
-  <h2>When it's a trip</h2><p>A trip has a plan, and everyone coming can add to it: a ride with two seats left, a cabin, a lighthouse, who's bringing snacks. Places to stay and things to do are ideas until the host settles them. Plans change, so your page shows what's different since you last looked. If something you said yes to has moved, it asks whether that still works. You won't get an email each time. The host sends one if it's worth it.</p>
+  <h2>When it's a trip</h2><p>A trip has a plan, and everyone coming can add to it: a ride with two seats left, a cabin, a lighthouse, who's bringing snacks. Places to stay and things to do are ideas until the host settles them. Plans change, so your page shows what's different since you last looked. If something you said yes to has moved, it asks whether that still works. Searches for flights and places to stay open on other sites with the place and dates filled in. They never get your name, and nobody here earns anything from them. You won't get an email each time. The host sends one if it's worth it.</p>
   <h2 id="talk">When two of them talk</h2>
   <svg class="pair" viewBox="0 0 340 120" role="img" aria-label="Your engine asks a friend's engine for news. The friend's engine only answers."><g class="ln"><path d="M20 104V56L58 26L96 56V104ZM46 104V78H70V104"/><path d="M244 104V56L282 26L320 56V104ZM270 104V78H294V104"/><path d="M112 58H226M216 50L227 58L216 66"/><path class="dash" d="M228 88H114M124 80L113 88L124 96"/></g><circle class="bulb" cx="58" cy="54" r="6"/><circle class="bulb" cx="282" cy="54" r="6"/><text x="169" y="48">anything new?</text><text x="169" y="110">Thursday, 7 pm</text></svg>
   <p>Say you and a friend each run one. Paste your friend's invite link into yours and reply from there. The invite sits next to your own events, and you'll see if it lands on a day you already have plans.</p>
