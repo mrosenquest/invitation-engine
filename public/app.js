@@ -76,6 +76,6 @@ if (scene && deck) scene.addEventListener('change', () => { deck.hidden = scene.
 // Who can drive: tap a number of hours and see what it does to the trip before saving.
 document.querySelectorAll('[data-drive]').forEach((f) => f.addEventListener('change', () => {
   const pick = f.querySelector('[name=hours]:checked'), out = f.querySelector('[data-sum]'); if (!pick) return;
-  const miles = +f.dataset.miles, got = (+f.dataset.drive + +pick.value) * f.dataset.mph, near = Math.round(got / 5) * 5; out.hidden = false;
-  out.textContent = !got ? 'Nobody at the wheel yet.' : !miles ? `That makes about ${near} miles, with one turn each.` : got >= miles ? `That covers all ${miles} miles, with one turn each.` : `That makes about ${near} of ${miles} miles, with one turn each.`;
+  const miles = +f.dataset.miles, got = (+f.dataset.drive + +pick.value) * f.dataset.mph, near = Math.round(got / 5) * 5, who = f.dataset.who; out.hidden = false;
+  out.textContent = !got ? 'Nobody at the wheel yet.' : !miles ? `That makes about ${near} miles, ${who}.` : got >= miles ? `That covers all ${miles} miles, ${who}.` : `That makes about ${near} of ${miles} miles, ${who}.`;
 }));

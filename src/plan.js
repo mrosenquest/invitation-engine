@@ -2,6 +2,7 @@
 // No cat in the details, no cat on the plan. Numbers match the list underneath.
 import { h, DETAILS, Raw } from './util.js';
 import { SCENES } from './templates.js';
+import { carsIn } from './drive.js';
 const SPOT = { space: [116, 66], food: [290, 112], animals: [258, 196], access: [268, 34], bring: [70, 150], door: [118, 196] };
 // Out in the world: the place in the middle, where to meet, and what comes after.
 const OUT_SPOT = { space: [106, 74], access: [292, 20], food: [302, 86], bring: [24, 100], after: [297, 156], meet: [30, 158] };
@@ -54,22 +55,35 @@ const tidy = (s) => new Raw(s.replace(/(\.\d*?[1-9])0+(?=\D)|\.0+(?=\D)/g, '$1')
 const glow = (id) => h`<radialGradient id="${id}"><stop offset="0" class="g0"/><stop offset=".55" class="g1"/><stop offset="1" class="g2"/></radialGradient>`;
 const seats = (list, count) => h`<g class="seats">${list.map(([x, y], i) => h`<circle cx="${x}" cy="${y}" r="8"${i < count && h` class="taken"`}/>`)}</g>`;
 
+// More than one car on the plan, so draw them, each with its own seats. Two go one behind the other, and three or four park in a square.
+const MOST_CARS = 4, MOST_SEATS = 8;
+function convoy(cars) {
+  const few = cars.length < 3, r = few ? 8 : 5.5, step = few ? 24 : 14, dots = [];
+  const art = cars.slice(0, MOST_CARS).map((c, n) => {
+    const shown = Math.min(MOST_SEATS, c.seats), cols = Math.ceil(shown / 2), cx = few || (n === 2 && cars.length === 3) ? 190 : n % 2 ? 231 : 149, cy = few ? 112 + n * 56 : 112 + Math.floor(n / 2) * 56, w = cols * step + (few ? 30 : 15), x = cx - w / 2, front = x + w, a = r * 2 + (few ? 6 : 5);
+    // The driver sits up front, then the seats fill toward the back.
+    [...Array(shown)].forEach((_, i) => dots.push([front - (few ? 30 : 18) - Math.floor(i / 2) * step, i === shown - 1 && shown % 2 ? cy : cy + (i % 2 ? 1 : -1) * (r + 2), r, i < c.taken]));
+    return `<rect class="fillwall" x="${x}" y="${cy - a}" width="${w}" height="${a * 2}" rx="${few ? 12 : 9}"/><path d="M${front - (few ? 12 : 7)} ${cy - a + 6}Q${front - (few ? 6 : 3)} ${cy} ${front - (few ? 12 : 7)} ${cy + a - 6}"/>`;
+  }).join('');
+  return { art: art + '<path class="dash" d="M112 140H268"/>', dots, say: `${cars.length} cars on the road. ${cars.slice(0, MOST_CARS).map((c) => `${Math.min(c.taken, c.seats)} of ${c.seats} seats taken in ${c.title}`).join(', ')}` };
+}
 function outing(p, on) {
   const d = p.details, num = numbers(d), has = (k) => there(d, k), key = SCENE[d.scene] ? d.scene : 'stage', [spots, art] = SCENE[key], count = Math.min(8, p.chosen ? p.going : p.replies) || 0;
-  const what = ['a street lamp', `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && 'a bathroom', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterward'].filter(Boolean).join(', ');
-  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing: ${what}. ${count} of 8 seats filled.`}">
+  const cars = key === 'van' ? carsIn(p.plan) : [], row = cars.length > 1 && convoy(cars);
+  const what = ['a street lamp', !row && `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && 'a bathroom', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterward'].filter(Boolean).join(', ');
+  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing: ${what}. ${row ? row.say : `${count} of 8 seats filled`}.`}">
   <defs>${glow('glow')}</defs><circle class="glow" cx="46" cy="46" r="150" fill="url(#glow)"/>
   <g class="rug"><rect x="106" y="74" width="168" height="132" rx="${OPEN.has(key) ? 14 : 0}"/></g>
   <g class="ln"><path d="M14 224H346"/><path class="dash" d="M14 240H346"/>
     <circle cx="46" cy="46" r="13"/><circle class="bulb" cx="46" cy="46" r="6"/><path d="M37 37L22 22"/><circle class="solid" cx="21" cy="21" r="4"/>
-    ${OPEN.has(key) ? new Raw('<path class="dash" d="M176 206H120Q106 206 106 192V88Q106 74 120 74H260Q274 74 274 88V192Q274 206 260 206H204"/>') : new Raw('<path class="wall" d="M176 206H106V74H274V206H204"/>')}${tidy(art)}
+    ${OPEN.has(key) ? new Raw('<path class="dash" d="M176 206H120Q106 206 106 192V88Q106 74 120 74H260Q274 74 274 88V192Q274 206 260 206H204"/>') : new Raw('<path class="wall" d="M176 206H106V74H274V206H204"/>')}${tidy(row ? row.art : art)}
     ${d.tickets && h`<g transform="rotate(-6 190 40)"><path d="M156 25H224V33A6 6 0 0 0 224 45V53H156V45A6 6 0 0 0 156 33Z"/><path class="dash" d="M206 28V51"/><path d="M168 35H194M168 43H186"/></g>`}
     ${has('access') && h`<rect x="292" y="20" width="50" height="44" rx="4"/><rect x="318" y="26" width="16" height="8" rx="2"/><ellipse cx="326" cy="43" rx="7" ry="9"/><circle cx="303" cy="48" r="5"/>`}
     ${has('food') && h`<rect x="302" y="86" width="36" height="42" rx="4"/><path d="M302 98H338"/><circle cx="314" cy="112" r="5"/><circle cx="328" cy="112" r="5"/><circle cx="309" cy="133" r="4"/><circle cx="331" cy="133" r="4"/>`}
     ${has('bring') && h`<path d="M28 110H62L66 136H24ZM37 110V104Q37 98 45 98T53 104V110"/>`}
     ${has('meet') && h`<path d="M50 190C38 176 36 172 36 167A14 14 0 0 1 64 167C64 172 62 176 50 190Z"/><circle cx="50" cy="167" r="5"/><path class="dash" d="M50 196C58 220 176 220 188 208"/>`}
     ${has('after') && h`<circle cx="318" cy="174" r="17"/><circle cx="311" cy="170" r="4"/><circle cx="325" cy="178" r="4"/><path class="dash" d="M193 208C210 220 306 220 316 196"/>`}
-  </g>${seats(spots, count)}
+  </g>${row ? h`<g class="seats">${row.dots.map(([x, y, r, full]) => h`<circle cx="${x}" cy="${y}" r="${r}"${full && h` class="taken"`}/>`)}</g>` : seats(spots, count)}
   <g class="nums">${Object.entries(num).map(([k, i]) => { const [x, y] = OUT_SPOT[k]; return h`<circle cx="${x}" cy="${y}" r="10"/><text x="${x}" y="${y + 4.5}">${i}</text>`; })}</g></svg>`;
 }
 

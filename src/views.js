@@ -206,7 +206,7 @@ const money = (d) => h`<p class="hint">This site doesn't sell tickets or take mo
   <label>How to pay you back <small>only if you're buying</small><input name="pay" maxlength="200" value="${d.pay}" placeholder="Venmo, or cash on the day"></label><p class="hint">Only people who've replied can see this.</p>`;
 export function manage(ev, s, origin, o) {
   const at = o.at || '/host';
-  const pub = { ...ev, replies: ev.guests.length };
+  const pub = { ...ev, replies: ev.guests.length, plan: o.plan?.items };
   const url = `${origin}/e/${ev.slug}`, polling = !ev.final;
   const best = [...ev.options].sort((a, b) => b.yes - a.yes || b.maybe - a.maybe || (a.date + a.time < b.date + b.time ? -1 : 1));
   const text = polling ? `${ev.title}: which of these dates work for you? ${url}` : `${ev.title}, ${when(ev.final)}. Can you make it? ${url}`;

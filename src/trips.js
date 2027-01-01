@@ -75,6 +75,11 @@ export function planFor(ev, s, { g, host } = {}) {
     return { id: i.id, kind: i.kind, title: i.title, day: i.day, time: i.time, on: onText(ev, i), at: clock(i.time), late: i.day > span(ev), cost: i.cost, link: i.link, note: i.note, place: i.place, nights: i.nights, room: i.room, state: i.state, rev: i.rev, done: !!i.done, by: i.host ? boss : name(who.get(i.by)), left: i.room ? Math.max(0, i.room - heads) : null, over: i.room ? Math.max(0, heads - i.room) : 0,
       people, in: host ? !!i.host_in : !!join, own, edit: act && (host || own), back: act && (host || (own && i.off !== 'h')), moved: shift && shift.was !== whenText(ev, i) ? shift.was : '', ...(kinds === GEAR ? { ask: !!i.host, maybe: who.get(i.by)?.status === 'maybe' } : {}) };
   }).sort(inOrder);
+  // How many hours the people in each car would drive between them, one turn each. Maybes aren't counted on.
+  if (ev.details.trip === 'road') for (const i of items) if (i.kind === 'ride') {
+    const r = ev.items.find((x) => x.id === i.id), inside = new Set([r.host ? 0 : r.by, ...(r.host_in ? [0] : []), ...r.people.map((x) => x.guest_id)]);
+    i.wheel = ev.items.filter((x) => x.kind === 'drive' && x.state === 'set' && inside.has(x.host ? 0 : x.by) && (x.host || ['yes', null].includes(who.get(x.by)?.status ?? null))).reduce((n, x) => n + x.room, 0);
+  }
   if (ev.details.trip === 'road') for (const i of items) if (i.kind === 'drive') i.maybe = who.get(ev.items.find((x) => x.id === i.id).by)?.status === 'maybe';
   if (kinds === GEAR) return { items, games: true, act, host: !!host, boss, news: [] };
   return { items, trip: ev.details.trip, miles: ev.details.miles || '', act, host: !!host, boss, solo: !!ev.details.solo, days: [...Array(span(ev))].map((_, i) => dayName(ev, i + 1)), news: g && act ? newsSince(ev, Math.max(g.seen, g.created), g.id) : [], ends: host && act ? looseEnds(ev, items) : [], find: act ? findFor(ev, g) : null };
@@ -93,7 +98,7 @@ function looseEnds(ev, items) {
   return [wheel && "Nobody has said they'd drive yet.", ideas && `${ideas === 1 ? 'One idea' : `${ideas} ideas`} to decide on.`, free && `${free === 1 ? "One job nobody's" : `${free} jobs nobody has`} taken.`, late && `${late === 1 ? "One thing doesn't" : `${late} things don't`} fit the dates.`, ride.length && `Going, but not down for a ride: ${names(ride)}.`, bed.length && `Going, but not down for a place to sleep: ${names(bed)}.`].filter(Boolean);
 }
 // For invites, and for other engines. Before someone replies they see only what the host settled, and nothing at all if the address is hidden.
-const OPEN = ['kind', 'title', 'day', 'on', 'at', 'cost', 'link', 'note', 'place', 'nights', 'room', 'left', 'over', 'state', 'done', 'by', 'ask', 'maybe'], BRIEF = ['kind', 'title', 'day', 'on', 'at', 'cost', 'state', 'ask'];
+const OPEN = ['kind', 'title', 'day', 'on', 'at', 'cost', 'link', 'note', 'place', 'nights', 'room', 'left', 'over', 'state', 'done', 'by', 'ask', 'maybe', 'wheel'], BRIEF = ['kind', 'title', 'day', 'on', 'at', 'cost', 'state', 'ask'];
 export function publicPlan(ev, s, replied) {
   const p = planFor(ev, s); if (!p || (!replied && ev.hide_location)) return [];
   const mine = new Set(ev.items.filter((i) => i.host).map((i) => i.id)), some = (i, keys) => Object.fromEntries(keys.map((k) => [k, i[k]]));

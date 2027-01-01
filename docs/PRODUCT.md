@@ -208,9 +208,9 @@ A trip's host gets a cost page, apart from the invite, that works out what a per
 
 ### 22. Nobody is talked into driving
 
-On a road trip, anyone coming can say they'd drive, and for how long at a stretch. The plan adds it up against the longest day and says whether it's covered. It never picks a driver, and it never shows that someone would rather not. Maybes aren't counted on.
+On a road trip, anyone coming can say they'd drive, and for how long at a stretch. The plan adds it up against the longest day, car by car once there's more than one, and says whether it's covered. It never picks a driver, and it never shows that someone would rather not. Maybes aren't counted on.
 
-- Checked by: `anyone coming can say how long they'd drive`, `the plan says whether the drive is covered`, `not wanting to drive leaves no trace`, `a driver who drops out isn't counted`
+- Checked by: `anyone coming can say how long they'd drive`, `the plan says whether the drive is covered`, `not wanting to drive leaves no trace`, `a driver who drops out isn't counted`, `two cars are drawn, each with its own seats`, `each car needs its own drivers`
 - By eye: Tapping a number of hours says what it does to the trip before anything is saved.
 
 ### 23. Nobody has to guess what to bring
