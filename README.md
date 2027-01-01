@@ -78,7 +78,7 @@ In Cloudflare, open the Worker, then **Settings > Domains & Routes > Add > Custo
 
 ## How engines talk
 
-You paste a friend's invite link into your own engine (or type your engine's address on their invite page) and reply from there. Your engine then checks theirs every hour and emails you if the date, place or status changes. Your friend sees your name, answer and note, but no email address.
+You paste a friend's invite link into your own engine and reply from there. Their invite never mentions any of this, so guests without an engine never have to wonder. Your engine then checks theirs every hour and emails you if the date, place or status changes. Your friend sees your name, answer and note, but no email address.
 
 Nothing is ever pushed. An engine can only answer when asked, so knowing your address doesn't let anyone put invites in front of you.
 

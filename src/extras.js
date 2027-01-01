@@ -16,6 +16,6 @@ const TOOLS = {
   bills: ["Keeping track of who paid what, and settling up", [['Spliit', 'https://spliit.app', 'Free and open source, with no account'], ['Splitwise', 'https://www.splitwise.com', 'Free to start. Everyone makes an account']]],
   menu: ['Planning meals and groceries together', [['Samsung Food', 'https://samsungfood.com', 'Meal plans and a shared shopping list, free to start'], ['AnyList', 'https://www.anylist.com', 'Shared grocery lists. The meal calendar costs extra']]],
 };
-const tool = ([title, links]) => h`<h4>${title}</h4><ul class="plan-days tools">${links.map(([t, u, d]) => h`<li><a class="tap" href="${u}" rel="noreferrer">${t}</a> <span>${d}.</span></li>`)}</ul>`;
+const tool = ([title, links]) => h`<h3 class="tool">${title}</h3><ul class="plan-days tools">${links.map(([t, u, d]) => h`<li><a class="tap" href="${u}" rel="noreferrer">${t}</a> <span>${d}.</span></li>`)}</ul>`;
 export const billsView = () => tool(TOOLS.bills);
 export const toolsView = (meals) => h`<details class="advice"><summary>Tools for the rest of it</summary><p class="hint">Other people's, and good at it. Nothing from here is sent to them, and nobody here earns anything from them.</p>${tool(TOOLS.bills)}${meals && tool(TOOLS.menu)}</details>`;

@@ -3,15 +3,6 @@ const live = Object.assign(document.createElement('p'), { className: 'sr' }); li
 document.addEventListener('submit', (e) => {
   const f = e.target;
   if (f.dataset.confirm && !confirm(f.dataset.confirm)) return e.preventDefault();
-  if (f.dataset.engine) {
-    e.preventDefault();
-    const v = f.engine.value.trim(), local = /^(https?:\/\/)?localhost(:|$)/.test(v);
-    try {
-      const u = new URL(/^https?:\/\//.test(v) ? v : (local ? 'http://' : 'https://') + v);
-      location.href = `${u.origin}/host/invites/add?url=${encodeURIComponent(f.dataset.engine)}`;
-    } catch { f.engine.setCustomValidity('Enter an address like invite.example.com'); f.engine.reportValidity(); }
-    return;
-  }
   if (f.method === 'post') setTimeout(() => f.querySelectorAll('button').forEach((b) => { b.disabled = true; }));
 });
 // The browser's own calendar greys out days that have gone by.

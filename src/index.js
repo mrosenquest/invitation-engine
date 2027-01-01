@@ -2,7 +2,7 @@ import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, d
 import { ensure, settings, setting, load, publicView, askView, openTo, replyView, all, one, run, makeNext, isRepeat, bySoon } from './db.js';
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, askMail } from './mail.js';
 import * as V from './views.js';
-import { demo } from './demo.js';
+import { demo, dinner } from './demo.js';
 import { change, letGo, forgetPlanOf, purgePlan, startPlan, startRoles, datesMoved, carsOf, planFor, PLAN_SAID, kindsOf } from './trips.js';
 import { changeCosts } from './costs.js';
 import { count, tallyUp, SKIP } from './visits.js';
@@ -731,13 +731,15 @@ export default {
   },
   async scheduled(_, env) { await tick(env); },
 };
+// The made-up dates are in the visitor's own time zone.
+const near = (req) => validTz(req.cf?.timezone) ? req.cf.timezone : 'America/Chicago';
 async function answer(req, env, ctx) {
     const url = new URL(req.url), path = url.pathname, method = req.method === 'HEAD' ? 'GET' : req.method;
     try {
       if ((env.HOST_PASSWORD || '').length < 10) return html(V.simple('Almost there', 'Set a secret called HOST_PASSWORD, at least 10 characters long, on this Worker in Cloudflare (Settings, then Variables and Secrets). Then reload.'), 503);
       if (path === '/.well-known/invitation-engine') return json({ software: 'invitation-engine', protocol: 1 });
       // The front page opens even if the database doesn't. It only leaves out the way to get a lost link.
-      if (path === '/') { let mail = false; try { await ensure(env.DB); mail = mailOn(await settings(env.DB)); } catch (e) { console.warn('front', e.message); } return front(V.home(mail), env); }
+      if (path === '/') { let mail = false; try { await ensure(env.DB); mail = mailOn(await settings(env.DB)); } catch (e) { console.warn('front', e.message); } return front(V.home(mail, dinner(near(req))), env); }
       if (path === '/about') return front(V.aboutPage(url.origin), env);
       // Kept by the browser. Nothing is ever sent here, so there's nothing to load or save.
       if (path === '/usual') return method === 'GET' ? html(V.usualPage()) : go('/usual');
@@ -745,7 +747,7 @@ async function answer(req, env, ctx) {
       if (path === '/demo' || path.startsWith('/demo/')) {
         if (method !== 'GET' && method !== 'POST') return html(V.simple('Not allowed', "That isn't something this page does."), 405);
         if (method === 'POST' && outsider(req, url)) return html(V.simple('That came from somewhere else', 'Go back, reload the page and try again.'), 403);
-        return await demo({ req, url, tz: validTz(req.cf?.timezone) ? req.cf.timezone : 'America/Chicago' }, path, method, { html, go, missing, readEvent, fromForm, calendar, elsewhere, inPlace: HAS, maker: env.MADE_BY, front: (b) => front(b, env) });
+        return await demo({ req, url, tz: near(req) }, path, method, { html, go, missing, readEvent, fromForm, calendar, elsewhere, inPlace: HAS, maker: env.MADE_BY, front: (b) => front(b, env) });
       }
       await ensure(env.DB);
       const s = await settings(env.DB, req.cf), c = { req, env, s, url, origin: url.origin, secure: url.protocol === 'https:' ? '; Secure' : '' };

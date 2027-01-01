@@ -77,6 +77,8 @@ function world(tz, did) {
       ...ROLES.map(([title, note, room, mins, ends], n) => [n + 1, 'role', title, { note, room, mins, ends, ...[{ who: [1] }, { who: [2, 3], on: { 3: '1,2' } }, { who: [3], on: { 3: '1' } }, { who: [2] }, {}, { who: [1, 2, 3] }][n] }]), [7, 'role', 'Keeper of the coffee', { by: 1, note: 'I own four kinds of pour-over.', room: 1, mins: 15, who: [1] }], [8, 'help', 'Happy to help', { by: 4 }], [9, 'ride', "Dana's car", { by: 1, day: 1, time: '10:00', room: 3, who: [3] }], [10, 'job', 'Book the cabin or the site', { done: 1, host_in: 1 }], [11, 'job', 'Groceries', {}]] }),
   ].filter((e) => !did.has('x' + e.id));
 }
+// The one the front page shows, before anybody's touched it.
+export const dinner = (tz) => publicView(world(tz, new Map()).find((e) => e.slug === 'dinnerhere'), { ...S, tz }, ORIGIN, false);
 // An invite from somebody else's site, answered from this one.
 function priya(tz, did) {
   if (did.has('w')) return [];

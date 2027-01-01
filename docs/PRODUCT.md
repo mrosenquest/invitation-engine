@@ -137,14 +137,14 @@ They see and change only their own events. Everyone involved is told who runs th
 
 One engine can read and answer another's invites. Nobody can push anything at anyone. Whatever arrives from another engine is treated as untrusted, and older engines keep working.
 
-- Checked by: `Adam replies from his engine`, `Adam changes his answer remotely`, `Adam's engine noticed the date`, `junk link refused`, `an older engine that knows nothing of tickets leaves it alone`
+- Checked by: `Adam replies from his engine`, `Adam changes his answer remotely`, `Adam's engine noticed the date`, `junk link refused`, `an older engine that knows nothing of tickets leaves it alone`, `a guest never has to know about other engines`
 - By eye: Fields in `/api` were added, not renamed or removed.
 
 ### 12. Anyone can have one, and it stays theirs
 
 Free to run without email, about $5 a month plus a domain with it. Set up from a browser. Updates never lose an event or a reply. Nothing in the code belongs to one particular host.
 
-- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `the test copy says it's a test`, `the real one never does`, `every kind of invite can be made in the demo`, `the front page shows its button without scrolling`, `one tap from the front page opens an invite`, `and an answer to it shows up on the other side`, `the demo's host has a place that fills itself in`, `the demo has the last look too`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello waits to be asked and gets out of the way`
+- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `the test copy says it's a test`, `the real one never does`, `every kind of invite can be made in the demo`, `the front page shows its button without scrolling`, `one tap from the front page opens an invite`, `the front page shows an invite, and one tap answers it`, `and an answer to it shows up on the other side`, `the demo's host has a place that fills itself in`, `the demo has the last look too`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello waits to be asked and gets out of the way`
 - By eye: No real person's name, address, domain or neighborhood in the code, the docs or the examples. The demo shows new features too, with a tip where one needs explaining. New features are off, or harmless, until someone turns them on. Prices quoted on the About page are still right.
 
 ### 13. It works on the phone in your hand
@@ -162,7 +162,7 @@ Small, quick and readable in the dark. Replying works even with scripts turned o
 
 Accessibility is held to the gold star: all of WCAG 2.2 AA with no exceptions, and AAA wherever it can apply. That means 7 to 1 contrast in every room, light and dark, targets at least 44 pixels across, and everything doable from a keyboard. Pictures say in words what they show. Nothing depends on color, motion, sound or being quick. If a design can't meet it, the design changes.
 
-- Checked by: `passes WCAG AA`, `passes WCAG AAA where a machine can tell`, `every room is readable`, `everything you tap is thumb-sized`, `nothing scrolls sideways on a narrow screen`, `a guest can reply with only a keyboard`
+- Checked by: `passes WCAG AA`, `passes WCAG AAA where a machine can tell`, `every room is readable`, `everything you tap is thumb-sized`, `nothing scrolls sideways on a narrow screen`, `headings go in order`, `a guest can reply with only a keyboard`
 - By eye: Machines catch less than half of it. For anything new, listen to it with a screen reader, zoom to 200%, and tab through it. Link and button names make sense read on their own, and errors say what to do next.
 
 ### 16. It speaks US English

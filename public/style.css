@@ -135,17 +135,23 @@ footer{display:flex;flex-wrap:wrap;gap:0 1.25rem;align-items:center;justify-cont
 footer a{display:inline-flex;align-items:center;gap:.45rem;min-height:2.75rem}footer>a{font:700 .9375rem Corben,Georgia,serif;text-decoration:none}footer>a:hover{text-decoration:underline}
 footer svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}main{padding-bottom:3rem}
 
+/* the front page: an invite you can answer, beside the headline when there's room */
+.peek{background:var(--wall);color:var(--on);border-radius:1.25rem;padding:1.1rem 1.1rem 1rem}.peek .from{margin:0;font-size:.9375rem}.peek h2{margin:.1rem 0 0;font-size:1.5rem}.peek .vibe{margin:.1rem 0 .6rem;font-size:1.0625rem}
+.key{list-style:none;padding:0;margin:.9rem 0 0}.key li{position:relative;padding:.1rem 0 .1rem 2.3rem;margin:0 0 .35rem}.key .num{top:0;background:var(--on);color:var(--wall)}.peek .rule{margin:.5rem 0 0;font-weight:600;text-wrap:pretty}.peek form>p{margin:.9rem 0 .5rem;font-weight:700;font-size:1.1875rem}
+.peek .pick{grid-template-columns:repeat(3,1fr)}.peek button{justify-content:center;padding-inline:.5rem;color:var(--on);border-color:var(--on);font-weight:700}.peek button:hover{background:var(--on);color:var(--wall)}.peek .made-up{margin:.7rem 0 0;font-size:.9375rem;text-wrap:pretty}
+@media(min-width:60rem){.front header{display:grid;grid-template-columns:minmax(0,27rem) minmax(0,26rem);justify-content:center;align-items:center;gap:4rem;padding:2rem 0}.front header>.wrap{width:auto;margin:0}}
+
 /* quick, or everything */
 /* Rings and outlines stick out a few pixels. Keep them inside the fold, or iPhones leave slivers behind when it closes. */
 .fold{margin:0 -.5rem;padding:0 .5rem;border:0}.fold>summary{list-style:none;border-top:1px solid var(--line);position:relative;padding:.95rem 2.25rem .95rem 0}.fold>summary::-webkit-details-marker{display:none}
 .fold>summary::after{content:"";position:absolute;right:.35rem;top:1.45rem;width:.6rem;height:.6rem;border:solid var(--fg);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}.fold[open]>summary::after{transform:rotate(-135deg);top:1.7rem}
-.fold h3{margin:0;font:700 1.25rem/1.3 Corben,Georgia,serif}.fold>summary small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:.2rem;font-weight:400}.fold[open]>summary small{display:none}
+.fold h3,.fold>summary h2{margin:0;font:700 1.25rem/1.3 Corben,Georgia,serif}.fold>summary small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:.2rem;font-weight:400}.fold[open]>summary small{display:none}
 .fold>div{padding:.25rem 0 1.25rem}.fold>div>:last-child{margin-bottom:0}.fold .reply{padding:0}.fold .reply h2{margin-top:.25rem}.fold.own{margin:1.5rem -.5rem;background:linear-gradient(var(--line) 0 0) bottom/calc(100% - 1rem) 1px no-repeat}
 .closed{display:none;font-weight:600}.fold:not([open])+.closed,.fold:not([open])+.closed+.closed{display:block}.fold+.count,.fold+.closed+.count{margin-top:1.25rem}
 .depth{display:inline-flex;gap:.4rem;margin:0 0 1.25rem}.depth[hidden]{display:none}.depth [aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
 .go.last{margin-top:2rem}
 /* the last look: every word shows, because the point is to read it */
-.look .fold>summary small{display:block;font-size:1.0625rem;color:var(--fg)}.look .fold h3{font-size:1.0625rem}.look .fold>summary{padding-block:.7rem}.look .fold .chips{margin-bottom:.5rem}.look .keep{border-top:1px solid var(--line);padding-top:.6rem}
+.look .fold>summary small{display:block;font-size:1.0625rem;color:var(--fg)}.look .fold>summary h2{font-size:1.0625rem}.look .fold>summary{padding-block:.7rem}.look .fold .chips{margin-bottom:.5rem}.look .keep{border-top:1px solid var(--line);padding-top:.6rem}
 button[hidden],.banner[hidden]{display:none}
 .tallies dd{flex:none;font-variant-numeric:tabular-nums}.tallies dt{overflow-wrap:anywhere}
 
@@ -154,7 +160,7 @@ button[hidden],.banner[hidden]{display:none}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:0 .8rem}
 h4{font-size:1.125rem;font-weight:700;line-height:1.35;margin:0 0 .1rem}
 .things,.plan-days,.ends ul,.news ul{list-style:none;padding:0;margin:0 0 1rem}.things>li{padding:1rem 0;border-top:1px solid var(--line);scroll-margin-top:1rem}.things>li:first-child{border-top:0;padding-top:.25rem}.things p{margin:0 0 .5rem}.things .row form{margin:0}.things .banner{margin-bottom:.75rem}
-.things details{border:0;margin:0;padding:0}.things .done h4{text-decoration:line-through;font-weight:500}
+.things details{border:0;margin:0;padding:0}.things h3{margin:0 0 .1rem}.things .done h4{text-decoration:line-through;font-weight:500}
 .plan-days li,.ends li,.news li{padding:.3rem 0}.plan-days+h4{margin-top:1.1rem}.news li a{display:inline-flex;align-items:center;min-height:2.75rem}
 .ends{border:1.5px solid var(--line);border-radius:1rem;padding:1rem 1.2rem .25rem;margin:0 0 1.5rem}.ends h3{margin:0 0 .3rem}
 .quick{margin:0 0 .5rem}.quick .hint{margin:0 0 .5rem}.quick div{display:flex;flex-wrap:wrap;gap:.45rem}.quick button{font-weight:400;border-radius:1.4rem;background:var(--field);min-height:2.75rem;padding:.4rem .95rem}
@@ -165,7 +171,7 @@ h4{font-size:1.125rem;font-weight:700;line-height:1.35;margin:0 0 .1rem}
 .find{border:1.5px solid var(--line);border-radius:1rem;padding:1rem 1.1rem .5rem;margin:.5rem 0 1.25rem}.find .btn{gap:.35rem}.find small,.things .btn small{color:inherit;font-weight:400}.things .btn{gap:.35rem}.find details{border:0;margin:0;padding:0}
 .plainlist{list-style:disc;padding-left:1.2rem}.find .plainlist li{padding:.3rem 0;font-weight:400}
 .sums dt{overflow-wrap:break-word}.tix .sums{margin-bottom:.9rem}.things .banner p{margin-bottom:.6rem}.things .banner form{margin:0;padding:0}
-.advice h4{margin-top:1rem}.advice p{font-weight:400}.tools li{padding:0}.tools span{color:var(--soft)}
+.tool{margin:0 0 .1rem}.advice h4,.advice .tool{margin-top:1rem}.advice p{font-weight:400}.tools li{padding:0}.tools span{color:var(--soft)}
 .advice .plainlist li{padding:.3rem 0;font-weight:400}.btn small{white-space:nowrap}
 .pick.far{grid-template-columns:1fr 1fr;margin-bottom:.9rem}.pick.far legend{font-weight:600;padding:0;margin-bottom:.6rem}.pick.far label:first-of-type{grid-column:1/-1}.pick.far span{white-space:normal;min-height:3.5rem}.pick.far small{color:inherit;font-weight:400}
 

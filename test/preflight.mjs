@@ -108,6 +108,8 @@ try {
   const risky = slugOf(await req('/host/new', { title: 'Plain words', hours: '2', oid: '', date: day(17), time: '19:00', d_drinks: 'Edibles, labeled' }));
   const all = Object.entries(pages), down = all.filter(([, r]) => r.status !== 200).map(([k, r]) => `${k} gave ${r.status}`);
   check('every page opens', down.join(', '));
+  // Somebody listening to a page finds their way by its headings, so none of them can skip a level.
+  check('headings go in order', all.flatMap(([k, r]) => { let was = 0; for (const [, n, t] of r.text.matchAll(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/g)) { if (+n > was + 1) return [`${k}: "${t.replace(/<[^>]*>/g, '').slice(0, 30)}" jumps from ${was} to ${n}`]; was = +n; } return []; }).slice(0, 6).join('; '));
   const outside = all.flatMap(([k, r]) => [...r.text.matchAll(/<(?:script|img|iframe|video|audio|source|embed|object)[^>]* (?:src|data)="([^"]*)"|<link[^>]* href="([^"]*)"/g)].map((m) => m[1] ?? m[2]).filter((u) => /^(https?:)?\/\//.test(u)).map((u) => `${k} loads ${u}`));
   check('pages load nothing from anyone else', [...outside, .../@import|url\(["']?(https?:)?\/\//.test(read('public/style.css')) ? ['the stylesheet reaches outside'] : [], .../https?:\/\/[a-z0-9]|\bfetch\(|sendBeacon|XMLHttpRequest|WebSocket|\bimport\(|new Image/i.test(read('public/app.js')) ? ['app.js reaches outside'] : []].join(', '));
   const loose = all.filter(([, r]) => { const p = r.h.get('content-security-policy') || ''; return !p.includes("default-src 'none'") || /unsafe-|https?:|\*|data:/.test(p); }).map(([k]) => k);
