@@ -95,8 +95,11 @@ document.addEventListener('submit', (e) => { if (!e.defaultPrevented && 'forget'
 
 // The last look: each line says what it says now, not what it said when the page opened.
 const stop = (x) => /[.?!]$/.test(x) ? x : `${x}.`;
+// Who can come, said the way whoCan in src/views.js says it.
+const whoSaid = (d) => { const v = (k) => d.querySelector(`[name=${k}]`), few = +v('min_people').value, most = +v('spots').value, room = [few > 1 && `needs at least ${few} people`, most ? `room for ${most}` : 'no limit'].filter(Boolean).join(', with ');
+  return [v('hours')?.selectedOptions[0].textContent, room[0].toUpperCase() + room.slice(1), v('plus_ones').checked ? v('plus_ones').nextElementSibling.textContent : 'No plus ones', v('show_names').checked ? "Guests see who's coming" : "Guests don't see who's coming"]; };
 document.querySelectorAll('.look').forEach((f) => f.addEventListener('input', (e) => {
-  const d = e.target.closest('.fold'); if (!d) return; const on = [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'min_people' ? +x.value > 0 && `Needs at least ${x.value} people` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
+  const d = e.target.closest('.fold'); if (!d) return; const on = d.querySelector('[name=who]') ? whoSaid(d) : [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'min_people' ? +x.value > 0 && `Needs at least ${x.value} people` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
   d.querySelector('summary small').textContent = on.filter(Boolean).map(stop).join(' ') || "Nothing here, so it won't show.";
 }));
 
