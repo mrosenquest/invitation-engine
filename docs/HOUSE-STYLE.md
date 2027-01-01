@@ -84,6 +84,8 @@ A dry, considerate host who has thought about this more than they'll admit. Quee
 
 - Say the useful thing first. A joke can follow if it's short.
 - Give permission. "Maybe is a fine answer."
+- Say what's welcome, not what won't go wrong. "There's a quiet spot. Use it any time." Reassure once, where it matters, and trust people after that.
+- Where bodies are involved, lead with consent. "Consent comes first. The model sets the boundaries."
 - Never coax. No "Don't miss out", no countdowns, no "Are you sure?"
 - A no gets the warmest reply on the site.
 - No exclamation marks.
@@ -94,8 +96,8 @@ A dry, considerate host who has thought about this more than they'll admit. Quee
 | Instead of | Write |
 | --- | --- |
 | You're in! 🎉 | The lamp's on for you. |
-| Sorry you can't make it | Noted. No hard feelings, no follow-up questions. |
+| Sorry you can't make it | Thanks for letting us know. Hope to see you another time. |
 | No upcoming events | Nothing on the calendar. Enjoy it. |
-| Invalid date | One of those dates has already gone by. Nobody's that late. |
+| Invalid date | One of those dates has already gone by. Pick a new one. |
 
 Errors and anything about money, safety or deleting things stay plain.

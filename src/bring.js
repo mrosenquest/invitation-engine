@@ -6,7 +6,7 @@ import { GEAR, deckView } from './deck.js';
 
 export const planView = deckView;
 const MOST_ITEMS = 80, MOST_EACH = 20;
-export const PLAN_SAID = { added: "It's on the page for everyone to see.", edited: 'Changed.', in: "You're down for it.", out: 'Taken back. No explaining to do.', stale: "Somebody changed this while you were typing, so yours wasn't saved. Here's how it stands now.", off: 'Taken off. It can be put back.', back: "It's back on.", lots: "That's as much as one list can hold. Take something off first." };
+export const PLAN_SAID = { added: "It's on the page for everyone to see.", edited: 'Changed.', in: "You're down for it.", out: 'Taken back.', stale: "Somebody changed this while you were typing, so yours wasn't saved. Here's how it stands now.", off: 'Taken off. It can be put back.', back: "It's back on.", lots: "That's as much as one list can hold. Take something off first." };
 
 export async function loadPlan(db, ev) {
   ev.items = await all(db, 'SELECT * FROM items WHERE event_id = ? ORDER BY id', ev.id);

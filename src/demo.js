@@ -12,7 +12,7 @@ const ORIGIN = 'https://invite.example.com', HOST = 'Sam', YOU = 'Jules', YOUR =
 const S = { host: HOST, from: 'invites@example.com', email: 'sam@example.com', alerts: '1', keep_days: '30' };
 const SAID = {
   replied: `Got it. Switch to Host up top, and you'll see your answer land on ${HOST}'s side.`, saved: `Changed. Switch to Host to see it from ${HOST}'s side.`,
-  asked: `Asked. That was the hard part. Switch to Host to see it arrive, and to answer it yourself.`, undone: 'Taken back. No harm done.', openoff: "Done. You won't see those here.", openon: "Things you can ask to come to will show up here. We won't email you about them.",
+  asked: `Asked. That was the hard part. Switch to Host to see it arrive, and to answer it yourself.`, undone: 'Taken back.', openoff: "Done. You won't see those here.", openon: "Things you can ask to come to will show up here. We won't email you about them.",
   letin: "They're in. On the real one, an email with the details is on its way to them.", passed: 'Taken care of. On the real one, they just got a kind note you never had to write.', locked: 'Date set. On the real one, everyone who replied just got an email with a calendar file.',
   sent: 'On the real one, that just went to your guests by email.', cancelled: 'Event canceled. On the real one, guests just got an email.', deleted: 'Deleted.', removed: 'Removed.', ticked: 'Noted.', kept: "On the real one, that's saved. Here, nothing is.", mail: 'On the real one, an email is on its way.',
 };
@@ -102,11 +102,11 @@ export const TIPS = {
   ],
   'guest/i': [
     ['<main class="wrap">', "What's the picture?", 'The place, drawn from what the host said is true. No cat in the details, no cat on the plan. The numbers match the list below, and seats fill as people reply.'],
-    ['<h2>Can you make it?</h2>', 'What happens to my email address?', `Only the host sees it. It's for this event, then it's deleted. "Can't" is a fine answer, and it gets the nicest message on the site.`],
+    ['<h2>Can you make it?</h2>', 'What happens to my email address?', `Only the host sees it. It's for this event, then it's deleted. "Can't" gets the nicest message on the site.`],
   ],
   'guest/e': [
     ['<h2>Know someone who\'d like this?</h2>', 'Why is this link mine?', `${HOST} said guests can pass this one along. Your link tells ${HOST} the person came from you. Whoever opens it is told that before they reply.`],
-    ['<main class="wrap">', 'Can I change my mind?', "Yes, as often as you like, right here. The host sees the new answer. There's no explaining to do."],
+    ['<main class="wrap">', 'Can I change my mind?', "Yes, as often as you like, right here. The host sees the new answer."],
   ],
   'guest/open': [['<main class="wrap">', 'What am I allowed to see?', "What it is, what it's like, when, and roughly where. The address, the directions and who's going come with a yes."]],
 };
@@ -146,7 +146,7 @@ export async function demo(c, path, method, kit) {
 
   /* making one */
   if (path === '/demo/new') {
-    const past = "One of those dates has already gone by. Nobody's that late.", at = '/demo', action = '/demo/new';
+    const past = "One of those dates has already gone by. Pick a new one.", at = '/demo', action = '/demo/new';
     if (!post) { const key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out; return show(key ? V.editor(fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} }, { at, action, mail: true }) : V.chooser(at), 'host', key ? 'new' : '', { open: false }); }
     const back = f.has('back'); f.delete('back');
     let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
