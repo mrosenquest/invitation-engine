@@ -20,6 +20,12 @@ const floor = (el) => { if (!el.value || el.value >= today()) el.min = today(); 
 document.querySelectorAll('[data-min]').forEach(floor);
 addEventListener('pageshow', () => document.querySelectorAll('button:disabled').forEach((b) => { b.disabled = false; }));
 document.addEventListener('input', (e) => e.target.setCustomValidity?.(''));
+// Getting back can't come before leaving, and the calendar opens on the right month.
+const back = (row) => { const from = row?.querySelector('[name=date]'), to = row?.querySelector('[name=last]'); if (to && from.value) to.min = from.value; };
+document.querySelectorAll('.daterow').forEach(back); document.addEventListener('change', (e) => back(e.target.closest('.daterow')));
+// A link to something on the plan opens whatever it's tucked inside.
+const reveal = () => { const el = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (!el) return; for (let d = el.parentElement.closest('details'); d; d = d.parentElement.closest('details')) d.open = true; el.scrollIntoView(); };
+addEventListener('hashchange', reveal);
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button'); if (!b) return;
   const rows = document.getElementById('rows');
@@ -35,8 +41,9 @@ document.addEventListener('click', async (e) => {
     folds().forEach((d) => { d.open = b.dataset.depth === 'all'; });
   } else if (b.dataset.add) {
     const last = rows.lastElementChild, row = document.getElementById('row').content.firstElementChild.cloneNode(true), d = last?.querySelector('[name=date]').value;
-    if (d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + +b.dataset.add); row.querySelector('[name=date]').value = x.toISOString().slice(0, 10); row.querySelector('[name=time]').value = last.querySelector('[name=time]').value; }
-    floor(row.querySelector('[name=date]'));
+    if (d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + +b.dataset.add); row.querySelector('[name=date]').value = x.toISOString().slice(0, 10); row.querySelector('[name=time]').value = last.querySelector('[name=time]').value;
+      const back = last.querySelector('[name=last]')?.value; if (back) { const y = new Date(back + 'T00:00:00Z'); y.setUTCDate(y.getUTCDate() + +b.dataset.add); row.querySelector('[name=last]').value = y.toISOString().slice(0, 10); } }
+    row.querySelectorAll('[type=date]').forEach(floor);
     rows.append(row); row.querySelector('[name=date]').focus();
   } else if ('remove' in b.dataset && rows.children.length > 1) { b.closest('li').remove(); live.textContent = 'Date removed'; rows.lastElementChild.querySelector('[name=date]').focus(); }
 });
@@ -45,7 +52,7 @@ document.addEventListener('click', async (e) => {
 if (navigator.share) document.querySelectorAll('[data-share]').forEach((b) => { b.hidden = false; });
 
 // Quick or everything: opens or closes every fold at once, and shows which one you're looking at.
-const folds = () => [...document.querySelectorAll('.fold:not(.own)')];
+const folds = () => [...document.querySelectorAll('.fold:not(.own, .part)')];
 const mark = () => document.querySelectorAll('[data-depth]').forEach((b) => b.setAttribute('aria-pressed', folds().every((d) => d.open === (b.dataset.depth === 'all'))));
 document.querySelectorAll('.depth').forEach((d) => { d.hidden = false; }); mark();
 document.addEventListener('toggle', mark, true);
@@ -60,7 +67,15 @@ if (hello) {
   let met = false; try { met = localStorage.getItem('met'); localStorage.setItem('met', '1'); } catch { /* storage is off, so it says hello again next time */ }
   if (!met) hello.showModal();
 }
+reveal();
 
 // The part about TVs and consoles only matters with a screen and controllers in the room.
 const scene = document.querySelector('[name=scene]'), deck = document.getElementById('deck');
 if (scene && deck) scene.addEventListener('change', () => { deck.hidden = scene.value !== 'console'; if (!deck.hidden) live.textContent = "There's a new section, What's on deck"; });
+
+// Who can drive: tap a number of hours and see what it does to the trip before saving.
+document.querySelectorAll('[data-drive]').forEach((f) => f.addEventListener('change', () => {
+  const pick = f.querySelector('[name=hours]:checked'), out = f.querySelector('[data-sum]'); if (!pick) return;
+  const miles = +f.dataset.miles, got = (+f.dataset.drive + +pick.value) * f.dataset.mph, near = Math.round(got / 5) * 5, who = f.dataset.who; out.hidden = false;
+  out.textContent = !got ? 'Nobody at the wheel yet.' : !miles ? `That makes about ${near} miles, ${who}.` : got >= miles ? `That covers all ${miles} miles, ${who}.` : `That makes about ${near} of ${miles} miles, ${who}.`;
+}));

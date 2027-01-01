@@ -83,13 +83,13 @@ Guests hear about what they said yes, maybe or no to, and nothing else: a confir
 
 Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No trackers, nothing loaded from anyone else. If the host turns it on, the site counts how often its public pages are opened: the front page, About and the demo. It keeps the day, the page, which site the link was on, and a number. Never who opened them, and never an invite, a reply or anyone's own page. The host's own email shows only if they add one to show.
 
-- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`, `nothing is counted until the host says so`, `only public pages are counted`, `the count never says who`, `the host's phone can be left out`, `guests never get a counting cookie`, `the About page says what's counted`
+- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`, `before replying, only what the host settled shows`, `a hidden place hides the plan too`, `nothing is counted until the host says so`, `only public pages are counted`, `the count never says who`, `the host's phone can be left out`, `guests never get a counting cookie`, `the About page says what's counted`
 
 ### 4. It forgets
 
 Guest emails and notes are deleted after the event, 30 days on unless the host changes it. Guests can delete themselves sooner. The one exception is a guest's own choice: ask to see open events, and the site keeps their name, email and whose guest they were until they turn it off.
 
-- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`
+- Checked by: `emails deleted after 30 days`, `whoever asked is remembered, everyone else is still forgotten`, `only people who asked are kept`, `turning it off deletes them, with a fresh link`, `guest deletes everything`, `delete all removes only theirs`, `forget every phone`, `event delete cascades`, `deleting a reply takes your name off the plan, and keeps what was settled`, `and a ride keeps nothing of its driver`, `a plan forgets who did what, with the emails`, `deleting a trip deletes its plan`
 
 ### 5. Changing your mind is easy, and doing damage isn't
 
@@ -142,7 +142,7 @@ One engine can read and answer another's invites. Nobody can push anything at an
 
 Free to run without email, about $5 a month plus a domain with it. Set up from a browser. Updates never lose an event or a reply. Nothing in the code belongs to one particular host.
 
-- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello shows once and gets out of the way`
+- Checked by: `nothing extra to install`, `the live version upgrades with its data intact`, `setup guide is readable as plain text`, `settings save`, `the test copy says it's a test`, `the real one never does`, `every link in the demo goes somewhere, and stays in it`, `every tip has something to point at`, `the hello is only on the maker's own site`, `the hello shows once and gets out of the way`
 - By eye: No real person's name, address, domain or neighborhood in the code, the docs or the examples. The demo shows new features too, with a tip where one needs explaining. New features are off, or harmless, until someone turns them on. Prices quoted on the About page are still right.
 
 ### 13. It works on the phone in your hand
@@ -175,7 +175,7 @@ The sensibility above, kept as a promise. Nobody is presumed to be straight, cou
 
 Being seen is the guest's call. Before they answer, they're told whether other guests will see their name, and they can stay off the list. A host who changes their mind later can't reveal anyone who wasn't told. The same goes for passing an invite along: whoever shares a link, and whoever uses one, is told the host can see it. Other guests can't. It's never counted, ranked or rewarded.
 
-- Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`, `guests are told who sees their name`, `a name can stay off the list`, `turning the list on later reveals nobody`, `an engine that can't say it told them lists nobody`, `both people are told the host can see it`, `other guests never see who invited whom`, `made-up links say nothing`, `deleting your reply takes your name off who you invited`
+- Checked by: `nobody is presumed to be anything`, `nobody is trying to sound younger`, `sober and THC options are both up front`, `guests are told who sees their name`, `a name can stay off the list`, `turning the list on later reveals nobody`, `an engine that can't say it told them lists nobody`, `both people are told the host can see it`, `other guests never see who invited whom`, `made-up links say nothing`, `deleting your reply takes your name off who you invited`, `someone off the guest list is just a guest on the plan`
 - By eye: Anything new that shows a guest to other people says so before they reply, and can be turned down.
 
 ### 18. Open means you can ask
@@ -192,7 +192,28 @@ Every long page works both ways. Quick shows what matters and says what's folded
 - Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `nothing sticks out of a part that closes`, `after replying, the form waits to be asked`
 - By eye: The line under each closed part is enough to decide whether to open it.
 
-### 20. Nobody has to guess what to bring
+### 20. Plans can change, gently
+
+A trip has a plan: rides, places to sleep, things to do, and who's handling what. Everyone coming can add to it. Something is an idea until it's settled, and anything can be undone. When the dates move, the plan moves with them. Changes wait on each guest's own page, and nobody is emailed about them unless the host decides to send one. If something a guest said yes to has moved, it asks whether it still works, and "no" needs no reason. Nobody is assigned anything, and nobody is counted or ranked by what they take on.
+
+- Checked by: `guests add to the plan, and the host settles the ideas`, `guests can't settle, change or remove what isn't theirs`, `one seat, two people at once, one gets in`, `a change waits on your page until you say got it`, `something you said yes to asks again if it moves`, `two people typing at once lose nothing`, `off the plan is not gone`, `when the dates move, the plan moves with them`, `plan changes never email anyone by themselves`, `a driver who can't come takes their car, and passengers find out`, `a host can keep the plan to themselves`
+- By eye: With thirty things on it, the plan still reads in order, it's clear what's settled and what isn't, and everything settled shows with its price before you open anything.
+
+### 21. It helps people spend money well, and never earns from it
+
+A trip's host gets a cost page, apart from the invite, that works out what a person should expect to spend. It's an estimate. It never holds money, splits a bill or tracks who owes whom, and it links to tools that do. Guests see a figure only if the host shows one, and never the workings. Searches open on other sites with a place, dates and a head count filled in, and nothing about who's asking. There are no affiliate links, ever. Advice about fares, booking direct and insurance is plain, general, and says to check the real rules. Perks and "I've been before" are volunteered, never asked of anyone in particular.
+
+- Checked by: `searches carry the place, the dates and the head count`, `a search never says who is going`, `a guest gets searches, and the advice that goes with them`, `two places to stay count once, from cheapest to dearest`, `shared costs spread out as more people come`, `guests see no costs until the host says so`, `and then only the outline`, `people can share a perk, and say they have been before`, `perks and tips go when the person does`
+- By eye: Tap every search link and see that the site still fills itself in. Read the fare and insurance advice against the sources named in `src/extras.js` twice a year.
+
+### 22. Nobody is talked into driving
+
+On a road trip, anyone coming can say they'd drive, and for how long at a stretch. The plan adds it up against the longest day, car by car once there's more than one, and says whether it's covered. It never picks a driver, and it never shows that someone would rather not. Maybes aren't counted on.
+
+- Checked by: `anyone coming can say how long they'd drive`, `the plan says whether the drive is covered`, `not wanting to drive leaves no trace`, `a driver who drops out isn't counted`, `two cars are drawn, each with its own seats`, `each car needs its own drivers`
+- By eye: Tapping a number of hours says what it does to the trip before anything is saved.
+
+### 23. Nobody has to guess what to bring
 
 On a video game night, the invite says how many TVs and consoles there are and what's being played. Guests who've replied can offer a console, a game, a controller or anything else, and the host can ask for something without asking anyone in particular. It's all optional, and the page says so. If someone can't come, what they offered comes off the list, and the host can see that it did.
 
@@ -203,7 +224,9 @@ On a video game night, the invite says how many TVs and consoles there are and w
 
 Good ideas for some other product:
 
-- A way to sell tickets, take payments or split bills
+- A way to sell tickets, take payments or split bills. A trip can estimate what people will spend, and stops there. Settling up is for tools like Spliit and Splitwise
+- A meal planner. It links to ones that are good at it
+- A booking site. The plan links to wherever you book
 - A public listing of events, or a way to find strangers. Open events are only for people who've already been a guest here
 - A social network: no feeds, profiles, follower counts or chat
 - A mailing list or marketing tool

@@ -39,6 +39,16 @@ An outing gets a map instead of a floor plan: the place in the middle, a street 
 - Tickets say who buys, how much and by when, in plain words, before the fun details.
 - Someone who can't afford it should find a kind way to say so.
 
+## Going away
+
+A trip is an outing with a plan. The worries are: how am I getting there, where am I sleeping, can I be alone for a bit, and what happens if it changes.
+
+- A plan is a few plain sentences, never a grid, a board or a progress bar.
+- Ideas and settled things say which they are in words.
+- When something moves, say what it was and what it is now. Then ask once, and let it go.
+- Driving is offered, never assigned. Say the hours and the miles, and that stopping is normal.
+- Leave room in it. "An afternoon with nothing planned" is a real plan.
+
 ## Options
 
 Blank boxes make people freeze, so offer answers.

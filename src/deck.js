@@ -1,6 +1,6 @@
 // Video game nights. The host says what's set up, and guests say what they can bring.
 // What the host adds is something the night could use. What a guest adds is something they're bringing.
-// The writing is done by src/bring.js.
+// It's stored the same way as a trip's plan, so the writing is done by src/trips.js.
 import { h } from './util.js';
 
 export const GEAR = {

@@ -78,7 +78,7 @@ export function nextDate(date, rep) {
 export const repeatText = (rep, date) => rep === 'week' ? 'Every week' : rep === 'two' ? 'Every other week' : rep === 'month' ? `${['First', 'Second', 'Third', 'Fourth', 'Last'][nth(date) - 1]} ${part(date, { weekday: 'long' })} of the month` : '';
 // These have to be a certain shape, whether they came from a form or from someone else's engine.
 const SOME = (v) => /^[1-8]$/.test(v) ? v : '';
-const SHAPE = { tvs: SOME, consoles: SOME, systems: (v) => v.slice(0, 1200), games: (v) => v.slice(0, 1200), out: (v) => v === '1' ? v : '', tickets: (v) => TICKETS.some(([k]) => k === v) ? v : '', link: webLink, buyby: (v) => validDate(v) ? v : '', price: (v) => v.replace(/\s+/g, ' ').slice(0, 60), pay: (v) => v.replace(/\s+/g, ' ').slice(0, 200), tix: (v) => v.slice(0, 1200), spots: (v) => /^[1-9]\d{0,2}$/.test(v) ? v : '' };
+const SHAPE = { miles: (v) => /^[1-9]\d{0,3}$/.test(v) ? v : '', tvs: SOME, consoles: SOME, systems: (v) => v.slice(0, 1200), games: (v) => v.slice(0, 1200), trip: (v) => ['day', 'road', 'stay'].includes(v) ? v : '', solo: (v) => v === '1' ? v : '', dest: (v) => v.replace(/\s+/g, ' ').slice(0, 80), out: (v) => v === '1' ? v : '', tickets: (v) => TICKETS.some(([k]) => k === v) ? v : '', link: webLink, buyby: (v) => validDate(v) ? v : '', price: (v) => v.replace(/\s+/g, ' ').slice(0, 60), pay: (v) => v.replace(/\s+/g, ' ').slice(0, 200), tix: (v) => v.slice(0, 1200), spots: (v) => /^[1-9]\d{0,2}$/.test(v) ? v : '' };
 export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene', ...Object.keys(SHAPE)].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, SHAPE[k] ? SHAPE[k](v.trim()) : v.trim().slice(0, 1200)]).filter(([, v]) => v));
 
 
@@ -130,10 +130,12 @@ export const validDate = (d) => { if (!DATE.test(d)) return false; const x = new
 const part = (date, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(date + 'T00:00:00Z'));
 export const bits = (date) => ({ dow: part(date, { weekday: 'short' }), day: part(date, { day: 'numeric' }), mon: part(date, { month: 'short' }) });
 export const clock = (t) => { if (!t) return ''; if (t === '12:00') return 'noon'; if (t === '00:00') return 'midnight'; const [H, M] = t.split(':').map(Number); return `${H % 12 || 12}${M ? ':' + String(M).padStart(2, '0') : ''} ${H < 12 ? 'am' : 'pm'}`; };
-export const when = (o) => `${part(o.date, { weekday: 'long', month: 'long', day: 'numeric' })}${o.time ? ', ' + clock(o.time) : ''}`;
-export const until = (o, hrs) => { if (!o.time || hrs >= 12) return ''; const [H, M] = o.time.split(':').map(Number), m = (H * 60 + M + Math.round(hrs * 60)) % 1440; return clock(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); };
+const long = (d) => part(d, { weekday: 'long', month: 'long', day: 'numeric' });
+// A trip has a last day as well.
+export const when = (o) => `${long(o.date)}${o.time ? ', ' + clock(o.time) : ''}${o.last ? `${o.time ? ',' : ''} to ${long(o.last)}` : ''}`;
+export const until = (o, hrs) => { if (!o.time || o.last || hrs >= 12) return ''; const [H, M] = o.time.split(':').map(Number), m = (H * 60 + M + Math.round(hrs * 60)) % 1440; return clock(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); };
 export const startOf = (o, tz) => toUtc(o.date, o.time, tz);
-export const endOf = (o, tz, hrs) => o.time ? startOf(o, tz) + hrs * 36e5 : toUtc(o.date, '23:59', tz);
+export const endOf = (o, tz, hrs) => o.last ? toUtc(o.last, '23:59', tz) : o.time ? startOf(o, tz) + hrs * 36e5 : toUtc(o.date, '23:59', tz);
 
 export function ics(ev, opt, origin, { cancelled = false, location } = {}) {
   const t = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n').replace(/\r/g, '');
@@ -142,7 +144,7 @@ export function ics(ev, opt, origin, { cancelled = false, location } = {}) {
   const s = startOf(opt, ev.tz);
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Invitation Engine//EN', `METHOD:${cancelled ? 'CANCEL' : 'PUBLISH'}`, 'BEGIN:VEVENT',
     `UID:${ev.slug}@${new URL(origin).hostname}`, `SEQUENCE:${ev.seq}`, `DTSTAMP:${z(Date.now())}`,
-    ...(opt.time ? [`DTSTART:${z(s)}`, `DTEND:${z(s + ev.hours * 36e5)}`] : [`DTSTART;VALUE=DATE:${day(opt.date)}`, `DTEND;VALUE=DATE:${day(opt.date, 1)}`]),
+    ...(opt.time && !opt.last ? [`DTSTART:${z(s)}`, `DTEND:${z(s + ev.hours * 36e5)}`] : [`DTSTART;VALUE=DATE:${day(opt.date)}`, `DTEND;VALUE=DATE:${day(opt.last || opt.date, 1)}`]),
     `SUMMARY:${t(ev.title)}`, `DESCRIPTION:${t(ev.description)}`, ...(location ? [`LOCATION:${t(location)}`] : []), `URL:${origin}/e/${ev.slug}`,
     `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`, 'END:VEVENT', 'END:VCALENDAR'];
   const enc = new TextEncoder();

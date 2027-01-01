@@ -114,16 +114,33 @@ export const TEMPLATES = {
   bowling: { out: 1, name: 'Bowling', line: 'Bumpers are available to everyone.', vibe: 'Loud laughing, competitive, kindly', theme: 'lake', scene: 'lanes', hours: 2, min: 4, rules: 'leave,listen,cost',
     about: "Two games, borrowed shoes. Being bad at it is the traditional way to play.",
     d: { space: ['Loud, in a cheerful way.'], flow: ['Two games, then we see.', 'Bumpers up, if you want them.'], food: ["There's food there."], bring: ['Socks.'], meet: ['Inside, by the entrance.'] }, more: { flow: ["Keeping score is fine. So is not."] } },
+  // Trips. `plan` is what's on the plan to begin with: a kind from src/trips.js, and what it says.
+  daytrip: { out: 1, trip: 'day', name: 'A day trip', line: 'Gone by nine, home in your own bed.', vibe: 'Low-key, talkative', theme: 'marigold', scene: 'van', hours: 10, min: 2, rules: 'leave,wander,cost,bail',
+    about: "Somewhere close enough to be back by bedtime. One or two good things, a proper lunch, and nobody running from sight to sight.",
+    plan: [['do', 'A proper lunch'], ['job', 'Snacks for the ride'], ['job', 'The playlist']],
+    d: { flow: ['One or two good things, not six.', 'Home the same night.'], access: ['Places to sit along the way.'], bring: ['Comfortable shoes.', 'Water.', 'A layer.'], meet: ["I'll be early, so you won't stand there alone."] }, more: { flow: ['We take the train, so nobody has to drive.', 'We stop whenever somebody needs to.'], bring: ['Something for the drive.'], food: ['We stop for lunch.'] } },
+  roadtrip: { out: 1, trip: 'road', name: 'A road trip', line: 'The stops are the point.', vibe: 'Talkative, slightly nerdy', theme: 'tomato', scene: 'van', hours: 10, min: 2, rules: 'leave,wander,listen,cost',
+    about: "A few days, a car or two, and a loose idea of the direction. We'll stop for the odd museum and the good pie.",
+    plan: [['job', 'Book somewhere to sleep'], ['job', 'Snacks for the ride'], ['job', 'The playlist'], ['job', 'First aid kit']],
+    d: { space: ['Quiet in the car is normal.'], flow: ['We stop whenever somebody needs to.', 'Nobody drives tired. We swap, or we stop.'], bring: ['One bag each.', 'A layer.', 'Chargers.', 'Any medication you need, and a day extra.'] }, more: { space: ['Everyone gets a turn by the window.'], flow: ["Back roads where there's time.", 'No more than four hours of driving a day.'], access: ['Lots of sitting, with stops to stretch.'], food: ['Groceries for some of it, diners for the rest.'] } },
+  getaway: { out: 1, trip: 'stay', name: 'A few days away', line: 'A new city, at the speed of a nap.', vibe: 'Low-key, outdoorsy, within reason', theme: 'lake', scene: 'town', hours: 10, min: 2, rules: 'leave,wander,listen,cost',
+    about: "A few days somewhere that isn't here. There's a plan, most of it's optional, and an afternoon alone with a book counts as seeing the place.",
+    plan: [['job', 'Book the place to stay'], ['do', 'One good dinner together'], ['do', 'An afternoon with nothing planned']],
+    d: { space: ['Time alone is built in.'], flow: ['One thing together each day. The rest is yours.', "Get there however suits you. We'll meet at the place."], bring: ['ID.', 'Comfortable shoes.', 'Chargers.', 'Any medication you need, and a day extra.'] }, more: { space: ['Everyone gets a door that closes.', 'Some of us will be sharing a room.'], flow: ['Slow mornings.'], access: ['A lot of walking, with transit as a backup.'], bring: ['A passport. Check the date on it.'], food: ["We cook some nights and go out on others."] } },
+  cabin: { out: 1, trip: 'stay', name: 'A cabin or a campsite', line: 'Trees, a fire, bad phone signal.', vibe: 'Quiet on purpose, outdoorsy, within reason', theme: 'fern', scene: 'camp', hours: 10, min: 2, rules: 'leave,wander,listen,cost',
+    about: "A couple of nights somewhere with more trees than people. Cards, a fire, and long stretches of nobody saying anything.",
+    plan: [['job', 'Book the cabin or the site'], ['job', 'Groceries'], ['job', 'Something to play'], ['job', 'First aid kit'], ['do', 'A fire, if the weather allows']],
+    d: { space: ['Trees, and not much phone signal.'], flow: ['Slow mornings.', 'We cook together, or near each other.'], food: ['Groceries get shared. Allergies? Put them in your note.'], bring: ['A layer.', 'A flashlight.', 'Bug spray.', 'Any medication you need, and a day extra.'] }, more: { space: ['Everyone gets a door that closes.', 'Some of us will be sharing a room.'], access: ['There is a real bathroom, with a shower.', 'The bathroom is a walk from the tents.', 'The ground is uneven.'], bring: ['A sleeping bag.', 'A towel.'] } },
 };
 // The third part says where it belongs: at home, out, or either.
 export const sceneFits = (x, out) => x[2] === 'both' || (x[2] === 'out') === !!out;
 export const SCENES = [['cards', 'Card table'], ['board', 'Board game', 'both'], ['pairs', 'Two small tables'], ['console', 'Screen and controllers'], ['film', 'Screen, lights down'], ['easels', 'Easels'], ['circle', 'Chairs in a circle'], ['cafe', 'Café tables'], ['craft', 'Work table'], ['reading', 'Scattered chairs'], ['dinner', 'Dinner table', 'both'],
-  ['stage', 'A stage', 'out'], ['rows', 'Rows of seats', 'out'], ['gallery', 'Pictures on the walls', 'out'], ['gogo', 'A go-go box', 'out'], ['diamond', 'A ball field', 'out'], ['trail', 'A path through trees', 'out'], ['stalls', 'Market stalls', 'out'], ['lanes', 'Bowling lanes', 'out']];
+  ['stage', 'A stage', 'out'], ['rows', 'Rows of seats', 'out'], ['gallery', 'Pictures on the walls', 'out'], ['gogo', 'A go-go box', 'out'], ['diamond', 'A ball field', 'out'], ['trail', 'A path through trees', 'out'], ['stalls', 'Market stalls', 'out'], ['lanes', 'Bowling lanes', 'out'], ['van', 'A van on the road', 'out'], ['camp', 'A campfire and tents', 'out'], ['town', 'A few city blocks', 'out']];
 const lines = (a) => (a || []).join('\n');
 export function fromTemplate(key) {
   const t = TEMPLATES[key]; if (!t) return null;
   return { title: t.name, vibe: t.vibe, description: t.about, theme: t.theme, hours: t.hours, min_people: t.min, plus_ones: t.plus || 0, show_names: 1, more: t.more, t: key,
-    details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), rules: t.rules, scene: t.scene, ...(t.out ? { out: '1', tickets: t.tickets || '' } : {}) } };
+    details: { ...Object.fromEntries(Object.entries(t.d).map(([k, v]) => [k, lines(v)])), rules: t.rules, scene: t.scene, ...(t.out ? { out: '1', tickets: t.tickets || '', trip: t.trip || '' } : {}) } };
 }
 // Splits saved text back into the options that were ticked and whatever was typed.
 export function split(text, options, sep = '\n') {

@@ -8,6 +8,11 @@ Parties for introverts: an event invite site you run yourself, for people who'd 
 - **Loose is fine.** Leave the time blank until you know it. Set the fewest people that make it worthwhile and see which dates clear the bar.
 - **Eleven kinds of night.** Playtests, couples games, video games, figure drawing, book club, language club, silent reading and more. Each comes mostly written, with its own floor plan.
 - **Going out, too.** Eleven outings, from concerts and ballgames to a walk somewhere green. Each has where to meet, what happens afterward, and a map instead of a floor plan.
+- **Going away, together.** Day trips, road trips, a few days somewhere, a cabin. Everyone coming can offer a ride, suggest a place to stay, add something to do or take a job. You settle the ideas.
+- **Plans that can change.** Move the dates and the plan moves with them. Guests see what's different since they last looked, and if something they said yes to has moved, it asks whether it still works. Nobody gets an email about it unless you send one.
+- **Searches that fill themselves in.** Once there's a place and dates, one tap opens flights, rental cars, hotels, homes or tours elsewhere with the details in. Each comes with plain advice, like booking with the airline itself and what basic economy leaves out. No affiliate links.
+- **A cost estimate, on its own page.** It reads prices off the plan, adds the things people forget, and shows what a person should expect to spend if four come, or six. Guests only see it if you show them. Splitting the bill is left to tools that do that.
+- **Perks and local knowledge.** Somebody has hotel status, somebody's been before. There's a place to say so.
 - **Tickets, without the group chat.** Say who's buying, what it costs, where and by when. Guests check off that they've got theirs, or you check off who's paid you back. Set how many spots there are. The site never sells tickets or touches money.
 - **Tap, don't type.** Most questions have ready answers with some personality, and room for your own. Add more in `src/templates.js`.
 - **Text it from your own phone.** One button opens Messages with the invite written. It comes from you, not a strange number, and the link shows up with a picture.
@@ -86,6 +91,8 @@ A reply is JSON: `{"name", "note", "plusOnes", "status", "votes", "listed"}`. Se
 ## Working on it
 
 `npm install`, copy `.dev.vars.example` to `.dev.vars` and set a password, then `npm run dev`. `npm test` runs two engines side by side and checks every flow, including replies between them (Node 22.13 or later). There are no runtime dependencies.
+
+**Trying things out first.** `npx wrangler deploy --env beta` makes a second copy called `invitation-engine-beta`, with its own database and password. Every page and email from it says it's a test. Work on a `beta` branch, and merge to `main` when it's ready.
 
 What it is, what it promises and what it won't become is in [docs/PRODUCT.md](docs/PRODUCT.md). `npm run preflight` checks a build against it, including an upgrade from the version you have live. How it should look and sound is in [docs/HOUSE-STYLE.md](docs/HOUSE-STYLE.md).
 

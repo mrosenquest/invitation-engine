@@ -1,10 +1,10 @@
-import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate, webLink, selfServe, hostBuys, toUtc, gaming } from './util.js';
+import { rid, hmac, same, validDate, TIME, validTz, when, startOf, endOf, ics, details, DETAILS, RULES, nextDate, webLink, selfServe, hostBuys, toUtc } from './util.js';
 import { ensure, settings, setting, load, publicView, askView, openTo, replyView, all, one, run, makeNext, isRepeat, bySoon } from './db.js';
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, askMail } from './mail.js';
 import * as V from './views.js';
 import { demo } from './demo.js';
-import { change, letGo, forgetPlanOf, purgePlan, planFor, PLAN_SAID } from './bring.js';
-import { GEAR } from './deck.js';
+import { change, letGo, forgetPlanOf, purgePlan, startPlan, datesMoved, planFor, PLAN_SAID, kindsOf } from './trips.js';
+import { changeCosts } from './costs.js';
 import { count, tallyUp, SKIP } from './visits.js';
 import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
 
@@ -95,11 +95,11 @@ async function alertHost(c, ev, g, r, did, by) {
   const a = ev.final ? { yes: 'Going', maybe: 'Maybe', no: "Can't make it" }[r.status] : ev.options.filter((o) => r.votes[o.id] !== 'no').map((o) => `${when(o)}${r.votes[o.id] === 'maybe' ? ' (if need be)' : ''}`).join('\n') || 'None of the dates work';
   await queue(env, s, { event: ev.id, to, subject: `${g.name} ${did}: ${ev.title}`, text: `${a}${r.plus ? `\nPlus ${r.plus}` : ''}${by ? `\nInvited by ${by.name}` : ''}${r.note ? `\n\n"${r.note}"` : ''}\n\n${origin}${ev.owner ? '/mine' : ''}/host/e/${ev.slug}` });
 }
-// The list on a guest's page, and what they do to it. `at` is whichever address they're reading it from.
+// The plan on a guest's page, and what they do to it. `at` is whichever address they're reading it from.
 const planOn = (c, ev, g) => ({ plan: planFor(ev, c.s, { g }), planSaid: PLAN_SAID[c.url.searchParams.get('p')] || '', planAt: +c.url.searchParams.get('i') || 0 });
 async function planPost(c, ev, g, at, hash = '#plan') {
   const r = await change(c.env.DB, ev, await c.req.formData(), g);
-  return go(r.said ? `${at}?p=${r.said}${r.id ? `&i=${r.id}#i${r.id}` : hash}` : at);
+  return go(r.said ? `${at}?p=${r.said}${r.id ? `&i=${r.id}#i${r.id}` : r.hash || hash}` : at);
 }
 async function byToken(db, token) {
   const g = await one(db, 'SELECT event_id FROM guests WHERE token = ?', token);
@@ -337,11 +337,12 @@ async function call(url, method = 'GET', body) {
 // Another server's data: keep only the fields we know, in the shapes we expect.
 function clean(p, url) {
   if (!p || typeof p !== 'object' || !Array.isArray(p.options)) return null;
-  const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
+  const options = p.options.slice(0, 40).filter((o) => o && Number.isInteger(o.id) && validDate(String(o.date))).map((o) => ({ id: o.id, date: o.date, time: TIME.test(o.time) ? o.time : '', last: validDate(String(o.last)) && o.last > o.date ? o.last : '', yes: int(o.yes, 0, 9999), maybe: int(o.maybe, 0, 9999) }));
   if (!options.length) return null;
   return { url, title: oneLine(p.title, 100) || 'Untitled', description: str(p.description, 3000), vibe: oneLine(p.vibe, 160), details: details(p.details), host: oneLine(p.host, 60) || 'Someone', theme: String(p.theme), location: oneLine(p.location, 300), locationHidden: !!p.locationHidden,
     open: p.open === 'known' || p.open === 'all' ? p.open : '', plusOnes: !!p.plusOnes, minPeople: int(p.minPeople, 0, 500), spots: int(p.spots, 0, 999), left: Number.isInteger(p.left) && int(p.spots, 0, 999) ? int(p.left, 0, 999) : null, cancelled: !!p.cancelled, over: !!p.over, repeat: isRepeat(p.repeat) ? p.repeat : '', next: typeof p.next === 'string' && p.next.startsWith(new URL(url).origin + '/e/') ? p.next.slice(0, 200) : '', options, chosen: options.some((o) => o.id === p.chosen) ? p.chosen : null, going: int(p.going, 0, 9999), maybes: int(p.maybes, 0, 9999), replies: int(p.replies, 0, 9999),
-    plan: (gaming(details(p.details)) && Array.isArray(p.plan) ? p.plan : []).slice(0, 80).filter((i) => i && Object.hasOwn(GEAR, i.kind) && oneLine(i.title, 100)).map((i) => ({ kind: i.kind, title: oneLine(i.title, 100), note: str(i.note, 500), state: 'set', ask: !!i.ask, maybe: !!i.maybe, by: oneLine(i.by, 60), people: (Array.isArray(i.people) ? i.people : []).slice(0, 60).map((x) => ({ name: oneLine(x?.name, 60), plus: int(x?.plus, 0, 5), maybe: !!x?.maybe })) })),
+    trip: details(p.details).trip || '', plan: (Array.isArray(p.plan) ? p.plan : []).slice(0, 80).filter((i) => i && Object.hasOwn(kindsOf(details(p.details)) || {}, i.kind) && oneLine(i.title, 100)).map((i) => ({ kind: i.kind, title: oneLine(i.title, 100), day: int(i.day, 0, 90), on: oneLine(i.on, 60), at: oneLine(i.at, 20), cost: oneLine(i.cost, 60), link: webLink(str(i.link, 1000)), note: str(i.note, 500), place: oneLine(i.place, 80), nights: int(i.nights, 0, 60), room: int(i.room, 0, 60), left: Number.isInteger(i.left) ? int(i.left, 0, 60) : null, over: int(i.over, 0, 999), wheel: int(i.wheel, 0, 999), state: i.state === 'idea' ? 'idea' : 'set', done: !!i.done, ask: !!i.ask, maybe: !!i.maybe, by: oneLine(i.by, 60), people: (Array.isArray(i.people) ? i.people : []).slice(0, 60).map((x) => ({ name: oneLine(x?.name, 60), plus: int(x?.plus, 0, 5), maybe: !!x?.maybe })) })),
+    estimate: p.estimate && typeof p.estimate === 'object' && oneLine(p.estimate.about, 60) ? { about: oneLine(p.estimate.about, 60), people: int(p.estimate.people, 1, 999), parts: (Array.isArray(p.estimate.parts) ? p.estimate.parts : []).slice(0, 8).map((x) => ({ name: oneLine(x?.name, 60), about: oneLine(x?.about, 60) })), cushion: int(p.estimate.cushion, 0, 100), some: oneLine(p.estimate.some, 60), open: !!p.estimate.open, back: oneLine(p.estimate.back, 60), gift: !!p.estimate.gift } : null,
     showNames: typeof p.showNames === 'boolean' ? p.showNames : null, names: (Array.isArray(p.names) ? p.names : []).slice(0, 300).map((x) => ({ name: oneLine(x?.name, 60), status: x?.status === 'maybe' ? 'maybe' : null, plus: int(x?.plus, 0, 5) })) };
 }
 const cleanReply = (r) => ({ name: oneLine(r?.name, 60), status: ['yes', 'maybe', 'no'].includes(r?.status) ? r.status : null, plusOnes: int(r?.plusOnes, 0, 5), note: str(r?.note, 500), ticket: r?.ticket === true, listed: typeof r?.listed === 'boolean' ? r.listed : undefined, votes: Object.fromEntries(Object.entries(r?.votes || {}).slice(0, 40).filter(([k, v]) => /^\d+$/.test(k) && ['yes', 'maybe', 'no'].includes(v))) });
@@ -352,7 +353,7 @@ async function refresh(c, inv, tell) {
   if (r.gone) { await run(env.DB, 'UPDATE invites SET gone = 1, checked = ? WHERE id = ?', Date.now(), inv.id); return { ...inv, gone: 1 }; }
   const p = !r.error && clean(r.event, inv.url);
   if (!p) { await run(env.DB, 'UPDATE invites SET checked = ? WHERE id = ?', Date.now(), inv.id); return inv; }
-  const reply = cleanReply(r.reply), key = (x) => JSON.stringify([x.cancelled, x.location, x.options.map((o) => [o.id, o.date, o.time]), x.chosen]);
+  const reply = cleanReply(r.reply), key = (x) => JSON.stringify([x.cancelled, x.location, x.options.map((o) => [o.id, o.date, o.time, o.last || '']), x.chosen]);
   if (tell && s.email && p.next && !inv.data.next) await queue(env, s, { to: s.email, subject: `Next one: ${p.title}`, text: `${p.host} has a date for the next ${p.title}.\n\nReply from your engine:\n${origin}/host/invites/add?url=${encodeURIComponent(p.next)}` });
   else if (tell && s.email && key(p) !== key(inv.data)) {
     const f = p.options.find((o) => o.id === p.chosen);
@@ -412,15 +413,16 @@ function readEvent(f) {
     min_people: int(f.get('min_people'), 0, 500), hours: Math.min(72, Math.max(0.5, Number(f.get('hours')) || 3)), theme: V.THEMES.includes(f.get('theme')) ? f.get('theme') : 'fern', repeat: isRepeat(f.get('repeat')) ? f.get('repeat') : '' };
   // Tickets and money. A bad link is worth saying out loud, so the check happens here as well as in details().
   const typed = str(f.get('link'), 1000), link = typed && webLink(/^[a-z][a-z0-9+.-]*:/i.test(typed) && !/^[\w.-]+:\d/.test(typed) ? typed : 'https://' + typed);
-  Object.assign(e.details, details({ ...(f.get('out') ? {} : { tvs: f.get('tvs'), consoles: f.get('consoles'), systems: join(f.getAll('c_systems'), f.get('d_systems')), games: join(f.getAll('c_games'), f.get('d_games')) }), out: f.get('out'), tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
+  Object.assign(e.details, details({ ...(f.get('out') ? {} : { tvs: f.get('tvs'), consoles: f.get('consoles'), systems: join(f.getAll('c_systems'), f.get('d_systems')), games: join(f.getAll('c_games'), f.get('d_games')) }), out: f.get('out'), dest: f.get('trip') && f.get('dest'), trip: f.get('out') && f.get('trip'), miles: f.get('trip') === 'road' && String(Math.round(parseFloat(String(f.get('miles') || '').replace(/,/g, ''))) || ''), solo: f.get('trip') && !f.get('pitch') ? '1' : '', tickets: f.get('tickets'), price: f.get('price'), pay: f.get('pay'), buyby: f.get('buyby'), tix: join(f.getAll('c_tix'), f.get('d_tix')), spots: f.get('spots'), link }));
   if (!sceneFits(SCENES.find(([k]) => k === e.details.scene) || SCENES[0], e.details.out)) e.details.scene = e.details.out ? 'stage' : 'cards';
   if (!hostBuys(e.details)) delete e.details.pay;
   if (!e.details.tickets || e.details.tickets === 'door') delete e.details.buyby;
-  const ids = f.getAll('oid'), t = f.getAll('time'), seen = new Set();
-  e.options = f.getAll('date').map((date, i) => ({ id: +ids[i] || null, date: String(date), time: TIME.test(t[i]) ? t[i] : '' }));
+  if (e.details.trip) { e.repeat = ''; e.start = f.getAll('start').map(Number); }
+  const ids = f.getAll('oid'), t = f.getAll('time'), last = e.details.trip ? f.getAll('last').map(String) : [], seen = new Set();
+  e.options = f.getAll('date').map((date, i) => ({ id: +ids[i] || null, date: String(date), time: TIME.test(t[i]) ? t[i] : '', last: last[i] && last[i] !== String(date) ? last[i] : '' }));
   const bad = e.options.some((o) => !validDate(o.date));
-  e.options = e.options.filter((o) => !seen.has(o.date + o.time) && seen.add(o.date + o.time)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
-  return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : typed && !link ? "That ticket link doesn't look right. Copy the whole address from the ticket page." : e.details.buyby && e.options.every((o) => e.details.buyby > o.date) ? 'The ticket deadline is after the event. Pick an earlier day.' : '' };
+  e.options = e.options.filter((o) => !seen.has(o.date + o.time + o.last) && seen.add(o.date + o.time + o.last)).sort((a, b) => a.date + a.time < b.date + b.time ? -1 : 1);
+  return { e, error: !e.title ? 'Give it a name.' : bad || !e.options.length ? 'Check the dates.' : e.options.some((o) => o.last && !validDate(o.last)) ? 'Check the day you get back.' : e.options.some((o) => o.last && o.last < o.date) ? 'One of those trips gets back before it leaves. Check the two dates.' : e.options.some((o) => o.last && Date.parse(o.last) - Date.parse(o.date) > 60 * 864e5) ? 'Sixty days is the longest trip one invite can hold.' : e.options.length > 30 ? 'Thirty dates is the most one invite can hold.' : typed && !link ? "That ticket link doesn't look right. Copy the whole address from the ticket page." : e.details.buyby && e.options.every((o) => e.details.buyby > o.date) ? 'The ticket deadline is after the event. Pick an earlier day.' : '' };
 }
 const COLS = ['title', 'description', 'location', 'hide_location', 'show_names', 'plus_ones', 'min_people', 'hours', 'theme', 'vibe', 'details', 'repeat', 'open', 'area', 'shareable'];
 const PAST = "One of those dates has already gone by. Pick a new one.";
@@ -509,30 +511,37 @@ async function events(c, path, method, who) {
     let { e, error } = readEvent(await req.formData()); if (!error && e.options.some((o) => endOf(o, s.tz, e.hours) < Date.now())) error = PAST; if (error) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', error, back: who.at }), 400);
     if (who.owner && (await owned(db, who.owner)).filter((x) => !x.over && !x.cancelled).length >= MOST) return html(editor({ ...e, more: TEMPLATES[e.t]?.more }, { at: who.at, action: who.at + '/new', back: who.at, error: `You already have ${MOST} coming up, which is the most one person can host here.` }), 400);
     const slug = rid(10), row = await one(db, `INSERT INTO events (slug, series, tz, created, owner, owner_name, ${COLS}) VALUES (?,?,?,?,?,?,${COLS.map(() => '?')}) RETURNING id`, slug, slug, s.tz, Date.now(), who.owner, who.name, ...COLS.map((k) => col(e, k)));
-    await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(row.id, o.date, o.time)));
+    await db.batch(e.options.map((o) => db.prepare('INSERT INTO options (event_id, date, time, last) VALUES (?,?,?,?)').bind(row.id, o.date, o.time, o.last)));
     if (e.options.length === 1) await run(db, 'UPDATE events SET chosen = (SELECT id FROM options WHERE event_id = ?1) WHERE id = ?1', row.id);
+    if (e.details.trip) await startPlan(db, row.id, (TEMPLATES[e.t]?.plan || []).filter((_, i) => e.start.includes(i)));
     return go(`${who.at}/e/${slug}?m=created`);
   }
-  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask|plan))?$/), ev = m && await own(m[1]);
+  const m = path.match(/^\/e\/([a-z0-9]{10})(?:\/(edit|lock|message|cancel|delete|remove|ticket|ask|plan|tell|costs))?$/), ev = m && await own(m[1]);
   if (!ev) return missing();
   const home = `${who.at}/e/${ev.slug}`, act = m[2], again = () => load(db, 'id', ev.id);
   if (act === 'edit' && !ev.cancelled) {
     if (method === 'GET') return html(editor({ ...ev, options: ev.final ? [ev.final] : ev.options }, { at: who.at, action: home + '/edit', editing: true, back: home }));
-    const f = await req.formData(); let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, ev.tz, e.hours) < Date.now() && !ev.options.some((x) => x.date === o.date))) error = PAST; if (error) return html(editor({ ...e, chosen: ev.chosen }, { at: who.at, action: home + '/edit', editing: true, error, back: home }), 400);
+    const f = await req.formData(); let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, ev.tz, e.hours) < Date.now() && !ev.options.some((x) => x.date === o.date && (x.last || '') === o.last))) error = PAST; if (error) return html(editor({ ...e, chosen: ev.chosen }, { at: who.at, action: home + '/edit', editing: true, error, back: home }), 400);
     const q = [db.prepare(`UPDATE events SET ${COLS.map((k) => k + ' = ?')}, seq = seq + 1, purged = 0 WHERE id = ?`).bind(...COLS.map((k) => col(e, k)), ev.id)];
     if (ev.final) {
-      const o = e.options[0]; q.push(db.prepare('UPDATE options SET date = ?, time = ? WHERE id = ?').bind(o.date, o.time, ev.final.id));
+      const o = e.options[0]; q.push(db.prepare('UPDATE options SET date = ?, time = ?, last = ? WHERE id = ?').bind(o.date, o.time, o.last, ev.final.id));
       if (o.date !== ev.final.date || o.time !== ev.final.time) q.push(db.prepare('UPDATE guests SET reminded = 0 WHERE event_id = ?').bind(ev.id));
     } else {
       // A date keeps its votes only while it's still the same day; a new day is a new question.
       const keep = new Set();
-      for (const o of e.options) { const was = ev.options.find((x) => x.id === o.id && x.date === o.date) || ev.options.find((x) => x.date === o.date && x.time === o.time);
-        if (was && !keep.has(was.id)) { keep.add(was.id); q.push(db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(o.time, was.id)); } else q.push(db.prepare('INSERT INTO options (event_id, date, time) VALUES (?,?,?)').bind(ev.id, o.date, o.time)); }
+      for (const o of e.options) { const was = ev.options.find((x) => x.id === o.id && x.date === o.date && x.last === o.last) || ev.options.find((x) => x.date === o.date && x.time === o.time && x.last === o.last);
+        if (was && !keep.has(was.id)) { keep.add(was.id); q.push(db.prepare('UPDATE options SET time = ? WHERE id = ?').bind(o.time, was.id)); } else q.push(db.prepare('INSERT INTO options (event_id, date, time, last) VALUES (?,?,?,?)').bind(ev.id, o.date, o.time, o.last)); }
       for (const x of ev.options) if (!keep.has(x.id)) q.push(db.prepare('DELETE FROM options WHERE id = ?').bind(x.id));
     }
     await db.batch(q);
+    if (ev.final && when(e.options[0]) !== when(ev.final)) await datesMoved(db, ev, when(ev.final));
     if (f.get('notify')) await tellAll(c, await again(), 'changed');
     return go(home + '?m=saved');
+  }
+  if (act === 'costs') {
+    if (!ev.details.trip) return go(home);
+    if (method === 'GET') return html(V.costsPage(ev, s, { at: who.at, said: url.searchParams.get('p') }));
+    const said = await changeCosts(db, ev, await req.formData()); return go(`${home}/costs${said ? `?p=${said}` : ''}`);
   }
   if (!act) return html(V.manage(ev, s, origin, { at: who.at, msg, plan: planFor(ev, s, { host: true }), planSaid: PLAN_SAID[url.searchParams.get('p')] || '', planAt: +url.searchParams.get('i') || 0, failed: await all(db, 'SELECT email, error FROM outbox WHERE event_id = ? AND error IS NOT NULL', ev.id) }));
   if (method !== 'POST') return go(home);
@@ -571,6 +580,7 @@ async function events(c, path, method, who) {
     await letGo(db, ev); await tellAll(c, await again(), 'locked'); return go(home + '?m=locked');
   }
   if (act === 'cancel') { await run(db, 'UPDATE events SET cancelled = 1, seq = seq + 1 WHERE id = ?', ev.id); await tellAll(c, await again(), 'cancelled', str(f.get('text'), 1000)); await tellAskers(c, ev); return go(home + '?m=cancelled'); }
+  if (act === 'tell') { const t = str(f.get('text'), 3000); if (t && ev.details.trip) { await run(db, 'UPDATE events SET told = ? WHERE id = ?', Date.now(), ev.id); await tellAll(c, ev, 'message', t, (g) => g.status !== 'no'); } return go(home + '?m=sent'); }
   if (act === 'message') { const t = str(f.get('text'), 3000); if (t) await tellAll(c, ev, 'message', t, (g) => !f.get('skip_no') || g.status !== 'no'); return go(home + '?m=sent'); }
   return go(home);
 }
@@ -624,7 +634,7 @@ const outsider = (req, url) => { const from = req.headers.get('origin'); return 
 async function signed(res, req, env) {
   if (!/^text\/html/.test(res.headers.get('content-type') || '')) return res;
   let by = ''; try { await ensure(env.DB); by = V.signature(await settings(env.DB, req.cf)); } catch { /* unsigned */ }
-  return new Response((await res.text()).replaceAll(V.SIGNED, () => by), res);
+  const t = (await res.text()).replaceAll(V.SIGNED, () => by); return new Response(env.BETA ? V.beta(t) : t, res);
 }
 export default {
   async fetch(req, env, ctx) {
