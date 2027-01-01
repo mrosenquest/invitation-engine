@@ -37,7 +37,7 @@ export function deckView(p, { at = '', said = '', on, brief } = {}) {
   ${p.act && h`<p class="hint">${p.host ? "Everyone who's replied can see this and add to it." : 'All optional. Your name shows next to what you bring, unless you\'re off the guest list, and then it says "a guest".'}</p>`}
   ${asks.length > 0 && h`<h3>It could use</h3><ul class="things">${asks.map(ask)}</ul>`}
   ${Object.entries(GEAR).map(([k, G]) => { const some = theirs.filter((i) => i.kind === k); return some.length > 0 && h`<h3>${G.name}</h3><ul class="things">${some.map(row)}</ul>`; })}
-  ${!theirs.length && h`<p>${p.host ? 'Nobody has added anything yet.' : "Nothing yet, and that's fine."}</p>`}
+  ${!theirs.length && h`<p>${p.host ? 'Nobody has added anything yet.' : "Nothing yet."}</p>`}
   ${p.act && h`<details class="adder"><summary>${p.host ? 'Ask for something' : "I'm bringing something"}</summary>${Object.entries(GEAR).map(([k, G]) => quick(k).length > 0 && h`<form method="post" action="${at}" class="quick"><input type="hidden" name="do" value="add"><input type="hidden" name="kind" value="${k}"><p class="hint" id="q-${k}">${G.name}</p><div role="group" aria-labelledby="q-${k}">${quick(k).map((t) => h`<button name="title" value="${t}">${t}</button>`)}</div></form>`)}
   <form method="post" action="${at}"><input type="hidden" name="do" value="add"><h4>Something else</h4><label>What kind of thing?<select name="kind">${Object.entries(GEAR).map(([k, G]) => h`<option value="${k}">${G.one}</option>`)}</select></label>${boxes()}<button class="solid">${p.host ? 'Ask for it' : 'Add it'}</button></form></details>`}
   ${lost.length > 0 && h`<p class="hint">No longer coming: ${lost.map((i) => `${i.title}${i.by ? ` (${i.by})` : ''}`).join(', ')}.</p>`}

@@ -49,14 +49,14 @@ export const webLink = (v) => { try { const u = new URL(v); return (u.protocol =
 export const RULES = [
   ['leave', 'Leave whenever you like. No goodbye lap.'],
   ['late', "There's no such thing as late.", 'home'],
-  ['quiet', "There's a quiet spot, and using it isn't rude.", 'home'],
+  ['quiet', "There's a quiet spot. Use it any time.", 'home'],
   ['wander', 'Wander off alone for a bit. We\'ll find each other again.', 'out'],
   ['after', 'The part afterward is optional. Truly.', 'out'],
-  ['cost', "If money's tight, tell me quietly. No explaining needed.", 'out'],
+  ['cost', "If money's tight, just tell me.", 'out'],
   ['listen', 'Sitting and listening counts as taking part.'],
   ['circle', 'No icebreakers. No going around the circle.'],
-  ['dry', "Nobody will ask why you're not having one."],
-  ['bail', 'Backing out on the day is fine. No excuse needed.'],
+  ['dry', "Drinking or not, you're good here."],
+  ['bail', "Can't make it on the day? That's okay."],
 ];
 // Plain safety lines that follow certain answers around, whoever typed them. No jokes in here.
 export const cautions = (d) => { const t = String(d?.drinks || ''); return [

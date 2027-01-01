@@ -374,7 +374,7 @@ try {
   await A.req('/host/settings/hosts', { do: 'remove', email: 'priya@example.com', cancel: '1' }); ok('keys come back, and events cancel if asked', (await fr('/new')).status === 404 && A.q("SELECT COUNT(*) n FROM events WHERE owner = 'priya@example.com' AND cancelled = 0")[0].n === 0);
   // repeating
   r = await A.req('/host/new', { title: 'Standing Tuesday', hours: '2', oid: '', date: day(3), time: '19:00', repeat: 'week', d_food: 'Soup' }); const s3 = r.to.match(/e\/(\w{10})/)[1];
-  r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('No hard feelings'));
+  r = await A.req(`/e/${s3}`, { name: 'Lee', email: 'lee@example.com', status: 'no', follow: '1' }, { jar: {} }); ok('a no is met kindly', (await A.req(r.to, null, { jar: {} })).text.includes('Hope to see you another time'));
   const e3 = A.q('SELECT id FROM events WHERE slug = ?', s3)[0].id;
   r = await B.req(`/host/invites/add?url=${encodeURIComponent(`${A.base}/e/${s3}`)}`, { name: 'Adam', status: 'yes' });
   d = A.db(); d.exec(`UPDATE options SET date = '${day(-2)}' WHERE event_id = ${e3}`); d.close(); await A.cron(); await wait(); await A.cron(); await wait();

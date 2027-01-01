@@ -26,7 +26,7 @@ const ROOMY = new Set(['ride', 'stay', 'perk']);
 export const kindsOf = (d) => d?.trip ? KINDS : gaming(d) ? GEAR : null;
 export const MOST_ITEMS = 80, MOST_EACH = 20;
 export const PLAN_SAID = {
-  added: "It's on the page for everyone to see.", nolink: "Added. The link didn't look right, so it was left out.", edited: 'Changed.', editednolink: "Changed. The link didn't look right, so it was left out.", in: "You're down for it.", out: 'Taken back. No explaining to do.',
+  added: "It's on the page for everyone to see.", nolink: "Added. The link didn't look right, so it was left out.", edited: 'Changed.', editednolink: "Changed. The link didn't look right, so it was left out.", in: "You're down for it.", out: 'Taken back.',
   still: 'Good. Nothing else to do.', full: 'That one filled up. Nothing of yours has changed.', stale: "Somebody changed this while you were typing, so yours wasn't saved. Here's how it stands now.", settled: 'Settled.', unsettled: 'Back to being an idea.',
   off: 'Taken off. It can be put back.', back: "It's back on.", done: 'Done. One less thing.', undone: 'Back on the list.', lots: "That's as much as one plan can hold. Take something off first.", told: 'On its way.', drive: 'Noted. Change it whenever you like.', nodrive: 'Noted. It won\'t show, and nobody\'s told.', seen: '',
 };
