@@ -13,6 +13,7 @@ Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime d
 - A friend's event has an `owner`. Friends reach events only through `own()` in `events()`, and any new query over events has to respect the owner.
 - A guest's name reaches other guests only through `publicView`, and only if `listed` is set, which means they were told and didn't opt out.
 - Guest emails and notes must never appear in `/api` or on a guest page.
+- `src/visits.js` counts opens of public pages only, listed in `PAGES`. Never add a guest page to that list, and never store anything that tells one visitor from another.
 - The demo in `src/demo.js` reuses the real pages with made-up data, and slots tips in after exact bits of their HTML. Change a heading and the tests will say which tip lost its place.
 - Run `npm test` as you go. It runs two engines side by side.
 - Before you call anything done, run `npm run preflight`, then go through the list it prints by looking at real pages. A new feature adds its checks to `docs/PRODUCT.md`.

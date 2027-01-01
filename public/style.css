@@ -142,3 +142,4 @@ footer svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-wid
 .depth{display:inline-flex;gap:.4rem;margin:0 0 1.25rem}.depth[hidden]{display:none}.depth [aria-pressed=true]{background:var(--fg);border-color:var(--fg);color:var(--bg)}
 .go.last{margin-top:2rem}
 button[hidden]{display:none}
+.tallies dd{flex:none;font-variant-numeric:tabular-nums}.tallies dt{overflow-wrap:anywhere}

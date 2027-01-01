@@ -81,9 +81,9 @@ Guests hear about what they said yes, maybe or no to, and nothing else: a confir
 
 ### 3. Guests' details stay with the host
 
-Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No analytics, no trackers, nothing loaded from anyone else. The host's own email shows only if they add one to show.
+Email addresses and notes never reach other guests, other engines or a public page. If the host hides the address, nothing gives it away before a reply. No trackers, nothing loaded from anyone else. If the host turns it on, the site counts how often its public pages are opened: the front page, About and the demo. It keeps the day, the page, which site the link was on, and a number. Never who opened them, and never an invite, a reply or anyone's own page. The host's own email shows only if they add one to show.
 
-- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`
+- Checked by: `private fields stay out of the api`, `no email address was shared`, `address hidden before replying`, `no directions leak before replying`, `a hidden place doesn't leak through its ticket link`, `how to pay waits for a reply`, `asking never reveals who was invited`, `pages load nothing from anyone else`, `browsers are told to block outsiders`, `the demo saves nothing`, `the host's email stays private unless they show it`, `an open event keeps the address, the names and the link back`, `nothing is counted until the host says so`, `only public pages are counted`, `the count never says who`, `the host's phone can be left out`, `guests never get a counting cookie`, `the About page says what's counted`
 
 ### 4. It forgets
 

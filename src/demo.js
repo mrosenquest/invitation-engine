@@ -4,6 +4,7 @@ import { h, endOf, startOf } from './util.js';
 import { tally, bySoon, publicView, askView, replyView } from './db.js';
 import { fromTemplate, TEMPLATES } from './templates.js';
 import * as V from './views.js';
+import { addUp, dayIn } from './visits.js';
 
 const ORIGIN = 'https://invite.example.com', HOST = 'Sam', YOU = 'Jules', YOUR = 'jules@example.com';
 const S = { host: HOST, from: 'invites@example.com', email: 'sam@example.com', alerts: '1', keep_days: '30' };
@@ -60,6 +61,10 @@ function priya(tz, did) {
   return [{ id: 1, gone: 0, url: 'https://priya.example.com/e/dinnerout2', data: { ...publicView(ev, { host: 'Priya' }, 'https://priya.example.com', true) }, reply }];
 }
 
+// Nine quiet days of visits to nobody's website.
+const opens = (tz) => [[0, 'front', 'direct', 4], [0, 'demo', 'inside', 3], [1, 'about', 'friends.example.com', 6], [1, 'demo', 'inside', 2], [2, 'demo', 'direct', 5], [3, 'new', 'inside', 4], [4, 'front', 'link', 3], [5, 'about', 'direct', 2], [6, 'guest', 'inside', 3], [7, 'front', 'friends.example.com', 2], [8, 'front', 'direct', 1]]
+  .map(([ago, page, source, n]) => ({ day: dayIn(tz, Date.now() - ago * 864e5), page, source, n }));
+
 /* ---------- tips ----------
    Each one goes right after a bit of the real page. The tests fail if a tip loses its place. */
 export const TIPS = {
@@ -77,6 +82,7 @@ export const TIPS = {
     ['<h2>Replies</h2>', 'Who else can see this?', "Only you. Guests can see each other's names if you allow it, and anyone can stay off that list. Emails and notes are deleted 30 days after the event."],
   ],
   'host/settings': [['<h2 id="hosts">Friends who can host</h2>', "What's a set of keys?", 'Add a friend here and they can make events on your site, in their own name, from their own page. No password, nothing to install. You can take the keys back any time.']],
+  'host/visits': [['<h2>How they got here</h2>', 'Does this track people?', "No. It knows a page was opened and which site the link was on. It can't tell one person from another, it never counts invites, and it's off until you turn it on."]],
   'new': [
     ['<h2>When</h2>', "Don't know the date yet?", 'Add a few. Guests mark which ones work, and you pick later.'],
     ['<h2 id="rest">Already written for you</h2>', 'Do I have to go through all this?', "No. A date is enough, and you could stop there. Whatever's blank doesn't show. Each answer is one less thing for somebody to wonder about on the way over."],
@@ -146,6 +152,7 @@ export async function demo(c, path, method, kit) {
   /* hosting */
   if (path === '/demo/host') return show(V.dashboard([...evs].sort(bySoon), priya(tz, did), s, { msg }), 'host', 'host', { intro: V.demoIntro(`You're ${HOST}, and these are your events. Tap around. Everyone in here is made up.`) });
   if (path === '/demo/host/settings') return post ? then('/demo/host/settings', 'kept') : show(V.settingsPage(s, { msg, hosts: [{ name: 'Wren', email: 'wren@example.com', n: 1 }] }), 'host', 'host/settings');
+  if (path === '/demo/host/visits') return post ? then('/demo/host/visits', 'kept') : show(V.visitsPage(addUp(opens(tz), tz), { msg, on: true }), 'host', 'host/visits');
   if (path.startsWith('/demo/host/settings/')) return post ? then('/demo/host/settings', 'kept') : go('/demo/host/settings');
   if (path.startsWith('/demo/host/invites')) {
     const [inv] = priya(tz, did), at = '/demo/host/invites/1'; if (path.endsWith('/delete') && post) return then('/demo/host', 'removed', ['w', 'y']);
