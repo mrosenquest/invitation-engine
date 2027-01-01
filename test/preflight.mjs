@@ -40,7 +40,7 @@ const req = async (path, form, cookies = jar) => {
 };
 const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10), slugOf = (r) => r.to.match(/e\/(\w{10})/)?.[1];
 const unescape = (t) => t.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-const pages = {}, DEMO = ['/demo', '/demo/new', '/demo/host', '/demo/host/settings', '/demo/host/invites/1', ...['soupnight2', 'playtest22', 'theshow222', 'gogodraw22'].map((x) => '/demo/host/e/' + x), '/demo/guest', '/demo/guest/i/thewalk222', '/demo/guest/e/100', '/demo/guest/e/200', '/demo/guest/open/5', '/demo/guest/open/5?d=j-y'];
+const pages = {}, DEMO = ['/demo', '/demo/new', '/demo/host', '/demo/host/settings', '/demo/host/visits', '/demo/host/invites/1', ...['soupnight2', 'playtest22', 'theshow222', 'gogodraw22'].map((x) => '/demo/host/e/' + x), '/demo/guest', '/demo/guest/i/thewalk222', '/demo/guest/e/100', '/demo/guest/e/200', '/demo/guest/open/5', '/demo/guest/open/5?d=j-y'];
 try {
   let slug = null, sha = ''; try { sha = execFileSync('git', ['rev-parse', '--short', '--verify', `${ref}^{commit}`], { cwd: root, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim(); } catch {}
   const past = {};
@@ -76,7 +76,7 @@ try {
   const bare = await req(`/e/${made}`, { name: 'Just this', email: 'just@example.com', status: 'yes' }, {});
   check('an invite only insists on a name and an email', (!ask && 'there is no reply form') || needs.filter((n) => n !== 'name' && n !== 'email').join(', ') || (bare.status !== 303 && 'a name, an email and a yes was not enough'));
   pages['demo invite'] = await req('/demo/new', { t: 'book', title: 'Try it', hours: '2', oid: '', date: day(9), time: '19:00', scene: 'book', d_food: 'Toast' }, {}); pages['demo reply'] = await req('/demo/reply', { name: 'X' }, {});
-  for (const p of [...DEMO, '/demo/new?t=book', '/', '/about', '/mine', '/host', '/host/settings']) pages[p] = await req(p);
+  for (const p of [...DEMO, '/demo/new?t=book', '/', '/about', '/mine', '/host', '/host/settings', '/host/visits']) pages[p] = await req(p);
   pages.reply = await req(bare.to, null, {}); await req(bare.to.split('?')[0], { name: 'Just this', status: 'no' }, {}); pages.no = await req(bare.to.split('?')[0] + '?m=no', null, {});
   // Open events need email switched on, and someone who has asked to see them.
   await req('/host/settings', { host: 'Host', tz: 'America/Chicago', email: 'host@example.com', from: 'invites@example.com', contact: 'hello@example.com', keep_days: '30' });
@@ -107,7 +107,7 @@ try {
   if (!browser) { skipped.push(...CHECKS); console.log('  skipped accessibility: no Chrome found. Install it, or put its path in CHROME.'); }
   else {
     const axe = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'), poll = slugOf(await req('/host/new', [['title', 'Which night?'], ['hours', '2'], ['oid', ''], ['date', day(12)], ['time', '19:00'], ['oid', ''], ['date', day(13)], ['time', '']]));
-    const urls = [...DEMO.map((u) => [u]), ['/demo/new?t=book'], ['/'], ['/about'], ['/mine'], ['/host/login'], ['/e/nothinghere'], ...Object.entries(pages).filter(([k]) => k.startsWith('invite: ')).map(([, r]) => [r.path]), [`/e/${poll}`], [bare.to.split('?')[0]], ['/host', 1], ['/host/settings', 1], ['/host/new', 1], ['/host/new?t=concert', 1], ['/host/new?t=book', 1], [`/host/e/${made}`, 1], [`/host/e/${poll}`, 1], [`/host/e/${made}/edit`, 1], [passer], [passed], [`/host/e/${openSlugs[0]}`, 1], [`/e/${openSlugs[0]}`], [`/host/e/${openSlugs[1]}`, 1], [`/host/e/${openSlugs[1]}/edit`, 1], ['/mine', 2], ...ids.map((i) => [`/mine/open/${i}`, 2])];
+    const urls = [...DEMO.map((u) => [u]), ['/demo/new?t=book'], ['/'], ['/about'], ['/mine'], ['/host/login'], ['/e/nothinghere'], ...Object.entries(pages).filter(([k]) => k.startsWith('invite: ')).map(([, r]) => [r.path]), [`/e/${poll}`], [bare.to.split('?')[0]], ['/host', 1], ['/host/settings', 1], ['/host/visits', 1], ['/host/new', 1], ['/host/new?t=concert', 1], ['/host/new?t=book', 1], [`/host/e/${made}`, 1], [`/host/e/${poll}`, 1], [`/host/e/${made}/edit`, 1], [passer], [passed], [`/host/e/${openSlugs[0]}`, 1], [`/e/${openSlugs[0]}`], [`/host/e/${openSlugs[1]}`, 1], [`/host/e/${openSlugs[1]}/edit`, 1], ['/mine', 2], ...ids.map((i) => [`/mine/open/${i}`, 2])];
     const found = { AA: new Set(), AAA: new Set(), small: new Set(), wide: new Set() }, view = { width: 390, height: 844 };
     const guest = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }), owner = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }); await owner.addCookies(Object.entries(jar).filter(([k]) => k === 'host').map(([name, value]) => ({ name, value, url: base })));
     const G = await guest.newPage(), H = await owner.newPage(), regular = await browser.newContext({ viewport: view, reducedMotion: 'reduce' }); await regular.addCookies([{ name: 'mine', value: reg.mine, url: base + '/mine' }]); const R = await regular.newPage();

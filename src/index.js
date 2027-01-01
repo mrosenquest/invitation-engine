@@ -3,6 +3,7 @@ import { ensure, settings, setting, load, publicView, askView, openTo, replyView
 import { queue, flush, write, mailOn, deliver, nextUp, mineMail, welcomeMail, askMail } from './mail.js';
 import * as V from './views.js';
 import { demo } from './demo.js';
+import { count, tallyUp, SKIP } from './visits.js';
 import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
 
 const HEADERS = {
@@ -18,7 +19,7 @@ const str = (v, max) => (typeof v === 'string' ? v : '').replace(/\r\n/g, '\n').
 const oneLine = (v, max) => str(v, max * 2).replace(/\s+/g, ' ').slice(0, max);
 const int = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.trunc(Number(v)) || 0));
 const EMAIL = /^[^\s@<>(),;:"\\]+@[^\s@<>(),;:"\\]+\.[^\s@<>(),;:"\\]{2,}$/;
-const MSG = { saved: 'Saved.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back. No harm done.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
+const MSG = { saved: 'Saved.', counting: 'Counting from now on.', notcounting: 'Stopped. What was already counted is still here.', skipped: "You won't be counted here.", unskipped: "You'll be counted here again once you sign out.", cleared: 'Cleared. Back to zero.', replied: 'Got it. Nothing else to do.', yes: "The lamp's on for you.", maybe: 'Maybe is a fine answer. Decide whenever.', no: "Noted. No hard feelings, no follow-up questions.", created: 'Your invite is ready to share.', locked: 'Date set.', sent: 'On its way.', cancelled: 'Event canceled.', deleted: 'Deleted.', removed: 'Removed.', welcomed: 'Added. An email with their link is on its way.', asked: "Asked. That was the hard part.", undone: 'Taken back. No harm done.', openon: "Things you can ask to come to will show up here. We won't email you about them.", openoff: "Done. You won't see those here.", letin: "They're in, and an email is on its way.", passed: "Taken care of. They'll get a kind note.", tested: 'Test email sent. Check your inbox.' };
 
 /* ---------- replies: one path for people and for other engines ---------- */
 function readReply(b, ev) {
@@ -427,6 +428,14 @@ async function host(c, path, method) {
   if (path === '/host/logout') return go('/host/login', method === 'POST' ? { 'set-cookie': `host=; Path=/; Max-Age=0${c.secure}` } : {});
   if (path.startsWith('/host/invites/')) return invites(c, path, method);
   if (path === '/host/settings/hosts' && method === 'POST') return hosts(c);
+  if (path === '/host/visits') {
+    if (method === 'GET') return html(V.visitsPage(await tallyUp(db, s.tz), { msg, on: s.count === '1', skipped: !!cookie(req, SKIP) }));
+    const what = (await req.formData()).get('do'), say = (m, extra) => go('/host/visits?m=' + m, extra);
+    if (what === 'on' || what === 'off') { await setting(db, 'count', what === 'on' ? '1' : '0'); return say(what === 'on' ? 'counting' : 'notcounting'); }
+    if (what === 'skip' || what === 'unskip') return say(what === 'skip' ? 'skipped' : 'unskipped', { 'set-cookie': `${SKIP}=${what === 'skip' ? 1 : ''}; Path=/; Max-Age=${what === 'skip' ? 34560000 : 0}; HttpOnly; SameSite=Lax${c.secure}` });
+    if (what === 'clear') { await run(db, 'DELETE FROM visits'); return say('cleared'); }
+    return go('/host/visits');
+  }
   if (path === '/host') {
     const evs = []; for (const r of await all(db, 'SELECT id FROM events ORDER BY id DESC LIMIT 60')) evs.push(await load(db, 'id', r.id));
     evs.sort(bySoon);
@@ -602,7 +611,11 @@ async function signed(res, req, env) {
   return new Response((await res.text()).replaceAll(V.SIGNED, () => by), res);
 }
 export default {
-  async fetch(req, env, ctx) { return signed(await answer(req, env, ctx), req, env); },
+  async fetch(req, env, ctx) {
+    const res = await answer(req, env, ctx);
+    ctx.waitUntil(count(req, res.status, env.DB).catch((e) => console.error('count', e.message)));
+    return signed(res, req, env);
+  },
   async scheduled(_, env) { await tick(env); },
 };
 async function answer(req, env, ctx) {

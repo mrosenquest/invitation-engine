@@ -19,6 +19,8 @@ const SCHEMA = [
   // Asking to come. status: new, yes, no, or undone if they thought better of it.
   `CREATE TABLE IF NOT EXISTS asks (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created INTEGER NOT NULL, UNIQUE(event_id, email))`,
   `CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, reply TEXT NOT NULL, checked INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)`,
+  // How often the public pages got opened. Never who by. See visits.js.
+  `CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, page TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, page, source))`,
 ];
 const PRIVATE = new Set(['map', 'link', ...DETAILS.filter((d) => d[3]).map((d) => d[0])]);
 let ready = false;

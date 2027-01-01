@@ -355,6 +355,25 @@ try {
     const { ensure } = await import('../src/db.js'), stuck = new Promise(() => {}), stmt = (all) => ({ prepare: () => ({ all, run: all, bind() { return this; } }), batch: all });
     ensure(stmt(() => stuck)); const next = await Promise.race([ensure(stmt(async () => ({ results: [] }))).then(() => 'fine'), wait(1500).then(() => 'stuck')]);
     ok("one dropped visit can't break the site for the next person", next === 'fine'); }
+  { // Counting opens. Off to begin with, public pages only, and nothing about who.
+    const as = { 'sec-fetch-dest': 'document', 'sec-fetch-site': 'none', 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Safari/604.1' }, open = async (u, headers = {}, jar = {}) => { const r = await A.req(u, null, { jar, headers: { ...as, ...headers } }); await wait(60); return r; }, kept = () => A.q('SELECT * FROM visits ORDER BY page, source');
+    await open('/'); await wait(); ok('nothing is counted until the host says so', !kept().length && (await A.req('/host/visits')).text.includes('so nothing&#39;s being counted'));
+    ok('only the host can turn it on', (await A.req('/host/visits', { do: 'on' }, { jar: {} })).to.startsWith('/host/login')); await A.req('/host/visits', { do: 'on' });
+    const ev = (await A.req('/host/new', { title: 'Uncounted', hours: '2', oid: '', date: day(9), time: '19:00' })).to.match(/e\/(\w{10})/)[1], rep = (await A.req(`/e/${ev}`, { name: 'Quiet', email: 'quiet@example.com', status: 'yes' }, { jar: {} })).to.split('?')[0];
+    for (const u of [`/e/${ev}`, rep, '/mine', '/host/login', '/nothing', '/demo/guest/i/nothinghere', `/api/e/${ev}`]) await open(u);
+    await wait(); ok('only public pages are counted', !kept().length);
+    const guest = {}; await open('/', {}, guest); await open('/', {}, guest); await open('/about', { 'sec-fetch-site': 'same-origin', referer: A.base + '/' }, guest); await open('/demo', { 'sec-fetch-site': 'cross-site', referer: 'https://www.social.example/someone/private-post?id=9' }, guest); await open('/demo/new?t=book', { 'sec-fetch-site': 'cross-site' }, guest); await wait();
+    const rows = kept(), seen = rows.map((r) => `${r.page} ${r.source} ${r.n}`).join(', '); ok('opens add up by page and source', seen === 'about inside 1, demo social.example 1, front direct 2, new link 1' || (console.log(seen), false));
+    ok('the count never says who', Object.keys(rows[0]).join() === 'day,page,source,n' && !/someone|private-post|iPhone|127\.0|::1|book/.test(JSON.stringify(rows)));
+    ok('guests never get a counting cookie', !Object.keys(guest).length);
+    const before = JSON.stringify(kept()); await open('/', {}, A.jar); await open('/', { 'user-agent': 'Somebot/1.0 (bot)' }); await open('/', { 'sec-fetch-dest': 'empty' }); await open('/', { 'sec-purpose': 'prefetch' }); await fetch(A.base + '/', { method: 'HEAD', headers: as }); await wait(); ok('robots and the signed-in host are left out', JSON.stringify(kept()) === before);
+    const phone = { ...A.jar }; await A.req('/host/visits', { do: 'skip' }, { jar: phone }); await A.req('/host/logout', {}, { jar: phone }); await open('/', {}, phone); await wait(); const quiet = JSON.stringify(kept()) === before && !phone.host && phone.uncounted === '1';
+    await A.req('/host/login', { password: PW }, { jar: phone }); await A.req('/host/visits', { do: 'unskip' }, { jar: phone }); await A.req('/host/logout', {}, { jar: phone }); await open('/', {}, phone); await wait(); ok("the host's phone can be left out", quiet && A.q("SELECT n FROM visits WHERE page = 'front'")[0].n === 3);
+    for (let i = 0; i < 40; i++) await open('/', { 'sec-fetch-site': 'cross-site', referer: `https://made-up-${i}.example/` }); await wait(); ok("made-up sources can't pile up", A.q('SELECT COUNT(DISTINCT source) n FROM visits')[0].n <= 32 && A.q('SELECT SUM(n) n FROM visits')[0].n === 46);
+    const t = (await A.req('/host/visits')).text; ok('the host sees the count', t.includes('opened 46 times. 45 of those came from outside') && t.includes('social.example') && t.includes('Front page'));
+    const about = (await A.req('/about', null, { jar: {} })).text; ok("the About page says what's counted", about.includes('how often the public pages get opened') && about.includes('never counts an invite or a reply') && about.includes('internet addresses included') && !about.includes('No tracking'));
+    await A.req('/host/visits', { do: 'off' }); await open('/'); await wait(); ok('stopping stops it, and keeps what was there', A.q('SELECT SUM(n) n FROM visits')[0].n === 46);
+    await A.req('/host/visits', { do: 'clear' }); ok('the count can be cleared', !kept().length); d = A.db(); d.exec("DELETE FROM events WHERE title = 'Uncounted'"); d.close(); }
   ok('times read plainly', clock('12:00') === 'noon' && until({ time: '19:00' }, 3) === '10 pm');
   await B.req('/host/invites/1'); ok("Adam's engine sees it's gone", B.q('SELECT gone FROM invites')[0].gone === 1);
   for (let i = 0; i < 10; i++) await A.req('/host/login', { password: 'guess' }, { jar: {} });
