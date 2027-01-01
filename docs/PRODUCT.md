@@ -101,7 +101,7 @@ A private link or a remembered phone can change an answer. Deleting things, stop
 
 Where to go, how to get there, what it's like, what there is to eat and drink, what it costs, how to leave. The picture shows only what the host said is true.
 
-- Checked by: `vibe and details show, blanks do not`, `floor plan draws only what is there`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`, `the picture has as many seats as the host does`
+- Checked by: `vibe and details show, blanks do not`, `floor plan draws only what is there`, `a patio is drawn outdoors`, `the map draws only what is there`, `transit link is built right`, `address and directions shown after replying`, `the picture has as many seats as the host does`
 - By eye: The numbers on the picture match the list, and nothing overlaps or gets cut off.
 
 ### 7. No pressure, in any direction
@@ -115,7 +115,7 @@ No is a good answer and gets the warmest reply. No countdowns, no "Are you sure?
 
 Templates do the writing. Options have character, and there's always room for your own words. Blanks don't show.
 
-- Checked by: `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
+- Checked by: `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `a game test starts from video game night`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
 - By eye: A new question has ready answers, and is easy to skip.
 
 ### 9. Safety, health and money are said plainly

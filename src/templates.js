@@ -46,18 +46,22 @@ export const NOTES = ["I don't know many people. Intros welcome.", 'I might be l
 
 // `d` starts ticked. `more` is offered as well, unticked, just for that kind of night.
 export const TEMPLATES = {
-  playtest: { name: 'Playtest night', line: "The games are broken. That's the point.", vibe: 'Low-key, slightly nerdy, home by 10', theme: 'fern', scene: 'cards', hours: 3, min: 4, rules: 'leave,listen,circle',
-    about: "A few games that aren't finished yet. You play, I take notes, and nobody has to be good at it.",
-    d: { space: ['One big table.'], flow: ['Rules get taught. Twice, if needed.', 'We play, then talk about what broke.'], food: ['Snacks, the good kind.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { flow: ['Honest feedback is a gift.', 'You can quit a game halfway.'], bring: ['A game of yours that needs breaking.'] } },
+  patio: { name: 'Patio party', line: 'Fresh air, cold drinks, nowhere to be.', vibe: 'Low-key, talkative', theme: 'lake', scene: 'patio', hours: 4, min: 0, plus: 1, rules: 'leave,late,listen',
+    about: "A few hours outside, with snacks and no agenda. Wander in, find a chair, and stay as long as it's good.",
+    d: { space: ['Outside, with indoors close by.'], flow: ['Drift in whenever.'], food: ['Something off the grill.', 'Something without meat.'], drinks: ['Good drinks without booze.', 'Bring what you like to drink.'], bring: ['A layer, for when the sun goes.'] }, more: { space: ["There's shade, for those of us who burn.", 'String lights once it gets dark.', "There's a fire pit."], flow: ['Rain moves it inside.', "Rain calls it off. I'll tell you that morning.", 'Lawn games, strictly optional.'], bring: ['A folding chair.', 'Bug spray.', 'Something for the grill.'] } },
   games: { name: 'Board games, nothing serious', line: 'Short games, easy rules, low stakes.', vibe: 'Loud laughing, sweatpants', theme: 'marigold', scene: 'board', hours: 3, min: 3, rules: 'leave,late,listen',
     about: 'Come for one game or stay for five. Nothing longer than an hour, nothing with a rulebook you could prop a door open with.',
     d: { space: ['One big table.'], flow: ['Drift in whenever.', 'Someone always explains the rules.'], food: ['Snacks, the good kind.'], drinks: ['Good drinks without booze.'], bring: ['A game, if you have one itching.'] }, more: { flow: ['Sitting one out is fine.', 'Two tables, so you can switch.'] } },
   couples: { name: 'Couples game night', line: 'Two on two. Bring your favorite teammate.', vibe: 'Competitive, kindly', theme: 'tomato', scene: 'pairs', hours: 3, min: 4, plus: 1, rules: 'late,bail',
     about: "Two-on-two board games, with plenty of laughing in between.",
     d: { flow: ['Teams swap halfway, so everyone mixes.'], food: ['Snacks, the good kind.'], drinks: ['Good drinks without booze.', 'Beer and wine.'], bring: ['The other half of your team.'] }, more: { flow: ['Nobody plays against their own partner.', 'Coming solo? You get matched up.'] } },
-  video: { name: 'Video game night', line: 'Mario Kart, Smash Bros, whatever gets plugged in.', vibe: 'Loud laughing, sweatpants', theme: 'ink', scene: 'console', hours: 3, min: 4, rules: 'leave,late',
+  video: { name: 'Video game night', line: 'Mario Kart, Smash Bros, whatever gets plugged in.', also: ['playtest', "Testing a game that isn't finished?", 'Start from that instead'], vibe: 'Loud laughing, sweatpants', theme: 'ink', scene: 'console', hours: 3, min: 4, rules: 'leave,late',
     about: "Short rounds, controllers passed around, and everyone gets a turn.",
     d: { space: ['Couches, plural.'], flow: ['Last place picks the next one.', 'Watching is a real way to play.', 'Steering assist carries no shame.'], food: ['Pizza shows up at some point.'], drinks: ['Good drinks without booze.'], bring: ['A controller, if you have one.'] }, more: { flow: ['Winner stays on. Two rounds, tops.', 'Beginners get the good controller.', "There's a bracket, for those who need one.", 'Items on.', 'Items off, for the purists.', 'A second screen for beginners.'], bring: ['A console, if yours travels.', 'A game we should all try.'] } },
+  // A variant: offered from inside another kind of night, and not on the front shelf.
+  playtest: { of: 'video', name: 'Game test night', line: "The game is broken. That's the point.", vibe: 'Low-key, slightly nerdy, home by 10', theme: 'ink', scene: 'console', hours: 3, min: 3, rules: 'leave,listen,circle',
+    about: "A game that isn't finished yet. You play, I take notes, and nobody has to be good at it.",
+    d: { space: ['Couches, plural.'], flow: ['You get shown how it works. Twice, if needed.', 'We play, then talk about what broke.', 'Watching is a real way to play.'], food: ['Snacks, the good kind.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { flow: ['Honest feedback is a gift.', 'You can quit a game halfway.', "I'd like to record the screen. Never you."], bring: ['A game of yours that needs breaking.'] } },
   draw: { name: 'Figure drawing', line: 'All levels, including none.', vibe: 'Quiet on purpose, warm lamps', theme: 'plum', scene: 'easels', hours: 2, min: 3, rules: 'late,circle,bail',
     about: 'Short poses, then long ones. All levels, including none. Share your page if you feel like it.',
     d: { flow: ['Quick poses first, long ones after.', "There's a break in the middle.", 'No photos, of anyone.', "Please respect the model's boundaries."], food: ['Tea. So much tea.'], bring: ['Paper and something to draw with.'] }, more: { flow: ['The model is clothed.', 'The model is nude.', 'We take turns posing, clothed. Opting out is fine.'], bring: ["Supplies are here if you don't have any."] } },
@@ -79,9 +83,9 @@ export const TEMPLATES = {
   supper: { name: 'Dinner at my place', line: 'I cook. You sit down.', vibe: 'Talkative, warm lamps', theme: 'plum', scene: 'dinner', hours: 3, min: 2, rules: 'leave,listen,bail',
     about: 'Dinner at a real table, with no dress code. Come hungry, and go home whenever you like.',
     d: { space: ['One big table.'], flow: ['We eat about half an hour in.'], food: ['Full dinner.', 'Allergies? Put them in your note.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { flow: ['Company in the kitchen is welcome.', "Nobody's allowed to do the dishes."], food: ['Takeout, on real plates.', 'Dessert, too.'], bring: ['Dessert, if you feel like it.'] } },
-  soup: { name: 'Soup night', line: 'Dinner with the stakes taken out.', vibe: 'Low-key, warm lamps', theme: 'tomato', scene: 'dinner', hours: 2.5, min: 3, rules: 'leave,late,bail',
-    about: 'A big pot of something, and bread. Dinner with the stakes taken out.',
-    d: { space: ['One big table.'], flow: ['Soup is ready the whole time. Arrive whenever.'], food: ['Full dinner.', 'Something without meat.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { food: ['Two soups, one of them vegan.'], bring: ['Bread, if you pass some.'] } },
+  soup: { name: 'Soup night', line: 'Potluck, takeout, whatever. Low effort, high comfort.', vibe: 'Low-key, warm lamps', theme: 'tomato', scene: 'dinner', hours: 2.5, min: 3, rules: 'leave,late,bail',
+    about: "Soup, potluck, takeout, whatever's easiest. Low effort, high comfort.",
+    d: { space: ['One big table.'], flow: ["Food's out the whole time. Arrive whenever."], food: ['Something warm, in a bowl.', 'Something without meat.'], drinks: ['Good drinks without booze.'], bring: ['Just yourself.'] }, more: { food: ['One big pot of soup.', "Potluck. Bring a thing or don't.", 'Takeout, on real plates.'], bring: ['Bread, if you pass some.'] } },
   // Going out. Same promises, somebody else's chairs.
   concert: { out: 1, name: 'A show', line: 'Live music, earplugs, a spot near the back.', vibe: 'Loud, but nobody has to talk', theme: 'ink', scene: 'stage', hours: 3, min: 2, rules: 'leave,wander,after,cost', tickets: 'own',
     about: "A band I like. We'll stand near the back, where the sound is good and it's easy to step out.",
@@ -137,7 +141,7 @@ export const TEMPLATES = {
 };
 // The third part says where it belongs: at home, out, or either.
 export const sceneFits = (x, out) => x[2] === 'both' || (x[2] === 'out') === !!out;
-export const SCENES = [['cards', 'Card table'], ['board', 'Board game', 'both'], ['pairs', 'Two small tables'], ['console', 'Screen and controllers'], ['film', 'Screen, lights down'], ['easels', 'Easels'], ['circle', 'Chairs in a circle'], ['cafe', 'Café tables'], ['craft', 'Work table'], ['reading', 'Scattered chairs'], ['dinner', 'Dinner table', 'both'],
+export const SCENES = [['cards', 'Card table'], ['board', 'Board game', 'both'], ['pairs', 'Two small tables'], ['console', 'Screen and controllers'], ['film', 'Screen, lights down'], ['easels', 'Easels'], ['circle', 'Chairs in a circle'], ['cafe', 'Café tables'], ['craft', 'Work table'], ['reading', 'Scattered chairs'], ['dinner', 'Dinner table', 'both'], ['patio', 'Patio table and umbrella'],
   ['stage', 'A stage', 'out'], ['rows', 'Rows of seats', 'out'], ['gallery', 'Pictures on the walls', 'out'], ['gogo', 'A go-go box', 'out'], ['diamond', 'A ball field', 'out'], ['trail', 'A path through trees', 'out'], ['stalls', 'Market stalls', 'out'], ['lanes', 'Bowling lanes', 'out'], ['van', 'A van on the road', 'out'], ['camp', 'A campfire and tents', 'out'], ['town', 'A few city blocks', 'out']];
 const lines = (a) => (a || []).join('\n');
 export function fromTemplate(key) {

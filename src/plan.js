@@ -39,6 +39,7 @@ const SCENE = {
   craft: [long, `${table}<circle cx="172" cy="140" r="11"/><path d="M163 134C170 132 178 136 182 144M162 141C168 138 176 142 178 149M168 130C175 131 181 136 183 140M180 148C190 156 194 144 200 148"/><circle cx="208" cy="148" r="3.500"/><circle cx="217" cy="148" r="3.500"/><path d="M210 145L219 128M215 145L206 128"/>`],
   reading: [nooks, nooks.map(([x, y], i) => openBook(x + (i % 2 ? 13 : -13), y + 11, 0.5)).join('')],
   dinner: [long, `${table}<circle cx="190" cy="140" r="10"/><circle cx="190" cy="140" r="6"/>${[165, 215].map((x) => [127, 153].map((y) => `<circle cx="${x}" cy="${y}" r="5"/>`).join('')).join('')}<path d="M198 133L206 126"/>`],
+  patio: [ring(8, 190, 140, 56, 42, -67.5), `<path class="fillwall" d="${ring(8, 190, 140, 34, 27, -67.5).map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('')}Z"/>${ring(8, 190, 140, 34, 27, -67.5).map(([x, y]) => `<path d="M190 140L${x} ${y}"/>`).join('')}<circle class="solid" cx="190" cy="140" r="3"/>`],
   stage: [stand, `<path d="M148 106V88H232V106Z"/><rect x="128" y="88" width="13" height="20" rx="2"/><circle cx="134.500" cy="101" r="3.500"/><rect x="239" y="88" width="13" height="20" rx="2"/><circle cx="245.500" cy="101" r="3.500"/><circle class="solid" cx="190" cy="96" r="3"/><path d="M190 96V106M166 94V100M214 94V100"/>`],
   rows: [rows, `<path d="M146 94Q190 86 234 94" stroke-width="5"/><path d="M142 139Q190 149 238 139M136 171Q190 182 244 171"/>`],
   gallery: [[[144, 124], [178, 126], [232, 124], [156, 154], [226, 154], [140, 184], [172, 184], [240, 184]], `<rect x="130" y="84" width="28" height="20" rx="1"/><path d="M134 100L141 92L146 97L150 93L154 100"/><rect x="174" y="82" width="32" height="24" rx="1"/><circle cx="190" cy="94" r="6"/><rect x="222" y="84" width="28" height="20" rx="1"/><path d="M228 98Q236 86 244 98"/><rect x="180" y="146" width="22" height="22" rx="2"/><circle cx="191" cy="157" r="6"/>`],
@@ -95,19 +96,19 @@ export function plan(p, { on = false, bare = false } = {}) {
   const key = SCENE[d.scene] ? d.scene : 'cards', [all, art] = SCENE[key], pets = has('animals') && (bare ? 'cat' : d.animals.toLowerCase());
   const dog = pets && /\b(dog|dogs|pup|puppy)\b/.test(pets), cat = pets && (!dog || /\b(cat|cats|kitten|kittens)\b/.test(pets));
   const { spots, count, k } = room(p, all);
-  const what = ['a lamp and a good chair', 'a sofa under the window', `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, has('food') && 'snacks along the wall', dog && 'a dog lying by the door', cat && 'an animal asleep on the floor', has('access') && 'a bathroom', 'a door, slightly open'].filter(Boolean).join(', ');
+  const yard = key === 'patio' && !bare;
+  const what = [...(yard ? ['a porch light and a lounge chair', 'glass doors to the house'] : ['a lamp and a good chair', 'a sofa under the window']), `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, has('food') && (yard ? 'a grill' : 'snacks along the wall'), dog && 'a dog lying by the door', cat && 'an animal asleep on the floor', has('access') && 'a bathroom', yard ? 'a gate, slightly open' : 'a door, slightly open'].filter(Boolean).join(', ');
   return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Floor plan of the party: ${what}.${bare ? '' : ` ${count} of ${k} seats filled.`}`}">
   <defs>${glow('glow')}<clipPath id="room"><path d="M14 14H346V214H14Z"/></clipPath></defs>
   <g clip-path="url(#room)"><circle class="glow" cx="50" cy="50" r="190" fill="url(#glow)"/></g>
   <g class="rug"><rect x="118" y="84" width="144" height="112" rx="14"/></g>
   <g class="ln">
-    <path class="wall" d="M60 214H14V14H140M240 14H346V214H100"/><path d="M140 11H240M140 17H240M190 11V17"/>
+    ${yard ? new Raw('<path class="wall" d="M14 14H140M240 14H346"/><path class="dash" d="M14 20V214H60M346 20V214H100"/>') : new Raw('<path class="wall" d="M60 214H14V14H140M240 14H346V214H100"/>')}<path d="M140 11H240M140 17H240M190 11V17"/>
     <path d="M100 214V174"/><path class="dash" d="M100 174A40 40 0 0 0 60 214"/><path class="dash" d="M80 222V232Q80 243 92 243H346"/>
-    <rect x="140" y="26" width="100" height="34" rx="9"/><path d="M152 26V46Q152 50 156 50H224Q228 50 228 46V26M190 26V50"/>
-    <g transform="rotate(-38 88 88)"><rect x="70" y="72" width="36" height="34" rx="9"/><path d="M77 72V92Q77 96 81 96H95Q99 96 99 92V72"/></g>
+    ${yard ? new Raw(`${tree(134, 38, 9)}${tree(243, 38, 9)}<path class="dash" d="M150 30H230M158 40H222"/><g transform="rotate(-30 84 92)"><rect x="60" y="80" width="48" height="24" rx="5"/><path d="M76 80V104M84 86V98M92 86V98M100 86V98"/></g>`) : new Raw(`<rect x="140" y="26" width="100" height="34" rx="9"/><path d="M152 26V46Q152 50 156 50H224Q228 50 228 46V26M190 26V50"/><g transform="rotate(-38 88 88)"><rect x="70" y="72" width="36" height="34" rx="9"/><path d="M77 72V92Q77 96 81 96H95Q99 96 99 92V72"/></g>`)}
     <circle cx="44" cy="44" r="15"/><circle class="bulb" cx="44" cy="44" r="6"/>${tidy(art)}
     ${has('access') && h`<path d="M284 14V34M284 62V84H346"/><path class="dash" d="M284 34A28 28 0 0 1 312 62L284 62"/><rect x="322" y="20" width="18" height="9" rx="2"/><ellipse cx="331" cy="39" rx="8" ry="10"/><rect x="318" y="62" width="22" height="16" rx="4"/>`}
-    ${has('food') && h`<rect x="306" y="98" width="32" height="64" rx="5"/><circle cx="322" cy="113" r="9"/><circle cx="322" cy="113" r="4"/><circle cx="322" cy="135" r="7"/><path d="M314 150H330M316 155H328"/>`}
+    ${has('food') && yard && h`<circle cx="322" cy="130" r="17"/><path d="M308 124H336M306 130H338M308 136H336M310 142L304 156M334 142L340 156"/>`}${has('food') && !yard && h`<rect x="306" y="98" width="32" height="64" rx="5"/><circle cx="322" cy="113" r="9"/><circle cx="322" cy="113" r="4"/><circle cx="322" cy="135" r="7"/><path d="M314 150H330M316 155H328"/>`}
     ${has('bring') && h`<rect x="24" y="138" width="34" height="26" rx="3"/><path d="M24 147H58M41 138V164"/>`}
   </g>
   ${seats(spots, count)}

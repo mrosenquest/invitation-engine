@@ -56,7 +56,7 @@ function world(tz, did) {
   };
   return [
     make(1, 'soup', 'soupnight2', [[5, '18:30']], [[0, YOU, 'yes'], [1, 'Theo', 'yes', { note: "I don't eat meat." }], [2, 'Wren', 'yes', { via: 100 }], [3, 'Noor', 'maybe', { note: 'I might be late.' }], [4, 'Dana', 'no']], { shareable: 1, min_people: 3, details: { spots: '8', animals: 'A cat who will ignore you.', access: 'A few steps up.\nBathroom on the main floor.', train: 'Two blocks from the station. Use the north exit.' } }),
-    make(2, 'playtest', 'playtest22', [[9, '19:00'], [10, '19:00'], [16, '14:00']], [[0, YOU, ['yes', 'no', 'maybe']], [1, 'Kit', ['yes', 'yes', 'no']], [2, 'Theo', ['yes', 'maybe', 'yes']], [3, 'Ash', ['yes', 'no', 'yes'], { note: 'Blunt feedback incoming.' }]], { min_people: 4 }),
+    make(2, 'patio', 'patioday22', [[9, '19:00'], [10, '19:00'], [16, '14:00']], [[0, YOU, ['yes', 'no', 'maybe']], [1, 'Kit', ['yes', 'yes', 'no']], [2, 'Theo', ['yes', 'maybe', 'yes']], [3, 'Ash', ['yes', 'no', 'yes'], { note: 'I can bring two folding chairs.' }]], { min_people: 4 }),
     make(3, 'concert', 'theshow222', [[20, '20:00']], [[1, 'Noor', 'yes', { ticket: 1 }], [2, 'Kit', 'yes'], [3, 'Theo', 'maybe']], { location: 'The venue on Example Ave', details: { price: 'About $30, with fees', link: 'https://tickets.example.com/', buyby: day(13) } }),
     make(4, 'walk', 'thewalk222', [[12, '10:00']], [[1, 'Dana', 'yes'], [2, 'Wren', 'yes'], [3, 'Kit', 'maybe']], { location: 'The park gate on Example Ave' }),
     make(5, 'gogo', 'gogodraw22', [[15, '19:00']], [[1, 'Kit', 'yes'], [2, 'Noor', 'yes']], { open: 'known', area: 'North side', asks: [[1, 'Ash', 'I have my own pencils.']] }),
