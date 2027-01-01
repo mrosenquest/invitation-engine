@@ -95,7 +95,7 @@ A dry, considerate host who has thought about this more than they'll admit. Quee
 - Say the useful thing first. A joke can follow if it's short.
 - Give permission. "Maybe is a fine answer."
 - Say what's welcome, not what won't go wrong. "There's a quiet spot. Use it any time." Reassure once, where it matters, and trust people after that.
-- Where bodies are involved, lead with consent. "Consent comes first. The model sets the boundaries."
+- Where there's a model, say something about consent. Keep it plain, short and friendly, with nothing that could be read two ways. "Please respect the model's boundaries."
 - Never coax. No "Don't miss out", no countdowns, no "Are you sure?"
 - A no gets the warmest reply on the site.
 - No exclamation marks.
