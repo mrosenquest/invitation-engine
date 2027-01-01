@@ -115,14 +115,14 @@ No is a good answer and gets the warmest reply. No countdowns, no "Are you sure?
 
 Templates do the writing. Options have character, and there's always room for your own words. Blanks don't show.
 
-- Checked by: `every template is offered`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
+- Checked by: `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
 - By eye: A new question has ready answers, and is easy to skip.
 
 ### 9. Safety, health and money are said plainly
 
 Sober options come first and never look like the lesser choice. Allergies, alcohol, THC, stairs and nudity get plain words. The site says who buys a ticket and what it costs. It never sells one or touches the money.
 
-- Checked by: `sober and THC options are both up front`, `safety lines follow the right answers`, `guests see who buys, the cost and where the button goes`, `odd ticket links refused`, `guests can't mark themselves paid`, `two spots, five people at once, two get in`
+- Checked by: `sober and THC options are both up front`, `THC is only in the heading when there is some`, `safety lines follow the right answers`, `guests see who buys, the cost and where the button goes`, `odd ticket links refused`, `guests can't mark themselves paid`, `two spots, five people at once, two get in`
 - By eye: No jokes in a safety line, a price or a deadline.
 
 ### 10. Friends who host get a room, not the house

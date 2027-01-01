@@ -20,7 +20,9 @@ export const DETAILS = [
 // Going out instead of staying in: which boxes make sense for which.
 const HOME_ONLY = new Set(['animals', 'door']), OUT_ONLY = new Set(['after', 'meet']);
 export const fits = (k, out) => !(out ? HOME_ONLY : OUT_ONLY).has(k);
-export const label = (k, l, d) => k === 'space' && d?.out ? 'The place' : l;
+// What guests see over each part. THC is only named when there's some on offer, so a pizza night doesn't bring it up.
+const offersThc = (t) => /\b(thc|edibles?|weed|cannabis)\b/i.test(String(t || '').replace(/\b(no|without|free of) (thc|edibles?|weed|cannabis)\b/gi, ''));
+export const label = (k, l, d) => k === 'space' && d?.out ? 'The place' : k === 'drinks' ? (offersThc(d?.drinks) ? 'Drinks and THC' : 'Drinks') : l;
 
 // Tickets. The site never sells one or touches the money. It just says who's doing what, and by when.
 export const TICKETS = [
