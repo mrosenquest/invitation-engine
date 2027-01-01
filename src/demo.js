@@ -9,6 +9,8 @@ import { ROLES } from './roles.js';
 import { gaming } from './util.js';
 import { addUp, dayIn } from './visits.js';
 
+// The pretend host's own place, the same one everywhere in here.
+const PLACE = { location: '12 Example St', hide_location: 0, details: { map: '12 Example St', access: 'A few steps up.\nBathroom on the main floor.', animals: 'A cat who will ignore you.', train: 'Two blocks from the station. Use the north exit.' } };
 const ORIGIN = 'https://invite.example.com', HOST = 'Sam', YOU = 'Jules', YOUR = 'jules@example.com';
 const S = { host: HOST, from: 'invites@example.com', email: 'sam@example.com', alerts: '1', keep_days: '30' };
 const SAID = {
@@ -55,10 +57,11 @@ function world(tz, did) {
     return tally(ev);
   };
   return [
-    make(1, 'soup', 'soupnight2', [[5, '18:30']], [[0, YOU, 'yes'], [1, 'Theo', 'yes', { note: "I don't eat meat." }], [2, 'Wren', 'yes', { via: 100 }], [3, 'Noor', 'maybe', { note: 'I might be late.' }], [4, 'Dana', 'no']], { shareable: 1, min_people: 3, details: { spots: '8', animals: 'A cat who will ignore you.', access: 'A few steps up.\nBathroom on the main floor.', train: 'Two blocks from the station. Use the north exit.' } }),
+    make(1, 'soup', 'soupnight2', [[5, '18:30']], [[0, YOU, 'yes'], [1, 'Theo', 'yes', { note: "I don't eat meat." }], [2, 'Wren', 'yes', { via: 100 }], [3, 'Noor', 'maybe', { note: 'I might be late.' }], [4, 'Dana', 'no']], { shareable: 1, min_people: 3, details: { spots: '8', ...PLACE.details } }),
     make(2, 'patio', 'patioday22', [[9, '19:00'], [10, '19:00'], [16, '14:00']], [[0, YOU, ['yes', 'no', 'maybe']], [1, 'Kit', ['yes', 'yes', 'no']], [2, 'Theo', ['yes', 'maybe', 'yes']], [3, 'Ash', ['yes', 'no', 'yes'], { note: 'I can bring two folding chairs.' }]], { min_people: 4 }),
     make(3, 'concert', 'theshow222', [[20, '20:00']], [[1, 'Noor', 'yes', { ticket: 1 }], [2, 'Kit', 'yes'], [3, 'Theo', 'maybe']], { location: 'The venue on Example Ave', details: { price: 'About $30, with fees', link: 'https://tickets.example.com/', buyby: day(13) } }),
-    make(4, 'walk', 'thewalk222', [[12, '10:00']], [[1, 'Dana', 'yes'], [2, 'Wren', 'yes'], [3, 'Kit', 'maybe']], { location: 'The park gate on Example Ave' }),
+    // The one the front page opens. It's at home, so the floor plan shows, and the visitor hasn't answered it, so their answer counts.
+    make(4, 'supper', 'dinnerhere', [[12, '18:30']], [[1, 'Dana', 'yes', { note: 'I need a chair with a back.' }], [2, 'Wren', 'yes'], [3, 'Kit', 'maybe']], { details: { spots: '6', ...PLACE.details } }),
     make(5, 'gogo', 'gogodraw22', [[15, '19:00']], [[1, 'Kit', 'yes'], [2, 'Noor', 'yes']], { open: 'known', area: 'North side', asks: [[1, 'Ash', 'I have my own pencils.']] }),
     make(6, 'reading', 'readers222', [[-6, '19:00']], [[0, YOU, 'yes'], [1, 'Dana', 'yes'], [2, 'Noor', 'yes']], { repeat: 'month' }),
     make(7, 'bowling', 'bowling222', [[18, '18:00']], [[1, 'Theo', 'yes'], [2, 'Dana', 'maybe']], { owner: 'wren@example.com', owner_name: 'Wren', location: 'The lanes on Example Ave' }),
@@ -174,13 +177,13 @@ export async function demo(c, path, method, kit) {
   /* making one */
   if (path === '/demo/new') {
     const past = "One of those dates has already gone by. Pick a new one.", at = '/demo', action = '/demo/new';
-    if (!post) { const key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out; return show(key ? V.editor(fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} }, { at, action, mail: true }) : V.chooser(at), 'host', key ? 'new' : '', { open: false }); }
+    if (!post) { const key = url.searchParams.get('t'), out = key === 'out' || !!TEMPLATES[key]?.out, base = fromTemplate(key) || { show_names: 1, t: out ? 'out' : 'blank', details: out ? { out: '1', scene: 'stage' } : {} }, home = !out && url.searchParams.get('place') !== 'none' && PLACE; return show(key ? V.editor(home ? { ...base, location: home.location, details: { ...base.details, ...home.details } } : base, { at, action, mail: true, kept: home && kit.inPlace(home) }) : V.chooser(at), 'host', key ? 'new' : '', { open: false }); }
     const back = f.has('back'); f.delete('back');
-    let { e, error } = readEvent(f); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
+    let { e, error } = readEvent(f); if (!e.details.out) kit.elsewhere(e, PLACE); if (!error && e.options.some((o) => endOf(o, tz, e.hours) < Date.now())) error = past;
     if (error || back) return show(V.editor({ ...e, more: TEMPLATES[e.t]?.more }, { at, action, mail: true, error: back ? '' : error }), 'host', 'new', { open: false }, error && !back ? 400 : 200);
     const typed = [...f].filter(([k, v]) => typeof v === 'string' && k !== 'looked').slice(0, 300);
     // The last look comes between making it and sharing it, here as well. Whatever it asks about isn't carried along, so the new answers win.
-    if (!f.has('looked')) { const asked = V.askedOn(e); return show(V.checkPage(e, { at, action, hidden: typed.filter(([k]) => !asked.has(k)) }), 'host', 'check', { open: false }); }
+    if (!f.has('looked')) { const asked = V.askedOn(e); return show(V.checkPage(e, { at, action, keep: e.details.out ? undefined : e.location === PLACE.location, hidden: typed.filter(([k]) => !asked.has(k)) }), 'host', 'check', { open: false }); }
     const options = e.options.map((o, i) => ({ ...o, id: i + 1 })), ev = tally({ ...e, id: 0, slug: 'demo', tz, cancelled: 0, options, chosen: options.length === 1 ? 1 : null, guests: [], asks: [], items: [], news: [], costs: [], budget: '{}' });
     return show(V.invitePage(publicView(ev, s, ORIGIN, false), { action: '/demo/reply', mail: true, offer: true, keep: 30, demo: V.demoTop(HOST, typed) }), 'host', '');
   }
@@ -190,7 +193,7 @@ export async function demo(c, path, method, kit) {
   if (path === '/demo/host') return show(V.dashboard([...evs].sort(bySoon), priya(tz, did), s, { msg }), 'host', 'host', { intro: V.demoIntro(`You're ${HOST}, and these are your events. Tap around. Everyone in here is made up.`) });
   if (path === '/demo/host/settings') return post ? then('/demo/host/settings', 'kept') : show(V.settingsPage(s, { msg, hosts: [{ name: 'Wren', email: 'wren@example.com', n: 1 }] }), 'host', 'host/settings');
   if (path === '/demo/host/visits') return post ? then('/demo/host/visits', 'kept') : show(V.visitsPage(addUp(opens(tz), tz), { msg, on: true }), 'host', 'host/visits');
-  if (path === '/demo/host/place') return post ? then('/demo/host/place', 'kept') : show(V.placePage({ location: '12 Example St', hide_location: 0, details: { map: '12 Example St', access: 'A few steps up.\nBathroom on the main floor.', animals: 'A cat who will ignore you.', train: 'Two blocks from the station. Use the north exit.' } }, { at: '/host', msg }), 'host', 'host/place');
+  if (path === '/demo/host/place') return post ? then('/demo/host/place', 'kept') : show(V.placePage(PLACE, { at: '/host', msg }), 'host', 'host/place');
   if (path.startsWith('/demo/host/settings/')) return post ? then('/demo/host/settings', 'kept') : go('/demo/host/settings');
   if (path.startsWith('/demo/host/invites')) {
     const [inv] = priya(tz, did), at = '/demo/host/invites/1'; if (path.endsWith('/delete') && post) return then('/demo/host', 'removed', ['w', 'y']);

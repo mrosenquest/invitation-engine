@@ -742,7 +742,7 @@ async function answer(req, env, ctx) {
       if (path === '/demo' || path.startsWith('/demo/')) {
         if (method !== 'GET' && method !== 'POST') return html(V.simple('Not allowed', "That isn't something this page does."), 405);
         if (method === 'POST' && outsider(req, url)) return html(V.simple('That came from somewhere else', 'Go back, reload the page and try again.'), 403);
-        return await demo({ req, url, tz: validTz(req.cf?.timezone) ? req.cf.timezone : 'America/Chicago' }, path, method, { html, go, missing, readEvent, fromForm, calendar, maker: env.MADE_BY });
+        return await demo({ req, url, tz: validTz(req.cf?.timezone) ? req.cf.timezone : 'America/Chicago' }, path, method, { html, go, missing, readEvent, fromForm, calendar, elsewhere, inPlace: HAS, maker: env.MADE_BY });
       }
       await ensure(env.DB);
       const s = await settings(env.DB, req.cf), c = { req, env, s, url, origin: url.origin, secure: url.protocol === 'https:' ? '; Secure' : '' };
