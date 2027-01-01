@@ -142,3 +142,10 @@ footer svg{width:1.25rem;height:1.25rem;fill:none;stroke:currentColor;stroke-wid
 .go.last{margin-top:2rem}
 button[hidden]{display:none}
 .tallies dd{flex:none;font-variant-numeric:tabular-nums}.tallies dt{overflow-wrap:anywhere}
+/* video game nights: what people are bringing */
+h4{font-size:1.125rem;font-weight:700;line-height:1.35;margin:0 0 .1rem}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr));gap:0 .8rem}
+.things{list-style:none;padding:0;margin:0 0 1rem}.things>li{padding:1rem 0;border-top:1px solid var(--line);scroll-margin-top:1rem}.things>li:first-child{border-top:0;padding-top:.25rem}.things p{margin:0 0 .5rem}.things .row form{margin:0}.things .banner{margin-bottom:.75rem}
+.things details{border:0;margin:0;padding:0}.things .done h4{text-decoration:line-through;font-weight:500}
+.quick{margin:0 0 .5rem}.quick .hint{margin:0 0 .5rem}.quick div{display:flex;flex-wrap:wrap;gap:.45rem}.quick button{font-weight:400;border-radius:1.4rem;background:var(--field);min-height:2.75rem;padding:.4rem .95rem}
+.adder{margin-top:.5rem}#plan{margin:2.5rem 0}#plan>h2{margin-top:0}

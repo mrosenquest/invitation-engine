@@ -1,5 +1,6 @@
 // Schema creates itself on first use, so a fresh clone needs no setup commands.
-import { rid, validTz, startOf, endOf, details, DETAILS, REPEATS, validDate } from './util.js';
+import { loadPlan, publicPlan } from './bring.js';
+import { rid, validTz, startOf, endOf, details, gaming, DETAILS, REPEATS, validDate } from './util.js';
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS settings (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT NOT NULL, location TEXT NOT NULL,
@@ -19,6 +20,10 @@ const SCHEMA = [
   // Asking to come. status: new, yes, no, or undone if they thought better of it.
   `CREATE TABLE IF NOT EXISTS asks (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL, note TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'new', created INTEGER NOT NULL, UNIQUE(event_id, email))`,
   `CREATE TABLE IF NOT EXISTS invites (id INTEGER PRIMARY KEY, url TEXT UNIQUE NOT NULL, token TEXT NOT NULL, data TEXT NOT NULL, reply TEXT NOT NULL, checked INTEGER NOT NULL, gone INTEGER NOT NULL DEFAULT 0)`,
+  // What people are bringing. state: set or off. host: the host asked for it. by: the guest who's bringing it. off: who took it off. Some columns wait for other kinds of list.
+  `CREATE TABLE IF NOT EXISTS items (id INTEGER PRIMARY KEY, event_id INTEGER NOT NULL REFERENCES events(id) ON DELETE CASCADE, kind TEXT NOT NULL, title TEXT NOT NULL, day INTEGER NOT NULL DEFAULT 0, time TEXT NOT NULL DEFAULT '', cost TEXT NOT NULL DEFAULT '', link TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '', room INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, was TEXT NOT NULL DEFAULT '', off TEXT NOT NULL DEFAULT '', host INTEGER NOT NULL DEFAULT 0, host_in INTEGER NOT NULL DEFAULT 0, by INTEGER REFERENCES guests(id) ON DELETE SET NULL, done INTEGER NOT NULL DEFAULT 0, rev INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS item_people (item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, guest_id INTEGER NOT NULL REFERENCES guests(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY (item_id, guest_id))`,
   // How often the public pages got opened. Never who by. See visits.js.
   `CREATE TABLE IF NOT EXISTS visits (day TEXT NOT NULL, page TEXT NOT NULL, source TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, page, source))`,
 ];
@@ -91,6 +96,7 @@ export async function load(db, where, val) {
   for (const x of ev.guests) x.votes = {};
   const by = Object.fromEntries(ev.guests.map((x) => [x.id, x]));
   for (const x of v.results) by[x.guest_id].votes[x.option_id] = x.answer;
+  if (gaming(ev.details)) await loadPlan(db, ev);
   return tally(ev);
 }
 // Makes the next one in a repeating series. One transaction, and only if it hasn't been made already.
@@ -115,12 +121,13 @@ export function publicView(ev, s, origin, replied) {
     location: ev.hide_location && !replied ? '' : ev.location, locationHidden: !!(ev.hide_location && !replied && (ev.location || ev.details.map)),
     plusOnes: !!ev.plus_ones, minPeople: ev.min_people, open: ev.open, spots: ev.spots, left: ev.left, cancelled: !!ev.cancelled, over: ev.over, repeat: ev.repeat, next: ev.next_slug ? `${origin}/e/${ev.next_slug}` : '',
     options: ev.options.map(({ id, date, time, yes, maybe }) => ({ id, date, time, yes, maybe })), chosen: ev.chosen, going: ev.going, maybes: ev.maybes, replies: ev.guests.length,
+    plan: publicPlan(ev, s, replied),
     showNames: !!ev.show_names, names: replied && ev.show_names ? ev.guests.filter((g) => g.listed).filter((g) => ev.final ? g.status !== 'no' : true).map((g) => ({ name: g.name, status: ev.final ? g.status : null, plus: g.plus_ones })) : [],
   };
 }
 // What someone who wasn't invited sees of an open event. No link, address, directions, head count or names, and not
 // the host's own description, since that was written for people who were invited.
-export const askView = (ev, s) => ({ ...publicView({ ...ev, hide_location: 1 }, s, '', false), url: '', next: '', description: '', location: ev.area, locationHidden: false, going: 0, maybes: 0, replies: 0, spots: 0, left: null, minPeople: 0, open: '', names: [], options: ev.options.map((o) => ({ ...o, yes: 0, maybe: 0 })) });
+export const askView = (ev, s) => ({ ...publicView({ ...ev, hide_location: 1 }, s, '', false), url: '', next: '', description: '', location: ev.area, locationHidden: false, going: 0, maybes: 0, replies: 0, spots: 0, left: null, minPeople: 0, open: '', names: [], plan: [], options: ev.options.map((o) => ({ ...o, yes: 0, maybe: 0 })) });
 // Open events this person may ask about. Being on somebody's list comes from replying to them, and from saying yes to seeing these.
 export async function openTo(db, email, s, id) {
   const rows = await all(db, `SELECT e.id FROM events e WHERE e.open <> '' AND e.cancelled = 0 AND e.purged = 0 AND COALESCE(e.owner, ?2) <> ?1

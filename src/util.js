@@ -77,10 +77,13 @@ export function nextDate(date, rep) {
 }
 export const repeatText = (rep, date) => rep === 'week' ? 'Every week' : rep === 'two' ? 'Every other week' : rep === 'month' ? `${['First', 'Second', 'Third', 'Fourth', 'Last'][nth(date) - 1]} ${part(date, { weekday: 'long' })} of the month` : '';
 // These have to be a certain shape, whether they came from a form or from someone else's engine.
-const SHAPE = { out: (v) => v === '1' ? v : '', tickets: (v) => TICKETS.some(([k]) => k === v) ? v : '', link: webLink, buyby: (v) => validDate(v) ? v : '', price: (v) => v.replace(/\s+/g, ' ').slice(0, 60), pay: (v) => v.replace(/\s+/g, ' ').slice(0, 200), tix: (v) => v.slice(0, 1200), spots: (v) => /^[1-9]\d{0,2}$/.test(v) ? v : '' };
+const SOME = (v) => /^[1-8]$/.test(v) ? v : '';
+const SHAPE = { tvs: SOME, consoles: SOME, systems: (v) => v.slice(0, 1200), games: (v) => v.slice(0, 1200), out: (v) => v === '1' ? v : '', tickets: (v) => TICKETS.some(([k]) => k === v) ? v : '', link: webLink, buyby: (v) => validDate(v) ? v : '', price: (v) => v.replace(/\s+/g, ' ').slice(0, 60), pay: (v) => v.replace(/\s+/g, ' ').slice(0, 200), tix: (v) => v.slice(0, 1200), spots: (v) => /^[1-9]\d{0,2}$/.test(v) ? v : '' };
 export const details = (x) => Object.fromEntries([...DETAILS.map(([k]) => k), 'map', 'rules', 'scene', ...Object.keys(SHAPE)].map((k) => [k, x?.[k]]).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, SHAPE[k] ? SHAPE[k](v.trim()) : v.trim().slice(0, 1200)]).filter(([, v]) => v));
 
 
+// A night around a screen and controllers gets a list of what's set up, and who's bringing what.
+export const gaming = (d) => d?.scene === 'console' && !d.out;
 // Opens the guest's own maps app with transit already picked. Nothing is sent anywhere until they tap it.
 export const mapLinks = (addr) => { const a = encodeURIComponent(addr); return [
   ['Google Maps', `https://www.google.com/maps/dir/?api=1&destination=${a}&travelmode=transit`], ['Apple Maps', `https://maps.apple.com/?daddr=${a}&dirflg=r`]]; };

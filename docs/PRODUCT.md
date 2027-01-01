@@ -192,6 +192,13 @@ Every long page works both ways. Quick shows what matters and says what's folded
 - Checked by: `the form asks for a date, then offers to stop`, `a host can stop within two screens`, `closed parts say what's in them`, `answering is one tap from the top`, `quick and everything both work`, `a safety line shows even when its part is closed`, `a mistake opens the part it's in`, `nothing sticks out of a part that closes`, `after replying, the form waits to be asked`
 - By eye: The line under each closed part is enough to decide whether to open it.
 
+### 20. Nobody has to guess what to bring
+
+On a video game night, the invite says how many TVs and consoles there are and what's being played. Guests who've replied can offer a console, a game, a controller or anything else, and the host can ask for something without asking anyone in particular. It's all optional, and the page says so. If someone can't come, what they offered comes off the list, and the host can see that it did.
+
+- Checked by: `the invite says what's on deck`, `guests say what they're bringing`, `a guest can cover what the host asked for`, `what someone was bringing leaves when they do`, `names stay off the bring list for anyone off the guest list`, `before replying, nobody's offers show`
+- By eye: With nothing on the list, it reads as an offer and never as homework.
+
 ## What it isn't
 
 Good ideas for some other product:

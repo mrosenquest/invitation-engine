@@ -1,7 +1,8 @@
 // Every email goes through a small outbox so a hiccup means a retry, not a lost message.
 // Rows are deleted the moment they're sent.
 import { all, run } from './db.js';
-import { ics, when, until, DETAILS, mapLinks, rulesOf, repeatText, cautions, label, ticketFacts, selfServe } from './util.js';
+import { deckText } from './deck.js';
+import { ics, when, until, DETAILS, mapLinks, rulesOf, repeatText, cautions, label, ticketFacts, selfServe, gaming } from './util.js';
 const b64 = (s) => { let o = ''; for (const b of new TextEncoder().encode(s)) o += String.fromCharCode(b); return btoa(o); };
 export const mailOn = (s) => !!s.from;
 export const place = (ev) => ev.location ? `Where: ${ev.location}\n` : '';
@@ -34,7 +35,7 @@ export const ticketText = (ev, host) => { const d = ev.details, f = ticketFacts(
 const know = (ev) => {
   const rules = rulesOf(ev.details).map(([, t]) => `- ${t}\n`).join('');
   const go = part(ev, true) + (ev.details.map ? `Transit directions: ${mapLinks(ev.details.map)[0][1]}\n` : '');
-  return [ticketText(ev, ev.voice), part(ev, false), rules && `${ev.details.out ? 'GROUND' : 'HOUSE'} RULES\n${rules}`, go && `GETTING THERE\n${ev.details.map ? ev.details.map + '\n' : ''}${go}`].filter(Boolean).join('\n');
+  return [ticketText(ev, ev.voice), gaming(ev.details) && deckText(ev.details), part(ev, false), rules && `${ev.details.out ? 'GROUND' : 'HOUSE'} RULES\n${rules}`, go && `GETTING THERE\n${ev.details.map ? ev.details.map + '\n' : ''}${go}`].filter(Boolean).join('\n');
 };
 // A friend's event speaks in the friend's name, and replies go to them.
 const voice = (s, ev) => ev.owner_name ? { ...s, host: ev.owner_name, site: s.host } : s;
