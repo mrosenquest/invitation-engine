@@ -26,7 +26,7 @@ Each template changes what's in the middle of the room: a card table, easels in 
 - Name the thing people are quietly worried about, then remove it. "Steering assist carries no shame."
 - Video game nights are one kind of night, whatever's being played. The host says how many TVs and consoles there are, and names a few games. Guests can offer a console, a game or a controller. Turning up with nothing is always fine.
 - A patio is still at home, so it keeps the floor plan, with a fence, a gate and a grill in place of the walls and the sofa.
-- Less common nights can be a variant, offered from inside the one they're closest to, like a game test from video game night.
+- Less common nights can be a variant, offered from inside the one they're closest to, like a game test from video game night or board games.
 - New ones go in `src/templates.js`, and new furniture in `src/plan.js`.
 
 ## Quick and everything

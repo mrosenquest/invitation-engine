@@ -115,7 +115,7 @@ No is a good answer and gets the warmest reply. No countdowns, no "Are you sure?
 
 Templates do the writing. Options have character, and there's always room for your own words. Blanks don't show.
 
-- Checked by: `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `a game test starts from video game night`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
+- Checked by: `every template is offered`, `a cat can just be a cat`, `dinner at home is its own kind of night`, `a game test starts from video game night`, `and a tabletop one starts from board games`, `templates open with their picks ticked`, `every template makes an invite from just a date`, `details survive an edit`, `editing brings the picks back`, `options suit the outing`
 - By eye: A new question has ready answers, and is easy to skip.
 
 ### 9. Safety, health and money are said plainly
