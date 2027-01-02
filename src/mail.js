@@ -4,6 +4,7 @@ import { all, run } from './db.js';
 import { planText } from './trips.js';
 import { deckText } from './deck.js';
 import { ics, when, until, DETAILS, mapLinks, rulesOf, repeatText, cautions, label, ticketFacts, selfServe, gaming } from './util.js';
+import { typeset } from './punctuation.js';
 const b64 = (s) => { let o = ''; for (const b of new TextEncoder().encode(s)) o += String.fromCharCode(b); return btoa(o); };
 export const mailOn = (s) => !!s.from;
 export const place = (ev) => ev.location ? `Where: ${ev.location}\n` : '';
@@ -15,7 +16,7 @@ export async function queue(env, s, m) {
 }
 export async function deliver(env, s, m) {
   await env.EMAIL.send({
-    to: m.email, from: { email: s.from, name: m.sender || s.host }, ...(m.reply || s.email ? { replyTo: m.reply || s.email } : {}), subject: (env.BETA ? 'Test: ' : '') + m.subject, text: m.body,
+    to: m.email, from: { email: s.from, name: typeset(m.sender || s.host) }, ...(m.reply || s.email ? { replyTo: m.reply || s.email } : {}), subject: (env.BETA ? 'Test: ' : '') + typeset(m.subject), text: typeset(m.body),
     ...(m.ics ? { attachments: [{ content: b64(m.ics), filename: 'invite.ics', type: 'text/calendar', disposition: 'attachment' }] } : {}),
   });
 }

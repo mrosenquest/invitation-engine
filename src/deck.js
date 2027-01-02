@@ -36,7 +36,7 @@ export function deckView(p, { at = '', said = '', on, brief } = {}) {
   const ask = (i) => { const who = names(i.people || []); return h`<li id="i${i.id}">${word(i)}<h4>${i.title}</h4><p class="hint">${who ? `Covered by ${who}` : 'Nobody yet'}</p>${i.note && h`<p class="pre">${i.note}</p>`}${p.act && h`<div class="row left">${p.host ? post(at, 'off', i, 'Take it off the list', 'link') : i.in ? post(at, 'out', i, "I can't after all", 'link') : post(at, 'in', i, who ? 'I can bring one too' : 'I can bring that', who ? '' : 'solid')}</div>`}</li>`; };
   const quick = (k) => { const mine = new Set(p.items.filter((i) => i.state !== 'off' && (i.own || k === 'game')).map((i) => i.title)); return (p.host ? GEAR[k].ask : GEAR[k].quick).filter((t) => !mine.has(t)); };
   return h`<section id="plan"><h2>Who's bringing what</h2>${said && !live.some((i) => i.id === on) && h`<p class="banner" role="status">${said}</p>`}
-  ${p.act && h`<p class="hint">${p.host ? "Everyone who's replied can see this and add to it." : 'All optional. Your name shows next to what you bring, unless you\'re off the guest list, and then it says "a guest".'}</p>`}
+  ${p.act && h`<p class="hint">${p.host ? "Everyone who's replied can see this and add to it." : 'All optional. Your name shows next to what you bring, unless you\'re off the guest list, and then it says "a guest."'}</p>`}
   ${asks.length > 0 && h`<h3>It could use</h3><ul class="things">${asks.map(ask)}</ul>`}
   ${Object.entries(GEAR).map(([k, G]) => { const some = theirs.filter((i) => i.kind === k); return some.length > 0 && h`<h3>${G.name}</h3><ul class="things">${some.map(row)}</ul>`; })}
   ${!theirs.length && h`<p>${p.host ? 'Nobody has added anything yet.' : "Nothing yet."}</p>`}

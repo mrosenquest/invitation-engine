@@ -89,7 +89,7 @@ A small lamp and the words "Invitation Engine" at the foot of every page, in the
 
 ## The picture on a texted link
 
-One per room, in `public/cards`: the wall, the lamp turned on, and "You're invited". It's the same for every event in that room, so it never promises a cat that isn't there. The title and date come from the event.
+One per room, in `public/cards`: the wall, the lamp turned on, and "You’re invited" with a real apostrophe. It's the same for every event in that room, so it never promises a cat that isn't there. The title and date come from the event.
 
 ## Type
 
@@ -108,7 +108,8 @@ A dry, considerate host who has thought about this more than they'll admit. Quee
 - Never coax. No "Don't miss out", no countdowns, no "Are you sure?"
 - A no gets the warmest reply on the site.
 - No exclamation marks.
-- US English. "Canceled", "check the box", "afterward".
+- US English. "Canceled," "check the box," "afterward."
+- Real punctuation: “ ” ‘ ’ and never " or '. Type either in the code, and `src/punctuation.js` sets it on the way out. Words drawn into a picture have to be right already. Periods and commas go inside the quotes, a range of numbers takes an en dash, and a quoted question doesn't get a comma after it.
 - Don't guess at anyone's gender, partner or family. "They" is right there.
 - No slang from people half our age, and none left over from 2012.
 

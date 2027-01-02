@@ -3,6 +3,7 @@
 // guest all belong to one night. Stairs and animals belong to the host's own place. None of them are kept here, and a field added to
 // events later stays out until somebody adds it to the list on purpose.
 import { rid, details, DETAILS } from './util.js';
+import { plain } from './punctuation.js';
 import { all, one, run } from './db.js';
 import { SCENES, sceneFits } from './templates.js';
 
@@ -16,7 +17,8 @@ const KEEPS = { in: ['rules', 'scene', 'spots', 'tvs', 'consoles', 'systems', 'g
 
 const text = (v, max) => String(v ?? '').trim().slice(0, max), line = (v, max) => text(String(v ?? '').replace(/\s+/g, ' '), max);
 const num = (v, lo, hi, or) => Number.isFinite(+v) && +v ? Math.min(hi, Math.max(lo, +v)) : or;
-const answers = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split('\n')).map((x) => line(x, 500)).filter(Boolean))].slice(0, 24);
+// Kept with keyboard quotes, like the built-in ones, so the same answer never shows up twice. Pages set them properly either way.
+const answers = (v) => [...new Set((Array.isArray(v) ? v : String(v ?? '').split('\n')).map((x) => line(plain(x), 500)).filter(Boolean))].slice(0, 24);
 export function clean(x = {}) {
   const out = x.out ? 1 : 0, side = out ? 'out' : 'in', can = holds(out), set = details(Object.fromEntries(KEEPS[side].map((k) => [k, String(x[k] ?? x.set?.[k] ?? '')])));
   const sort = (from, not = {}) => Object.fromEntries(can.map((k) => [k, answers(from?.[k]).filter((a) => !not[k]?.includes(a))]).filter(([, a]) => a.length)), d = sort(x.d);

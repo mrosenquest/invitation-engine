@@ -7,6 +7,7 @@ Changing the code? It's plain JavaScript on Cloudflare Workers with no runtime d
 - `src/index.js` routes, `src/views.js` pages, `src/plan.js` floor plans, `src/templates.js` kinds of night and tap-to-pick options, `src/mail.js` email, `src/db.js` database.
 - Read `docs/PRODUCT.md` first. It says what this is, what it promises and what it won't become. If a request would break a promise, say so before building.
 - Read `docs/HOUSE-STYLE.md` before touching anything a guest sees.
+- Quotes and apostrophes are typed straight in the code and set properly on the way out, by `src/punctuation.js`. Anything that leaves the site another way, like a new kind of file, has to go through `typeset()`. Text that `public/app.js` writes itself is typed with the real marks. To compare saved words, put both through `plain()` first.
 - The database upgrades itself. Add new columns to `ADDED` in `src/db.js`, never by editing an existing column.
 - Other people's engines read the JSON in `/api`. Add fields, don't rename or remove them, and treat everything they send as untrusted.
 - Ticket fields live in `details` and pass through `SHAPE` in `src/util.js`, including the link, which must stay http or https. `pay` is only ever shown to people who've replied. Ticket and money wording stays plain, and the site never handles payment.

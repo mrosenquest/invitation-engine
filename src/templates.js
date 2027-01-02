@@ -1,3 +1,4 @@
+import { plain } from './punctuation.js';
 // Everything a host can pick instead of typing. Adding a line here is all it takes to add an option.
 // Each option is stored as plain text, one per line, so older engines can still read it.
 export const VIBES = ['Low-key', 'Quiet on purpose', 'Mostly silent', 'Talkative', 'Loud laughing', 'Competitive, kindly', 'Warm lamps', 'Sweatpants', 'Phones away', 'Slightly nerdy', 'Deeply nerdy', 'Home by 10', 'Loud, but nobody has to talk', 'Outdoorsy, within reason'];
@@ -39,7 +40,7 @@ export const ONLY = {
   'General admission, so no assigned seats.': 'stage rows diamond', "Assigned seats. Tell me first and we'll sit together.": 'stage rows diamond', 'The cheap seats are fine seats.': 'stage rows diamond', 'The site adds fees at the end.': TICKETED, 'No refunds.': TICKETED, 'Refunds are easy.': TICKETED, "It'll probably sell out.": TICKETED, "It won't sell out. Take your time.": TICKETED, "Free if you're a member.": TICKETED,
 };
 // An answer that's already been picked is always offered back, wherever it came from.
-export const suits = (options, scene, saved = '') => options.filter((o) => !scene || !ONLY[o] || ONLY[o].split(' ').includes(scene) || saved.split('\n').includes(o));
+export const suits = (options, scene, saved = '') => options.filter((o) => !scene || !ONLY[o] || ONLY[o].split(' ').includes(scene) || plain(saved).split('\n').includes(o));
 export const picksFor = (k, out) => (out && OUT[k]) || PICKS[k];
 export const NOTES_OUT = ["I don't know many people. Intros welcome.", "I'll meet you inside.", 'Can we ride over together?', "I'll skip the part after.", "I might head out early.", 'I need an aisle seat.', "I'll mostly listen.", "I don't drink.", "I don't eat meat."];
 export const NOTES = ["I don't know many people. Intros welcome.", 'I might be late.', "I might head out early.", "I'll mostly listen.", "I don't drink.", "I don't eat meat.", "I'm allergic to cats.", "I'm bringing something.", 'I need a chair with a back.'];
@@ -181,10 +182,10 @@ export function findable(t, key) {
 export const everyAnswer = (k, out, not = []) => { const have = new Set(not); return [...new Set(Object.values(TEMPLATES).filter((t) => !!t.out === !!out).flatMap((t) => [...(t.d[k] || []), ...(t.more?.[k] || [])]))].filter((x) => !have.has(x)); };
 // Splits saved text back into the options that were ticked and whatever was typed.
 export function split(text, options, sep = '\n') {
-  const by = new Map(options.map((o) => [o.toLowerCase(), o])), on = new Set(); let rest = String(text || '');
-  if (sep === '\n') rest = rest.split('\n').filter((l) => { const o = by.get(l.trim().toLowerCase()); if (o) on.add(o); return !o; }).join('\n').trim();
+  const key = (x) => plain(x).trim().toLowerCase(), by = new Map(options.toReversed().map((o) => [key(o), o])), on = new Set(); let rest = String(text || '');
+  if (sep === '\n') rest = rest.split('\n').filter((l) => { const o = by.get(key(l)); if (o) on.add(o); return !o; }).join('\n').trim();
   else { // Vibes are one line, and an option can hold a comma itself, so match longest first.
-    for (const o of [...options].sort((a, b) => b.length - a.length)) { const m = `, ${rest.toLowerCase()}, `.indexOf(`, ${o.toLowerCase()}, `); if (m >= 0) { on.add(o); rest = `${rest.slice(0, m).replace(/, $/, '')}, ${rest.slice(m + o.length + 2)}`.replace(/^, |, $/g, ''); } }
+    for (const o of [...options].sort((a, b) => b.length - a.length)) { const m = `, ${plain(rest).toLowerCase()}, `.indexOf(`, ${key(o)}, `); if (m >= 0) { on.add(o); rest = `${rest.slice(0, m).replace(/, $/, '')}, ${rest.slice(m + o.length + 2)}`.replace(/^, |, $/g, ''); } }
   }
   return { on, rest };
 }

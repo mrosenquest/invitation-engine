@@ -82,14 +82,14 @@ if (later && !usual.get()) {
   later.hidden = false; later.parentElement.hidden = false;
   later.querySelector('[data-keep]').addEventListener('click', () => {
     const f = document.getElementById('reply'), out = document.querySelector('[data-kept]'), kept = usual.set({ ...readOff(f, '[data-standing]', ''), email: later.dataset.email });
-    if (!kept) out.textContent = "This browser won't keep things, so there's nothing to fill in next time."; out.hidden = false; later.hidden = true; out.focus();
+    if (!kept) out.textContent = "This browser won’t keep things, so there’s nothing to fill in next time."; out.hidden = false; later.hidden = true; out.focus();
   });
 }
 const mineToo = document.getElementById('usual');
 if (mineToo) {
   const out = mineToo.querySelector('[data-said]'), tell = (t) => { out.textContent = t; out.hidden = false; out.scrollIntoView({ block: 'center' }); }, have = usual.get();
   document.getElementById('usual-off').hidden = true; mineToo.hidden = false; if (have) fillIn(mineToo, have);
-  mineToo.addEventListener('submit', (e) => { e.preventDefault(); tell(usual.set(readOff(mineToo, '', mineToo.elements.d_note.value.trim())) ? 'Kept here, and nowhere else.' : "This browser won't keep things, so there's nothing to fill in next time."); });
+  mineToo.addEventListener('submit', (e) => { e.preventDefault(); tell(usual.set(readOff(mineToo, '', mineToo.elements.d_note.value.trim())) ? 'Kept here, and nowhere else.' : "This browser won’t keep things, so there’s nothing to fill in next time."); });
   mineToo.querySelector('[data-wipe]').addEventListener('click', () => { usual.set(null); mineToo.reset(); tell('Forgotten.'); });
 }
 // Forgetting a phone forgets this too, unless they backed out of the question it asks first.
@@ -99,10 +99,10 @@ document.addEventListener('submit', (e) => { if (!e.defaultPrevented && 'forget'
 const stop = (x) => /[.?!]$/.test(x) ? x : `${x}.`;
 // Who can come, said the way whoCan in src/views.js says it.
 const whoSaid = (d) => { const v = (k) => d.querySelector(`[name=${k}]`), few = +v('min_people').value, most = +v('spots').value, room = [few > 1 && `needs at least ${few} people`, most ? `room for ${most}` : 'no limit'].filter(Boolean).join(', with ');
-  return [v('hours')?.selectedOptions[0].textContent, v('repeat')?.selectedOptions[0].textContent, room[0].toUpperCase() + room.slice(1), v('plus_ones').checked ? v('plus_ones').nextElementSibling.textContent : 'No plus ones', v('show_names').checked ? "Guests see who's coming" : "Guests don't see who's coming", v('shareable')?.checked && 'Guests can pass it along']; };
+  return [v('hours')?.selectedOptions[0].textContent, v('repeat')?.selectedOptions[0].textContent, room[0].toUpperCase() + room.slice(1), v('plus_ones').checked ? v('plus_ones').nextElementSibling.textContent : 'No plus ones', v('show_names').checked ? "Guests see who’s coming" : "Guests don’t see who’s coming", v('shareable')?.checked && 'Guests can pass it along']; };
 document.querySelectorAll('.look').forEach((f) => f.addEventListener('input', (e) => {
-  const d = e.target.closest('.fold'); if (!d) return; const on = d.querySelector('[name=who]') ? whoSaid(d) : [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && (x.name === 'gear' || x.name.startsWith('rule_') ? x.nextElementSibling.textContent : x.value) : x.name === 'tvs' || x.name === 'consoles' ? +x.value > 0 && `${x.value} ${x.name === 'tvs' ? 'TV' : 'console'}${+x.value > 1 ? 's' : ''}` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
-  d.querySelector('summary small').textContent = on.filter(Boolean).map(stop).join(' ') || "Nothing here, so it won't show.";
+  const d = e.target.closest('.fold'); if (!d) return; const on = d.querySelector('[name=who]') ? whoSaid(d) : [...d.querySelectorAll('select,input,textarea')].map((x) => x.type === 'checkbox' ? x.checked && x.nextElementSibling.textContent : x.name === 'tvs' || x.name === 'consoles' ? +x.value > 0 && `${x.value} ${x.name === 'tvs' ? 'TV' : 'console'}${+x.value > 1 ? 's' : ''}` : x.matches('select') ? x.selectedOptions[0].textContent : x.value.trim().replace(/\s*\n\s*/g, '. '));
+  d.querySelector('summary small').textContent = on.filter(Boolean).map(stop).join(' ') || "Nothing here, so it won’t show.";
 }));
 
 // Finding things as you type. It happens here, in the page, so nothing typed goes anywhere. Needs scripts, so the box stays
@@ -149,7 +149,7 @@ if (sift) {
 
 // The part about TVs and consoles only matters with a screen and controllers in the room.
 const scene = document.querySelector('[name=scene]'), deck = document.getElementById('deck');
-if (scene && deck) scene.addEventListener('change', () => { deck.hidden = scene.value !== 'console'; if (!deck.hidden) live.textContent = "There's a new section, What's on deck"; });
+if (scene && deck) scene.addEventListener('change', () => { deck.hidden = scene.value !== 'console'; if (!deck.hidden) live.textContent = "There’s a new section, What’s on deck"; });
 
 // Who can drive: tap a number of hours and see what it does to the trip before saving.
 document.querySelectorAll('[data-drive]').forEach((f) => f.addEventListener('change', () => {

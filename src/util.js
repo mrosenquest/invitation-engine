@@ -1,3 +1,4 @@
+import { typeset } from './punctuation.js';
 // The optional "good to know" details on an invite: key, label, example, and whether it hides along with the address.
 export const DETAILS = [
   ['space', 'The space', 'Backyard with a fire going, some chairs, some standing. Dress warm.'],
@@ -171,7 +172,7 @@ export const startOf = (o, tz) => toUtc(o.date, o.time, tz);
 export const endOf = (o, tz, hrs) => o.last ? toUtc(o.last, '23:59', tz) : o.time ? startOf(o, tz) + hrs * 36e5 : toUtc(o.date, '23:59', tz);
 
 export function ics(ev, opt, origin, { cancelled = false, location } = {}) {
-  const t = (s) => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n').replace(/\r/g, '');
+  const t = (s) => typeset(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n').replace(/\r/g, '');
   const z = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
   const day = (d, add = 0) => new Date(Date.parse(d + 'T00:00:00Z') + add * 864e5).toISOString().slice(0, 10).replace(/-/g, '');
   const s = startOf(opt, ev.tz);

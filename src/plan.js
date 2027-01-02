@@ -79,7 +79,7 @@ function outing(p, on) {
   const d = p.details, num = numbers(d), has = (k) => there(d, k), key = SCENE[d.scene] ? d.scene : 'stage', [all, art] = SCENE[key], { spots, count, k } = room(p, all);
   const cars = key === 'van' ? carsIn(p.plan) : [], row = cars.length > 1 && convoy(cars);
   const what = [!row && `in the middle, ${SCENES.find(([k]) => k === key)[1].toLowerCase()}`, d.tickets && 'a ticket', has('food') && 'a food cart', has('access') && bath(d.access) && 'a bathroom', has('access') && steps(d.access) && 'steps at the door', has('meet') && 'a spot to meet, with a path to the door', has('after') && 'a table for afterward'].filter(Boolean).join(', ');
-  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing, not to scale: ${what}. ${row ? row.say : `${count} of ${k} seats filled`}.`}">
+  return h`<svg class="plan${on && ' on'}" viewBox="0 0 360 252" role="img" aria-label="${`Map of the outing, not to scale${what && `: ${what}`}. ${row ? row.say : `${count} of ${k} seats filled`}.`}">
   <defs>${glow('glow')}</defs><circle class="glow" cx="46" cy="46" r="150" fill="url(#glow)"/>
   <g class="rug"><rect x="106" y="74" width="168" height="132" rx="${OPEN.has(key) ? 14 : 0}"/></g>
   <g class="ln"><path d="M14 224H346"/><path class="dash" d="M14 240H346"/>
