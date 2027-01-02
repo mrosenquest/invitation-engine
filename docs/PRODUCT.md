@@ -168,11 +168,14 @@ Accessibility is held to the gold star: all of WCAG 2.2 AA with no exceptions, a
 - Checked by: `passes WCAG AA`, `passes WCAG AAA where a machine can tell`, `every room is readable`, `everything you tap is thumb-sized`, `nothing scrolls sideways on a narrow screen`, `headings go in order`, `a guest can reply with only a keyboard`
 - By eye: Machines catch less than half of it. For anything new, listen to it with a screen reader, zoom to 200%, and tab through it. Link and button names make sense read on their own, and errors say what to do next.
 
-### 16. It speaks US English
+### 16. It speaks US English, and punctuates it
 
-US spelling, words, dates and clock: "canceled", "check the box", "Friday, January 8, 7 pm". Plain enough for someone reading in their second language.
+US spelling, words, dates and clock: "canceled," "check the box," "Friday, January 8, 7 pm." Plain enough for someone reading in their second language.
 
-- Checked by: `it reads as US English`, `times read plainly`
+Punctuation is the right mark, not the nearest key. Curly quotes and apostrophes, real marks for feet and inches, an en dash in a range of numbers, periods and commas inside the quotes. That covers everything somebody reads: pages, pictures, emails, texts, calendar files, the setup guide and the README. What a host or guest typed gets proper quotes and apostrophes when it's shown. Their words never change, addresses and links are left exactly as they are, and the database and `/api` keep whatever was sent.
+
+- Checked by: `it reads as US English`, `times read plainly`, `quotes and apostrophes are the real ones`, `typed words get them too, and stay as typed underneath`, `an address can still be copied`, `curly or straight, it's the same answer`, `every page is punctuated properly`, `and so is every email`, `and the setup guide`
+- By eye: Words inside a picture, like the ones in `public/cards`. No check can read those.
 
 ### 17. Nobody has to explain themselves
 

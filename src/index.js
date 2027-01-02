@@ -5,6 +5,7 @@ import * as V from './views.js';
 import { demo, dinner } from './demo.js';
 import { change, letGo, forgetPlanOf, purgePlan, startPlan, startRoles, datesMoved, carsOf, planFor, PLAN_SAID, kindsOf } from './trips.js';
 import { changeCosts } from './costs.js';
+import { typesetPage, plain } from './punctuation.js';
 import { count, tallyUp, SKIP } from './visits.js';
 import { fromTemplate, TEMPLATES, SCENES, sceneFits, join } from './templates.js';
 
@@ -559,7 +560,7 @@ const same_ = (x) => x.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // Hosting somewhere else this time? Then whatever still says the same as home goes, so nobody's home address ends up on a party across town.
 function elsewhere(e, place) {
   if (!place || !(place.location || place.details.map) || same_(e.location) === same_(place.location)) return;
-  for (const k of HOUSE) if (e.details[k] && e.details[k] === place.details[k]) delete e.details[k];
+  for (const k of HOUSE) if (e.details[k] && plain(e.details[k]) === plain(place.details[k])) delete e.details[k];
 }
 // Reads the last look. Only what that page asked about can change.
 function lookedOver(f, ev) {
@@ -739,7 +740,7 @@ const outsider = (req, url) => { const from = req.headers.get('origin'); return 
 async function signed(res, req, env) {
   if (!/^text\/html/.test(res.headers.get('content-type') || '')) return res;
   let by = ''; try { await ensure(env.DB); by = V.signature(await settings(env.DB, req.cf)); } catch { /* unsigned */ }
-  const t = (await res.text()).replaceAll(V.SIGNED, () => by); return new Response(env.BETA ? V.beta(t) : t, res);
+  const t = (await res.text()).replaceAll(V.SIGNED, () => by); return new Response(typesetPage(env.BETA ? V.beta(t) : t), res);
 }
 export default {
   async fetch(req, env, ctx) {

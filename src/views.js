@@ -7,6 +7,7 @@ import { deckFacts, onDeck, SYSTEMS, GAMES, WELCOME, SAYS } from './deck.js';
 import { ASKED } from './mail.js';
 import { costsBody, costsCard, estimateView, COST_SAID } from './costs.js';
 import { picksFor, VIBES, notesFor, STANDING, TIX, TEMPLATES, SCENES, sceneFits, split, suits } from './templates.js';
+import { typeset } from './punctuation.js';
 export const REPO = 'https://github.com/mrosenquest/invitation-engine';
 // Stored names stay as they were; these are the rooms people see.
 const ROOMS = { fern: 'Den', tomato: 'Library', marigold: 'Kitchen', lake: 'Porch', plum: 'Attic', ink: 'Basement' };
@@ -30,7 +31,7 @@ export const simple = (title, text, host, link) => page({ title, host, art: !hos
 export const leaf = (o) => { const b = bits(o.date); return h`<span class="leaf" aria-hidden="true"><i>${b.dow}</i><b>${b.day}</b><i>${b.mon}</i></span>`; };
 // Sending it on. The text button opens Messages with the words already in, and works without scripts. Nothing goes out until
 // they pick someone and press send. "Other apps" only shows on phones and computers that have a share menu.
-const send = (id, text, first) => h`<a class="btn solid" href="sms:?&amp;body=${encodeURIComponent(text)}">${first}</a><button type="button" data-share="#${id}" hidden>Other apps</button><button type="button" data-copy="#${id}">Copy message</button>`;
+const send = (id, text, first) => h`<a class="btn solid" href="sms:?&amp;body=${encodeURIComponent(typeset(text))}">${first}</a><button type="button" data-share="#${id}" hidden>Other apps</button><button type="button" data-copy="#${id}">Copy message</button>`;
 const said = { yes: 'Going', maybe: 'Maybe', no: "Can't make it" };
 
 const gone = (o, p) => endOf(o, p.tz, p.hours) < Date.now(), next = (p) => p.options.find((o) => !gone(o, p)) || p.options[0];
@@ -116,7 +117,7 @@ export function replyForm(p, { action, reply, values = {}, email = true, mail = 
 }
 // Tap-to-pick answers, with a box for anything else. Works without scripts: they're just checkboxes.
 export function picks(name, label, text, options, { sep = '\n', hint, max = 500, eg, show = 6, open, typed, bare, standing } = {}) {
-  const { on, rest } = split(text, options, sep), box = sep === '\n' ? h`<textarea name="d_${name}" rows="2" maxlength="${max}" placeholder="${eg}" aria-label="${label}, in your own words">${rest}</textarea>` : h`<input name="d_${name}" maxlength="${max}" placeholder="${eg}" value="${rest}" aria-label="${label}, in your own words">`;
+  const { on, rest } = split(text, options, sep), box = sep === '\n' ? h`<textarea name="d_${name}" rows="2" maxlength="${max}" placeholder="${eg}" aria-label="${label}${/\?$/.test(label) ? ' In' : ', in'} your own words">${rest}</textarea>` : h`<input name="d_${name}" maxlength="${max}" placeholder="${eg}" value="${rest}" aria-label="${label}${/\?$/.test(label) ? ' In' : ', in'} your own words">`;
   // What's ticked comes first, then enough others to get the idea.
   const order = [...options.filter((o) => on.has(o)), ...options.filter((o) => !on.has(o))], cut = Math.max(on.size + 2, show), first = order.slice(0, cut), more = order.slice(cut);
   const chip = (o) => h`<label><input type="checkbox" name="c_${name}" value="${o}"${on.has(o) && new Raw(' checked')}${standing && standing.includes(o) && new Raw(' data-standing')}><span>${o.replace(/\.$/, '')}</span></label>`;
@@ -156,7 +157,7 @@ const riders = (plan, host) => (plan?.items || []).filter((i) => i.kind === 'rid
 // Offers about next time. They used to sit on the form, where they made answering look like work. Now they wait until it's done. The
 // first is between a guest and their own browser, so it stays hidden until app.js knows there's somewhere to keep it.
 const nextTime = (o) => (o.keeps || o.offer) && h`<section class="pass later"${!o.offer && new Raw(' hidden')}><h2>For next time</h2>
-  ${o.keeps && h`<div data-usual data-email="${o.email}" hidden><p><button type="button" data-keep aria-describedby="keep-why">Fill this in for me next time</button></p><p class="hint" id="keep-why">Your name, your email and anything always true of you, like "I don't eat meat". It's kept in this browser, not on the site. <a href="/usual">See what's kept</a></p></div><p role="status" tabindex="-1" data-kept hidden>Kept in this browser. <a href="/usual">Change or forget it</a></p>`}
+  ${o.keeps && h`<div data-usual data-email="${o.email}" hidden><p><button type="button" data-keep aria-describedby="keep-why">Fill this in for me next time</button></p><p class="hint" id="keep-why">Your name, your email and anything always true of you, like "I don't eat meat." It's kept in this browser, not on the site. <a href="/usual">See what's kept</a></p></div><p role="status" tabindex="-1" data-kept hidden>Kept in this browser. <a href="/usual">Change or forget it</a></p>`}
   ${o.offer && h`<form method="post" action="${o.offer}"><p><button aria-describedby="ask-why">Show me other things I can ask about</button></p><p class="hint" id="ask-why">Some hosts let past guests ask to come. Those show on your invites page, never in your email. Say yes and the site keeps your name, your email and whose guest you were until you turn it off.</p></form>`}</section>`;
 const listing = (a) => a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0];
 const passing = (p, link) => `${p.title}${p.chosen ? `, ${when(p.options.find((x) => x.id === p.chosen))}` : ''}. Want to come? ${link}`;
@@ -432,7 +433,7 @@ export const aboutPage = (origin) => page({ title: 'How Invitation Engine works'
   <li><b>Sign in.</b> Open the address you're given with <code>/host</code> on the end. Add your name and time zone.</li>
   <li><b>Invite someone.</b> Share the link however you already talk to them.</li></ol>
   <h2>Want it to send email? Also easy</h2><p>For less than $6 a month all in, your site sends the confirmations, the "it's on" and the reminders for you, from an address of your own.</p>
-  <ol class="steps"><li><b>Get a domain.</b> As little as $10 a year, or use one you have.</li><li><b>Turn on Cloudflare's paid Workers plan.</b> $5 a month, with thousands of emails included. You'd have to be a very popular introvert to run out.</li><li><b>Switch on Email Sending</b> for your domain, and put the address in your site's Settings.</li><li><b>Press "Send me a test email".</b> When it lands, you're done.</li></ol>
+  <ol class="steps"><li><b>Get a domain.</b> As little as $10 a year, or use one you have.</li><li><b>Turn on Cloudflare's paid Workers plan.</b> $5 a month, with thousands of emails included. You'd have to be a very popular introvert to run out.</li><li><b>Switch on Email Sending</b> for your domain, and put the address in your site's Settings.</li><li><b>Press "Send me a test email."</b> When it lands, you're done.</li></ol>
   <p>Not ready? Skip it. Everything else works without it: guests bookmark their link, and you tell people the date yourself.</p>
   <h2>Friends can host on yours</h2><p>Not everyone wants a website, even an easy one. In Settings you can hand a friend a set of keys, and they can make their own events from their own page. They only see their own. You can see everything, because you run the place, and it says so.</p>
   <h2>What it keeps</h2><p>Names, answers and notes, in a database only the host can open. If you ask to see other things you could come to, your name, your email and whose guest you were stay until you turn that off. No ads, no trackers, no outside scripts. Cookies are only there so your phone remembers your own replies, and you can tell it to forget.</p><p>The host can keep a count of how often the public pages get opened: the front page, this one and the demo. It notes the day, the page and which site the link was on. It never knows who, and it never counts an invite or a reply.</p><p> If a host lets guests see each other's names, you're told before you answer and can stay off the list. On a trip, that list also decides whether your name shows next to a seat or a job you've taken. What you add to the plan is seen by everyone who's replied. Cloudflare runs the machines and carries the mail. It also keeps its own log of visits, internet addresses included, for up to a week, and the host can open it.</p>
